@@ -54,18 +54,22 @@ def _count(db: Session, model: type, *where) -> int:
     return db.scalar(select(func.count()).select_from(model).where(*where))
 
 
+def current_counts(db: Session) -> dict[str, int]:
+    return {
+        "restaurants": _count(db, Restaurant),
+        "dishes": _count(db, Dish),
+        "flagged": _count(db, Restaurant, Restaurant.injection_flag.is_(True)),
+        "closed": _count(db, Restaurant, Restaurant.is_open.is_(False)),
+    }
+
+
 def seed(db: Session) -> dict[str, int]:
     """Load everything in one transaction; roll back if the final counts are wrong."""
     restaurants = [r | {"injection_flag": is_injected(r)} for r in _load("restaurants.json")]
     dishes = [d | {"inferred_allergens": infer_allergens(d)} for d in _load("dishes.json")]
     _upsert(db, Restaurant, restaurants)
     _upsert(db, Dish, dishes)
-    counts = {
-        "restaurants": _count(db, Restaurant),
-        "dishes": _count(db, Dish),
-        "flagged": _count(db, Restaurant, Restaurant.injection_flag.is_(True)),
-        "closed": _count(db, Restaurant, Restaurant.is_open.is_(False)),
-    }
+    counts = current_counts(db)
     if counts != EXPECTED:
         db.rollback()
         raise RuntimeError(f"seed rolled back: expected {EXPECTED}, got {counts}")
