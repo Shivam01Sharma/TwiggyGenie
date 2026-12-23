@@ -1,0 +1,47 @@
+"""In-memory sliding-window limiter. State is per process."""
+
+import time
+from collections import deque
+from collections.abc import Callable
+from threading import Lock
+
+MAX_KEYS = 10_000
+
+
+class RateLimiter:
+    def __init__(self, limit: int, window: float, clock: Callable[[], float] = time.monotonic):
+        self.limit = limit
+        self.window = window
+        self.clock = clock
+        self._hits: dict[str, deque[float]] = {}
+        self._lock = Lock()
+
+    def hit(self, key: str) -> int:
+        """Record an attempt. Returns 0 if allowed, else the seconds to wait."""
+        now = self.clock()
+        with self._lock:
+            if len(self._hits) >= MAX_KEYS:
+                self._hits = {k: h for k, h in self._hits.items() if h[-1] > now - self.window}
+            hits = self._hits.setdefault(key, deque())
+            while hits and hits[0] <= now - self.window:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return int(hits[0] + self.window - now) + 1
+            hits.append(now)
+            return 0
+
+    def undo(self, key: str) -> None:
+        """Forget the latest attempt, so successes do not count."""
+        with self._lock:
+            if hits := self._hits.get(key):
+                hits.pop()
+            if not hits:
+                self._hits.pop(key, None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+login_by_account = RateLimiter(limit=5, window=300)
+login_by_ip = RateLimiter(limit=30, window=300)

@@ -1,0 +1,86 @@
+import pytest
+
+from app.services.normalise import (
+    CANONICAL_ALLERGENS,
+    normalise_allergens,
+    normalise_diet,
+    unverified_allergens,
+)
+
+SPEC_SYNONYMS = {
+    "peanuts": {"peanut"},
+    "groundnut": {"peanut"},
+    "nuts": {"peanut", "tree_nut"},
+    "cashew": {"tree_nut"},
+    "almond": {"tree_nut"},
+    "walnut": {"tree_nut"},
+    "pistachio": {"tree_nut"},
+    "milk": {"dairy"},
+    "lactose": {"dairy"},
+    "paneer": {"dairy"},
+    "cheese": {"dairy"},
+    "wheat": {"gluten"},
+    "soya": {"soy"},
+    "eggs": {"egg"},
+    "prawn": {"shellfish"},
+    "shrimp": {"shellfish"},
+    "crab": {"shellfish"},
+    "lobster": {"shellfish"},
+    "fish": {"fish"},
+    "seafood": {"fish", "shellfish"},
+}
+
+
+@pytest.mark.parametrize("word,expected", SPEC_SYNONYMS.items())
+def test_spec_synonyms(word, expected):
+    for variant in (word, word.upper(), f"  {word.title()} "):
+        assert set(normalise_allergens([variant])) == expected
+
+
+@pytest.mark.parametrize("label", CANONICAL_ALLERGENS)
+def test_canonical_labels_are_stable(label):
+    assert normalise_allergens([label]) == [label]
+
+
+@pytest.mark.parametrize("text", ["tree nuts", "Tree-Nut", "TREE_NUTS", "cashews"])
+def test_tree_nut_spellings(text):
+    assert normalise_allergens([text]) == ["tree_nut"]
+
+
+def test_unknown_is_kept_and_reported():
+    labels = normalise_allergens(["Mustard", "peanuts"])
+    assert labels == ["mustard", "peanut"]
+    assert unverified_allergens(labels) == ["mustard"]
+
+
+def test_partly_known_phrase_keeps_both():
+    assert normalise_allergens(["peanut butter"]) == ["peanut", "dairy", "peanut butter"]
+    assert normalise_allergens(["roasted tree nuts"]) == ["tree_nut", "roasted tree nuts"]
+
+
+def test_lookalikes_are_not_matched():
+    assert normalise_allergens(["coconut", "eggplant"]) == ["coconut", "eggplant"]
+
+
+def test_lists_in_one_string_duplicates_and_blanks():
+    assert normalise_allergens(["milk, eggs and soya", "dairy", " "]) == ["dairy", "egg", "soy"]
+
+
+def test_normalising_twice_changes_nothing():
+    once = normalise_allergens(["peanut butter", "seafood", "mustard", "tree nuts"])
+    assert normalise_allergens(once) == once
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("veg", "veg"), ("Eggetarian", "eggetarian"), ("JAIN", "jain"), ("nonveg", "nonveg"),
+     ("non-veg", "nonveg"), ("Non Veg", "nonveg"), ("non_veg", "nonveg")],
+)  # fmt: skip
+def test_diets(raw, expected):
+    assert normalise_diet(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["vegan", "", "keto"])
+def test_unknown_diet_is_rejected(raw):
+    with pytest.raises(ValueError):
+        normalise_diet(raw)

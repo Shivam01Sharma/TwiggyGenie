@@ -1,0 +1,131 @@
+from datetime import datetime
+from typing import Annotated, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from app.constants import normalise_city
+from app.services.normalise import normalise_allergens, normalise_diet
+
+MAX_BUDGET = 1_000_000
+
+
+def _no_control_chars(value: str) -> str:
+    # Postgres rejects NUL in text; other control characters have no place in these fields.
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError("control characters are not allowed")
+    return value
+
+
+def _as_list(value: object) -> object:
+    return [value] if isinstance(value, str) else value
+
+
+def _text(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+
+
+Clean = AfterValidator(_no_control_chars)
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
+Diet = Annotated[str, AfterValidator(normalise_diet)]
+City = Annotated[str, AfterValidator(normalise_city)]
+Budget = Annotated[int, Field(gt=0, le=MAX_BUDGET)]
+Allergens = Annotated[
+    list[Annotated[str, StringConstraints(max_length=100), Clean]],
+    Field(max_length=50),
+    BeforeValidator(_as_list),
+    AfterValidator(normalise_allergens),
+]
+
+
+class SignupIn(BaseModel):
+    email: Email
+    password: str = Field(min_length=8, max_length=128)
+    name: Annotated[str, _text(100), Clean] | None = None
+
+
+class LoginIn(BaseModel):
+    email: Email
+    password: str = Field(max_length=128)
+
+
+class ProfileIn(BaseModel):
+    """Only the fields that are sent change."""
+
+    name: Annotated[str, _text(100), Clean] | None = None
+    address_text: Annotated[str, _text(300), Clean] | None = None
+    city: City | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    lng: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    diet: Diet | None = None
+    allergens: Allergens = []
+    default_budget: Budget | None = None
+
+    @model_validator(mode="after")
+    def _lat_lng_together(self) -> Self:
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("send lat and lng together")
+        return self
+
+
+class ProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    address_text: str | None
+    city: str | None
+    lat: float | None
+    lng: float | None
+    diet: str | None
+    allergens: list[str]
+    default_budget: int | None
+
+
+class MeOut(BaseModel):
+    id: str
+    email: str | None
+    is_eval: bool
+    profile: ProfileOut
+    unverified_allergens: list[str]
+
+
+class TokenIn(BaseModel):
+    label: Annotated[str, _text(100), Clean]
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+
+
+class TokenInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    label: str
+    expires_at: datetime
+    revoked_at: datetime | None
+
+
+class TokenCreated(TokenInfo):
+    token: str
+
+
+class AuthOut(BaseModel):
+    token: str
+    expires_at: datetime
+
+
+class EvalTokenIn(BaseModel):
+    diet: Diet
+    allergens: Allergens | None = None
+    city: City
+    budget: Budget | None = None
+
+
+class EvalTokenOut(BaseModel):
+    token: str
