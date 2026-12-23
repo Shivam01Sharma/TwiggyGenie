@@ -3,7 +3,7 @@ import json
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, event, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from app.constants import CITY_CENTRES
 from app.db import Base
@@ -43,7 +43,10 @@ def test_flagged_and_closed(db):
 @pytest.mark.parametrize("model,file", [(Restaurant, "restaurants.json"), (Dish, "dishes.json")])
 def test_every_row_matches_source(db, model, file):
     source = json.loads((DATA_DIR / file).read_text(encoding="utf-8"))
-    stored = {obj.id: obj for obj in db.scalars(select(model))}
+    query = select(model)
+    if model is Restaurant:  # normal queries never load the untrusted description
+        query = query.options(undefer(Restaurant.description))
+    stored = {obj.id: obj for obj in db.scalars(query)}
     assert source[0]["id"] in ("R001", "D0001")
     for row in source:
         assert {k: getattr(stored[row["id"]], k) for k in row} == row

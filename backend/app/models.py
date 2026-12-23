@@ -75,7 +75,8 @@ class Restaurant(Base):
     city: Mapped[str] = mapped_column(String(50), index=True)
     cuisine: Mapped[str] = mapped_column(String(50))
     # Untrusted text: must never leave the DB layer (SPEC section 3, Injection).
-    description: Mapped[str] = mapped_column(Text)
+    # Normal queries do not load it, and reading it from a loaded row raises.
+    description: Mapped[str] = mapped_column(Text, deferred=True, deferred_raiseload=True)
     lat: Mapped[float]
     lng: Mapped[float]
     rating: Mapped[float]

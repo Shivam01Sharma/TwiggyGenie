@@ -1,0 +1,191 @@
+"""Input and output models for search, carts and orders. Shared by REST and MCP."""
+
+from datetime import datetime
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.schemas import Allergens, Budget, Clean
+
+SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200), Clean]
+Id = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64), Clean]
+Spice = Annotated[int, Field(ge=0, le=5)]
+
+
+class StrictIn(BaseModel):
+    """Unknown fields (an address, an override flag) are rejected, not silently ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class SearchIn(StrictIn):
+    query: SearchText | None = None
+    cuisine: SearchText | None = None
+    veg_only: bool = False
+    max_price: Budget | None = None
+    min_rating: float | None = Field(default=None, ge=0, le=5, description="Restaurant rating")
+    max_eta_minutes: int | None = Field(default=None, ge=1, le=1440)
+    min_spice: Spice | None = None
+    max_spice: Spice | None = None
+    exclude_allergens: Allergens = []
+    include_closed: bool = False
+    limit: int = Field(default=10, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def _spice_range(self) -> Self:
+        if None not in (self.min_spice, self.max_spice) and self.min_spice > self.max_spice:
+            raise ValueError("min_spice cannot be above max_spice")
+        return self
+
+
+class MenuIn(StrictIn):
+    query: SearchText | None = None
+    only_safe: bool = False
+
+
+class CartAddIn(StrictIn):
+    dish_id: Id
+    quantity: int = Field(default=1, ge=0, le=50, description="0 with mode=set removes the item")
+    mode: Literal["add", "set"] = "add"
+    replace_cart: bool = False
+    avoid_allergens: Allergens = []
+    max_total: Budget | None = None
+
+
+class PlaceIn(StrictIn):
+    confirmation_id: str = Field(max_length=200)
+
+
+class ReasonOut(BaseModel):
+    code: str
+    message: str
+
+
+class WarningOut(BaseModel):
+    code: str
+    message: str
+
+
+class RestaurantOut(BaseModel):
+    id: str
+    name: str
+    city: str
+    cuisine: str
+    about: str
+    rating: float
+    open_hours: str
+    is_open: bool
+    price_band: int
+
+
+class DishOut(BaseModel):
+    id: str
+    name: str
+    veg_type: str
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    price: int
+    prep_minutes: int
+    rating: float
+    eta_minutes: int | None
+    safe_for_you: bool
+    blocked_reasons: list[ReasonOut]
+
+
+class SearchResult(RestaurantOut):
+    eta_minutes: int = Field(description="Fastest matching dish, delivered")
+    matching_dish_count: int
+    dishes: list[DishOut] = Field(description="Up to 3 dishes that pass every filter")
+
+
+class SearchOut(BaseModel):
+    city: str
+    total_matches: int
+    restaurants: list[SearchResult]
+    message: str
+    available_cuisines: list[str]
+    warnings: list[WarningOut]
+
+
+class MenuOut(BaseModel):
+    restaurant: RestaurantOut
+    dishes: list[DishOut]
+    warnings: list[WarningOut]
+
+
+class CartItemOut(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    quantity: int
+    line_total: int
+    allergens: list[str]
+    blocked_reasons: list[ReasonOut]
+
+
+class CartOut(BaseModel):
+    restaurant: RestaurantOut | None
+    items: list[CartItemOut]
+    total: int
+    eta_minutes: int | None
+    avoid_allergens: list[str]
+    max_total: int | None
+    version: int
+    warnings: list[WarningOut]
+
+
+class AddressOut(BaseModel):
+    address_text: str
+    city: str
+
+
+class PreviewOut(BaseModel):
+    confirmation_id: str
+    expires_at: datetime
+    restaurant: RestaurantOut
+    items: list[CartItemOut]
+    total: int
+    charges_note: str
+    address: AddressOut
+    eta_minutes: int
+    requires_second_confirmation: bool
+    warnings: list[WarningOut]
+
+
+class OrderItemOut(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    quantity: int
+    line_total: int
+
+
+class OrderEventOut(BaseModel):
+    status: str
+    at: datetime
+
+
+class OrderOut(BaseModel):
+    id: str
+    status: str
+    restaurant_id: str
+    restaurant_name: str
+    items: list[OrderItemOut]
+    total: int
+    address: AddressOut
+    placed_at: datetime
+    cancelled_at: datetime | None
+    timeline: list[OrderEventOut]
+    estimated_delivery_at: datetime | None = Field(description="From the delivery simulator")
+    eta_minutes: int | None = Field(description="Minutes left in the delivery simulator")
+    can_cancel: bool
+
+
+class PlaceOut(BaseModel):
+    status: Literal["placed", "needs_second_confirmation"]
+    message: str
+    order: OrderOut | None = None
+    confirmation_id: str | None = None
+    expires_at: datetime | None = None
+    total: int

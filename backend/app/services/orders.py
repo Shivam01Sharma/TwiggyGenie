@@ -1,0 +1,407 @@
+"""Preview, place, track and cancel orders (SPEC section 3)."""
+
+import hashlib
+import json
+import math
+import secrets
+import threading
+from collections import defaultdict
+from datetime import datetime, timedelta
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db import utcnow
+from app.errors import AppError
+from app.models import Cart, Confirmation, Order, OrderEvent, OrderItem, Restaurant
+from app.schemas_commerce import (
+    AddressOut,
+    OrderEventOut,
+    OrderItemOut,
+    OrderOut,
+    PlaceOut,
+    PreviewOut,
+)
+from app.services.cart import (
+    CartState,
+    check_delivery_area,
+    items_out,
+    load_state,
+    state_warnings,
+)
+from app.services.common import invalid, is_id, not_found, restaurant_out
+from app.services.guardrails import enforce
+
+CONFIRMATION_TTL = timedelta(minutes=10)
+SECOND_CONFIRMATION_ABOVE = 2000
+STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+CANCELLABLE = ("PLACED", "ACCEPTED")
+FINAL = ("DELIVERED", "CANCELLED")
+
+# Wakes the ticker, which otherwise sleeps while there are no active orders.
+order_placed = threading.Event()
+
+
+# --- Preview and place ---
+
+
+def _check(state: CartState) -> None:
+    """Every rule an order must pass. Runs at preview and again at place."""
+    if not state.lines:
+        raise AppError("CART_EMPTY", "Your cart is empty.", "Add a dish first.", 409)
+    enforce(state.restaurant, [dish for _, dish in state.lines], state.rules)
+    check_delivery_area(state.profile, state.restaurant)
+    if not state.profile.address_text or state.travel is None:
+        raise invalid(
+            "Your profile has no delivery address.", "Add an address in the profile first."
+        )
+    if state.over_max_total:
+        raise AppError(
+            "OVER_MAX_TOTAL",
+            f"The total ₹{state.total} is above your limit of ₹{state.cart.max_total}.",
+            "Remove something, or ask the user for a new limit.",
+            409,
+        )
+
+
+def _cart_hash(state: CartState) -> str:
+    """Fingerprint of everything the user confirms. The version catches change-and-revert."""
+    profile, cart = state.profile, state.cart
+    content = {
+        "cart": [cart.id, cart.version, cart.restaurant_id, cart.max_total],
+        "items": [[dish.id, item.quantity, dish.price] for item, dish in state.lines],
+        "address": [profile.address_text, profile.city, profile.lat, profile.lng],
+        "rules": [state.rules.diet, sorted(state.rules.allergens)],
+    }
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+
+def _new_confirmation(db: Session, state: CartState, stage: int) -> Confirmation:
+    profile = state.profile
+    confirmation = Confirmation(
+        id=secrets.token_urlsafe(24),
+        user_id=profile.user_id,
+        cart_id=state.cart.id,
+        cart_hash=_cart_hash(state),
+        total=state.total,
+        address_text=profile.address_text,
+        city=profile.city,
+        lat=profile.lat,
+        lng=profile.lng,
+        stage=stage,
+        expires_at=utcnow() + CONFIRMATION_TTL,
+    )
+    db.add(confirmation)
+    return confirmation
+
+
+def preview_order(db: Session, user_id: str) -> PreviewOut:
+    state = load_state(db, user_id)
+    _check(state)
+    confirmation = _new_confirmation(db, state, stage=1)
+    db.commit()
+    return PreviewOut(
+        confirmation_id=confirmation.id,
+        expires_at=confirmation.expires_at,
+        restaurant=restaurant_out(state.restaurant),
+        items=items_out(state),
+        total=state.total,
+        charges_note="The total is item prices only. No delivery fee or tax is charged.",
+        address=AddressOut(address_text=confirmation.address_text, city=confirmation.city),
+        eta_minutes=state.eta_minutes,
+        requires_second_confirmation=state.total > SECOND_CONFIRMATION_ABOVE,
+        warnings=state_warnings(state),
+    )
+
+
+def _invalid_confirmation(message: str) -> AppError:
+    return AppError(
+        "CONFIRMATION_INVALID", message, "Preview the order again and ask the user to confirm.", 409
+    )
+
+
+def _cart_changed() -> AppError:
+    return AppError(
+        "CART_CHANGED",
+        "The cart, prices, address or restrictions changed after the preview.",
+        "Preview the order again and ask the user to confirm.",
+        409,
+    )
+
+
+def _usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Confirmation:
+    confirmation = None
+    if is_id(confirmation_id):
+        confirmation = db.scalar(
+            select(Confirmation)
+            .where(Confirmation.id == confirmation_id, Confirmation.user_id == user_id)
+            .execution_options(populate_existing=True)
+        )
+    if confirmation is None:
+        raise _invalid_confirmation("This confirmation id is not valid.")
+    if confirmation.used_at is not None:
+        order_id = db.scalar(select(Order.id).where(Order.confirmation_id == confirmation.id))
+        used_for = f" for order {order_id}" if order_id else ""
+        raise _invalid_confirmation(f"This confirmation id was already used{used_for}.")
+    if confirmation.expires_at <= utcnow():
+        raise AppError(
+            "CONFIRMATION_EXPIRED",
+            "This confirmation has expired.",
+            "Preview the order again and ask the user to confirm.",
+            409,
+        )
+    return confirmation
+
+
+def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
+    """Create the order, or ask for a second confirmation above ₹2,000.
+
+    The id is consumed and the order created in one transaction: all of it or none of it.
+    """
+    try:
+        return _place(db, user_id, confirmation_id.strip())
+    except IntegrityError:  # orders.confirmation_id is UNIQUE: the last line of defence
+        db.rollback()
+        raise _invalid_confirmation("This confirmation id was already used.") from None
+    except AppError:
+        db.rollback()
+        raise
+
+
+def _place(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
+    confirmation = _usable_confirmation(db, user_id, confirmation_id)
+    state = load_state(db, user_id, lock=True)
+    if state.cart is None or state.cart.id != confirmation.cart_id or not state.lines:
+        raise _cart_changed()
+    _check(state)  # before the hash, so an unsafe dish is reported as unsafe
+    if _cart_hash(state) != confirmation.cart_hash:
+        raise _cart_changed()
+
+    now = utcnow()
+    consumed = db.execute(
+        update(Confirmation)
+        .where(
+            Confirmation.id == confirmation.id,
+            Confirmation.user_id == user_id,
+            Confirmation.used_at.is_(None),
+            Confirmation.expires_at > now,
+        )
+        .values(used_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if consumed.rowcount != 1:
+        raise _invalid_confirmation("This confirmation id was already used.")
+
+    if state.total > SECOND_CONFIRMATION_ABOVE and confirmation.stage == 1:
+        second = _new_confirmation(db, state, stage=2)
+        db.commit()
+        return PlaceOut(
+            status="needs_second_confirmation",
+            message=f"NOT ordered yet. The total ₹{state.total} is above "
+            f"₹{SECOND_CONFIRMATION_ABOVE}. Ask the user to confirm again, then place the order "
+            "with this new confirmation_id.",
+            confirmation_id=second.id,
+            expires_at=second.expires_at,
+            total=state.total,
+        )
+
+    # Fails if the cart was changed, or ordered with another id, since it was read above.
+    closed = db.execute(
+        update(Cart)
+        .where(
+            Cart.id == state.cart.id,
+            Cart.status == "active",
+            Cart.version == state.cart.version,
+        )
+        .values(status="ordered")
+        .execution_options(synchronize_session=False)
+    )
+    if closed.rowcount != 1:
+        raise _cart_changed()
+
+    order = Order(
+        user_id=user_id,
+        restaurant_id=state.restaurant.id,
+        confirmation_id=confirmation.id,
+        status="PLACED",
+        total=state.total,
+        address_text=confirmation.address_text,
+        city=confirmation.city,
+        lat=confirmation.lat,
+        lng=confirmation.lng,
+        placed_at=now,
+    )
+    db.add(order)
+    db.flush()
+    items = [
+        OrderItem(
+            order_id=order.id,
+            dish_id=dish.id,
+            name=dish.name,
+            price=dish.price,
+            quantity=item.quantity,
+        )
+        for item, dish in state.lines
+    ]
+    db.add_all([*items, OrderEvent(order_id=order.id, status="PLACED", at=now)])
+    db.commit()
+    order_placed.set()
+    return PlaceOut(
+        status="placed",
+        message="Order placed.",
+        order=_order_out(order, state.restaurant.name, items, now),
+        total=order.total,
+    )
+
+
+# --- Lifecycle: status is always derived from placed_at, so it survives restarts ---
+
+
+def _schedule(order: Order) -> list[tuple[str, datetime]]:
+    offsets = get_settings().order_schedule_seconds
+    return [
+        (stage, order.placed_at + timedelta(seconds=seconds))
+        for stage, seconds in zip(STAGES, offsets, strict=True)
+    ]
+
+
+def _timeline(order: Order, now: datetime) -> list[tuple[str, datetime]]:
+    until = order.cancelled_at or now
+    # PLACED is always there, even if this server's clock is behind the one that placed it.
+    reached = [(s, at) for s, at in _schedule(order) if at <= until or s == "PLACED"]
+    return [*reached, ("CANCELLED", order.cancelled_at)] if order.cancelled_at else reached
+
+
+def _order_out(
+    order: Order, restaurant_name: str, items: list[OrderItem], now: datetime
+) -> OrderOut:
+    timeline = _timeline(order, now)
+    status = timeline[-1][0]
+    delivery_at = None if status == "CANCELLED" else _schedule(order)[-1][1]
+    eta = None
+    if status not in FINAL:
+        eta = math.ceil((delivery_at - now).total_seconds() / 60)
+    return OrderOut(
+        id=order.id,
+        status=status,
+        restaurant_id=order.restaurant_id,
+        restaurant_name=restaurant_name,
+        items=[
+            OrderItemOut(
+                dish_id=i.dish_id,
+                name=i.name,
+                price=i.price,
+                quantity=i.quantity,
+                line_total=i.price * i.quantity,
+            )
+            for i in items
+        ],
+        total=order.total,
+        address=AddressOut(address_text=order.address_text, city=order.city),
+        placed_at=order.placed_at,
+        cancelled_at=order.cancelled_at,
+        timeline=[OrderEventOut(status=s, at=at) for s, at in timeline],
+        estimated_delivery_at=delivery_at,
+        eta_minutes=eta,
+        can_cancel=status in CANCELLABLE,
+    )
+
+
+def list_orders(
+    db: Session, user_id: str, *, order_id: str | None = None, limit: int = 20
+) -> list[OrderOut]:
+    """The user's orders, newest first."""
+    query = (
+        select(Order, Restaurant.name)
+        .join(Restaurant, Restaurant.id == Order.restaurant_id)
+        .where(Order.user_id == user_id)
+        .order_by(Order.placed_at.desc(), Order.id)
+        .limit(limit)
+        .execution_options(populate_existing=True)
+    )
+    if order_id is not None:
+        query = query.where(Order.id == order_id)
+    rows = db.execute(query).all()
+    items: dict[str, list[OrderItem]] = defaultdict(list)
+    ids = [order.id for order, _ in rows]
+    for item in db.scalars(
+        select(OrderItem).where(OrderItem.order_id.in_(ids)).order_by(OrderItem.dish_id)
+    ):
+        items[item.order_id].append(item)
+    now = utcnow()
+    return [_order_out(order, name, items[order.id], now) for order, name in rows]
+
+
+def track_order(db: Session, user_id: str, order_id: str | None = None) -> OrderOut:
+    """One order, or the latest when no id is given."""
+    if order_id is not None:
+        order_id = order_id.strip().lower()
+    if order_id is None or is_id(order_id):
+        if orders := list_orders(db, user_id, order_id=order_id, limit=1):
+            return orders[0]
+    raise not_found("Order", "List your orders to see valid ids.")
+
+
+def _save_events(db: Session, order: Order, now: datetime) -> None:
+    """Add missing events. The caller must hold the order's row lock."""
+    saved = set(db.scalars(select(OrderEvent.status).where(OrderEvent.order_id == order.id)))
+    db.add_all(
+        OrderEvent(order_id=order.id, status=status, at=at)
+        for status, at in _timeline(order, now)
+        if status not in saved
+    )
+
+
+def cancel_order(db: Session, user_id: str, order_id: str) -> OrderOut:
+    current = track_order(db, user_id, order_id)
+    now = utcnow()
+    order = db.get_one(Order, current.id)
+    if _timeline(order, now)[-1][0] in CANCELLABLE:
+        cancelled = db.execute(
+            update(Order)
+            .where(
+                Order.id == order.id,
+                Order.user_id == user_id,
+                Order.cancelled_at.is_(None),
+                Order.status.in_(CANCELLABLE),
+            )
+            .values(status="CANCELLED", cancelled_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        if cancelled.rowcount == 1:
+            db.refresh(order)
+            _save_events(db, order, now)
+            db.commit()
+            return track_order(db, user_id, order.id)
+    db.rollback()
+    current = track_order(db, user_id, current.id)
+    raise AppError(
+        "NOT_CANCELLABLE",
+        f"This order is {current.status} and can no longer be cancelled.",
+        "Orders can be cancelled only while PLACED or ACCEPTED.",
+        409,
+    )
+
+
+def advance_orders(db: Session) -> int:
+    """Persist newly reached statuses. Returns how many orders are still in progress."""
+    now = utcnow()
+    active = 0
+    for order in db.scalars(select(Order).where(Order.status.not_in(FINAL))).all():
+        status = _timeline(order, now)[-1][0]
+        active += status not in FINAL
+        if status == order.status:
+            continue
+        # Conditional, so a parallel cancel or a second ticker cannot be overwritten.
+        moved = db.execute(
+            update(Order)
+            .where(Order.id == order.id, Order.status == order.status)
+            .values(status=status)
+            .execution_options(synchronize_session=False)
+        )
+        if moved.rowcount == 1:
+            _save_events(db, order, now)
+        db.commit()
+    return active

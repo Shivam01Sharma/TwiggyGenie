@@ -74,3 +74,16 @@ def normalise_allergens(values: Iterable[str]) -> list[str]:
 def unverified_allergens(labels: Iterable[str]) -> list[str]:
     """Labels the dataset cannot verify. Callers must warn about these."""
     return [label for label in labels if label not in CANONICAL_ALLERGENS]
+
+
+STOPWORDS = frozenset(
+    "a an and any or of for from with the some please food dish dishe meal restaurant order "
+    "want me i all free no allergy allergic".split()
+)
+
+
+def words(text: str) -> list[str]:
+    """Lower-case words, plural "s" removed and filler words dropped, for matching names."""
+    found = re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold().replace("_", " "))
+    singular = (w[:-1] if len(w) > 3 and w.endswith("s") and w[-2] != "s" else w for w in found)
+    return [w for w in singular if w not in STOPWORDS]

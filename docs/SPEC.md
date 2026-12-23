@@ -42,6 +42,14 @@
 
 **Guard points:** diet, allergen and closed checks run at add, at preview AND at place. There is no override parameter.
 
+**Delivery area:** a restaurant delivers only within its own city. Adding, previewing or placing across cities, or without a profile city/address, returns INVALID_INPUT.
+
+**Unset diet:** a signed-up user may have no diet. Nothing is filtered by diet then, and every relevant response carries a DIET_NOT_SET warning.
+
+**Search:** `min_rating` is the restaurant's rating; every other filter applies to one and the same dish. Query words that are dish words must match the dish name.
+
+**Failed adds:** `avoid_allergens` and `max_total` sent with a blocked add are still saved, so a stated allergy is never lost.
+
 **Budget:** `max_total` is a hard limit the user stated for this order; preview fails above it. `default_budget` is soft: preview returns an OVER_DEFAULT_BUDGET warning.
 
 **Confirmation:** preview creates an id valid for 10 minutes, bound to user + cart_hash (items, quantities, prices, address, restrictions). Any change invalidates it. Single use, consumed by an atomic conditional UPDATE in the same transaction that creates the order. Repeating a used id never creates a second order.
@@ -57,7 +65,10 @@
 - `POST /api/eval/token` body `{"diet","allergens","city","budget"}` → `{"token":"..."}`. Always a fresh user. No auth. allergens and budget optional. Invalid diet or city → 422
 - `DELETE /api/tokens/{id}` revokes one token. `PUT /api/profile` changes only the fields sent; changing city drops the old address and resets lat/lng to the new city centre unless new ones are sent
 - HTTP errors use the same `{code, message, suggestion}` body as section 5, plus HTTP-only codes: UNAUTHORIZED (401), EMAIL_TAKEN (409), RATE_LIMITED (429). Validation failures are INVALID_INPUT (422)
-- `GET /api/restaurants`, `/api/restaurants/{id}/menu`, `/api/cart`, cart and order routes mirroring the tools
+- `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
+- `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
+- Unknown input fields (an address, an override) are rejected with INVALID_INPUT. Business errors are 409, NOT_FOUND 404
+- Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes
 - `POST /api/chat` (SSE), `GET /api/orders/{id}/events` (SSE), `GET /healthz`
 
 ## 5. MCP: `/mcp`, Streamable HTTP, `Authorization: Bearer <token>`

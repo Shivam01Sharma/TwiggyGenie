@@ -1,0 +1,159 @@
+"""Restaurant search and menus. At most five queries per search, whatever the number of results."""
+
+from collections import defaultdict
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Dish, Restaurant
+from app.schemas_commerce import MenuIn, MenuOut, SearchIn, SearchOut, SearchResult, WarningOut
+from app.services.common import (
+    active_cart,
+    dish_out,
+    effective_rules,
+    get_profile,
+    get_restaurant,
+    invalid,
+    restaurant_out,
+    rule_warnings,
+    travel_minutes,
+)
+from app.services.guardrails import check_dish
+from app.services.normalise import words
+
+DISHES_PER_RESULT = 3
+
+
+def _text_matches(
+    tokens: set[str], vocabulary: set[str], restaurant: Restaurant, dishes: list[Dish]
+) -> list[Dish]:
+    """Dishes matching every word, using the dish name first, then restaurant name and cuisine.
+
+    Only the best-matching dishes are kept, so "biryani" at a Biryani restaurant returns
+    biryanis and not everything else it sells. `vocabulary` is every word used in a dish name:
+    such a word must match the dish itself, or "chicken biryani" would return any chicken dish
+    at "Biryani Express". Two or more words of a restaurant's name mean the restaurant is meant.
+    """
+    if not tokens:
+        return dishes
+    name_words = set(words(restaurant.name))
+    helpers = name_words | set(words(restaurant.cuisine))
+    if len(tokens & name_words) < 2:
+        helpers -= vocabulary
+    needed = tokens - helpers
+    hits = {}
+    for dish in dishes:
+        name = set(words(dish.name))
+        if needed <= name:
+            hits[dish.id] = len(tokens & name)
+    best = max(hits.values(), default=0)
+    return [d for d in dishes if hits.get(d.id) == best]
+
+
+def _passes(q: SearchIn, dish: Dish, travel: int) -> bool:
+    """Every dish filter, checked on one dish."""
+    return (
+        (not q.veg_only or dish.veg_type == "veg")
+        and (q.max_price is None or dish.price <= q.max_price)
+        and (q.min_spice is None or dish.spice_level >= q.min_spice)
+        and (q.max_spice is None or dish.spice_level <= q.max_spice)
+        and (q.max_eta_minutes is None or dish.prep_minutes + travel <= q.max_eta_minutes)
+    )
+
+
+def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
+    profile = get_profile(db, user_id)
+    if profile.city is None or profile.lat is None or profile.lng is None:
+        raise invalid("Your profile has no delivery city.", "Set your city in the profile first.")
+    rules = effective_rules(profile, active_cart(db, user_id)).avoiding(q.exclude_allergens)
+    in_city = Restaurant.city == profile.city
+    restaurants = list(db.scalars(select(Restaurant).where(in_city)))
+    menus: dict[str, list[Dish]] = defaultdict(list)
+    for dish in db.scalars(select(Dish).join(Restaurant).where(in_city).order_by(Dish.id)):
+        menus[dish.restaurant_id].append(dish)
+
+    tokens = set(words(q.query or ""))
+    cuisine = set(words(q.cuisine or ""))
+    vocabulary: set[str] = set()
+    if tokens:  # from every city: "biryani" is a dish word even where nobody sells it
+        for name in db.scalars(select(Dish.name).distinct()):
+            vocabulary.update(words(name))
+    text_matches = blocked = closed = 0
+    found: list[tuple[tuple, SearchResult]] = []
+    for restaurant in restaurants:
+        if not cuisine <= set(words(restaurant.cuisine)):
+            continue
+        candidates = _text_matches(tokens, vocabulary, restaurant, menus[restaurant.id])
+        text_matches += len(candidates)
+        if q.min_rating is not None and restaurant.rating < q.min_rating:
+            continue
+        travel = travel_minutes(profile, restaurant)
+        candidates = [d for d in candidates if _passes(q, d, travel)]
+        safe = [d for d in candidates if not check_dish(rules, d)]
+        blocked += len(candidates) - len(safe)
+        if not safe:
+            continue
+        if not restaurant.is_open and not q.include_closed:
+            closed += 1
+            continue
+        safe.sort(key=lambda d: (-d.rating, d.price, d.id))
+        result = SearchResult(
+            **restaurant_out(restaurant).model_dump(),
+            eta_minutes=min(d.prep_minutes for d in safe) + travel,
+            matching_dish_count=len(safe),
+            dishes=[dish_out(d, rules, travel) for d in safe[:DISHES_PER_RESULT]],
+        )
+        name_hits = len(tokens & set(words(safe[0].name)))
+        key = (not restaurant.is_open, -name_hits, -restaurant.rating, result.eta_minutes)
+        found.append(((*key, restaurant.id), result))
+    found.sort(key=lambda pair: pair[0])
+
+    if found:
+        message = f"{len(found)} restaurants in {profile.city} match."
+    elif not text_matches:
+        message = f"Nothing in {profile.city} matches that dish, restaurant or cuisine."
+    else:
+        message = f"No open restaurant in {profile.city} has a safe dish matching every filter."
+    if blocked:
+        message += f" {blocked} other dishes were left out because of your diet or allergens."
+    if closed:
+        message += f" {closed} matching restaurants are closed right now."
+    return SearchOut(
+        city=profile.city,
+        total_matches=len(found),
+        restaurants=[result for _, result in found[: q.limit]],
+        message=message,
+        available_cuisines=sorted({r.cuisine for r in restaurants}),
+        warnings=rule_warnings(rules),
+    )
+
+
+def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOut:
+    restaurant = get_restaurant(db, restaurant_id)
+    profile = get_profile(db, user_id)
+    rules = effective_rules(profile, active_cart(db, user_id))
+    travel = travel_minutes(profile, restaurant)
+    tokens = set(words(q.query or ""))
+    query = select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
+    dishes = [dish_out(d, rules, travel) for d in db.scalars(query) if tokens <= set(words(d.name))]
+    warnings = rule_warnings(rules)
+    if not restaurant.is_open:
+        warnings.append(
+            WarningOut(
+                code="RESTAURANT_CLOSED",
+                message=f"{restaurant.name} is closed right now, so nothing can be ordered.",
+            )
+        )
+    if profile.city and profile.city != restaurant.city:
+        warnings.append(
+            WarningOut(
+                code="OUT_OF_AREA",
+                message=f"{restaurant.name} is in {restaurant.city} and does not deliver to "
+                f"{profile.city}.",
+            )
+        )
+    return MenuOut(
+        restaurant=restaurant_out(restaurant),
+        dishes=[d for d in dishes if d.safe_for_you or not q.only_safe],
+        warnings=warnings,
+    )
