@@ -6,9 +6,11 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.routing import Route
 
 from app.deps import Db
 from app.errors import register_error_handlers
+from app.mcp_server import McpEndpoint, create_session_manager
 from app.routes.auth import router as auth_router
 from app.routes.commerce import router as commerce_router
 from app.services.ticker import Ticker
@@ -17,17 +19,23 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ticker = Ticker()
     ticker.start()
-    yield
-    ticker.stop()
+    app.state.mcp = create_session_manager()
+    try:
+        async with app.state.mcp.run():
+            yield
+    finally:
+        ticker.stop()
 
 
 app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
 register_error_handlers(app)
 app.include_router(auth_router)
 app.include_router(commerce_router)
+# Both spellings are served directly: a redirect can make clients drop the Authorization header.
+app.router.routes.extend(Route(path, McpEndpoint()) for path in ("/mcp", "/mcp/"))
 
 
 @app.get("/healthz")

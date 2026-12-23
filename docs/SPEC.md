@@ -87,7 +87,9 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 
 `mode="set"` handles "make it two"; `quantity=0` with set removes an item. A swap is remove + add.
 
-Business errors return a tool error with `{code, message, suggestion}`. Codes: ALLERGEN_BLOCKED, DIET_BLOCKED, RESTAURANT_CLOSED, RESTAURANT_CONFLICT, OVER_MAX_TOTAL, CART_EMPTY, CONFIRMATION_INVALID, CONFIRMATION_EXPIRED, CART_CHANGED, NOT_FOUND, NOT_CANCELLABLE, INVALID_INPUT.
+Unknown arguments (an address, an override) return INVALID_INPUT; a null argument counts as not given. `/mcp` and `/mcp/` both answer directly, without a redirect. The server is stateless and replies with JSON.
+
+Business errors return a tool error (`isError: true`) with `{code, message, suggestion}` as JSON in the text content. There is no structuredContent on errors, because some clients validate it against the output schema. INVALID_INPUT also carries `errors`. An unexpected failure is a JSON-RPC internal error without details. Codes: ALLERGEN_BLOCKED, DIET_BLOCKED, RESTAURANT_CLOSED, RESTAURANT_CONFLICT, OVER_MAX_TOTAL, CART_EMPTY, CONFIRMATION_INVALID, CONFIRMATION_EXPIRED, CART_CHANGED, NOT_FOUND, NOT_CANCELLABLE, INVALID_INPUT.
 
 ## 6. Genie agent
 - A custom loop, acting as a real MCP client of our own `/mcp` with the user's token. Max 10 tool calls per turn.

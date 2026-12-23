@@ -19,15 +19,19 @@ class StrictIn(BaseModel):
 
 
 class SearchIn(StrictIn):
-    query: SearchText | None = None
+    query: SearchText | None = Field(
+        default=None, description="Dish, cuisine or restaurant name, e.g. 'paneer biryani'"
+    )
     cuisine: SearchText | None = None
     veg_only: bool = False
-    max_price: Budget | None = None
+    max_price: Budget | None = Field(default=None, description="Highest price of one dish, in ₹")
     min_rating: float | None = Field(default=None, ge=0, le=5, description="Restaurant rating")
     max_eta_minutes: int | None = Field(default=None, ge=1, le=1440)
-    min_spice: Spice | None = None
-    max_spice: Spice | None = None
-    exclude_allergens: Allergens = []
+    min_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
+    max_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
+    exclude_allergens: Allergens = Field(
+        default=[], description="Extra allergens for this search, on top of the profile's"
+    )
     include_closed: bool = False
     limit: int = Field(default=10, ge=1, le=50)
 
@@ -39,21 +43,45 @@ class SearchIn(StrictIn):
 
 
 class MenuIn(StrictIn):
-    query: SearchText | None = None
-    only_safe: bool = False
+    query: SearchText | None = Field(default=None, description="Show only dishes matching this")
+    only_safe: bool = Field(default=False, description="Hide dishes the user cannot order")
+
+
+class GetMenuIn(MenuIn):
+    restaurant_id: Id = Field(description="For example R001")
+
+
+class NoInput(StrictIn):
+    """Tools without arguments."""
+
+
+class TrackIn(StrictIn):
+    order_id: Id | None = Field(default=None, description="Leave out for the latest order")
+
+
+class OrderIdIn(StrictIn):
+    order_id: Id
 
 
 class CartAddIn(StrictIn):
-    dish_id: Id
+    dish_id: Id = Field(description="Dish id from a search or menu, e.g. D0001")
     quantity: int = Field(default=1, ge=0, le=50, description="0 with mode=set removes the item")
     mode: Literal["add", "set"] = "add"
-    replace_cart: bool = False
-    avoid_allergens: Allergens = []
-    max_total: Budget | None = None
+    replace_cart: bool = Field(
+        default=False, description="Drop another restaurant's items first. Ask the user before"
+    )
+    avoid_allergens: Allergens = Field(
+        default=[], description="Extra allergens the user mentioned; kept for this whole cart"
+    )
+    max_total: Budget | None = Field(
+        default=None, description="Hard limit in ₹ the user set for this whole order"
+    )
 
 
 class PlaceIn(StrictIn):
-    confirmation_id: str = Field(max_length=200)
+    confirmation_id: str = Field(
+        max_length=200, description="From preview_order, or from needs_second_confirmation"
+    )
 
 
 class ReasonOut(BaseModel):
