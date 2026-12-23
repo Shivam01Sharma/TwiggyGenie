@@ -10,3 +10,9 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # entered in the dashboard, never committed
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false

@@ -58,7 +58,7 @@
 
 **Injection:** raw `description` never leaves the DB layer through any API, tool or prompt. Outputs use an `about` string built from structured fields. Flagged rows are logged. The delivery address comes only from the profile; no MCP tool accepts an address.
 
-**Lifecycle:** PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED. Status is derived from placed_at using a configurable schedule (default seconds 0/20/60/120/180), so it survives restarts; a ticker persists events and pushes them. Cancel only in PLACED or ACCEPTED.
+**Lifecycle:** PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED. Status is derived from placed_at using a configurable schedule (default seconds 0/20/60/120/180), so it survives restarts; a ticker persists events. The SSE stream re-derives the status every tick and sends each change. Cancel only in PLACED or ACCEPTED.
 
 ## 4. HTTP API
 - `POST /api/auth/signup|login|logout`, `GET /api/me`, `PUT /api/profile`, `POST|GET|DELETE /api/tokens`
@@ -69,7 +69,8 @@
 - `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
 - Unknown input fields (an address, an override) are rejected with INVALID_INPUT. Business errors are 409, NOT_FOUND 404
 - Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes
-- `POST /api/chat` (SSE), `GET /api/orders/{id}/events` (SSE), `GET /healthz`
+- `POST /api/chat` (SSE) `{message, conversation_id?}`; the `done` event returns the conversation_id. Before the stream starts it can answer 401, 404, 409 CONVERSATION_BUSY (one turn at a time), 422, 429, or 503 LLM_NOT_CONFIGURED
+- `GET /api/orders/{id}/events` (SSE): `order_status` now and on every change, then `done` when final. `GET /healthz`
 
 ## 5. MCP: `/mcp`, Streamable HTTP, `Authorization: Bearer <token>`
 Missing or bad token → 401. Exactly these 8 tools, each with typed input and output schemas and clear descriptions:
@@ -93,7 +94,11 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 
 ## 6. Genie agent
 - A custom loop, acting as a real MCP client of our own `/mcp` with the user's token. Max 10 tool calls per turn.
-- **Code gate on place_order:** allowed only if the confirmation id came from a preview in an *earlier* turn, that preview was shown to the user, and the latest user message is a clear yes (English or Hinglish; ambiguous means no). Above ₹2,000 a second yes in another turn is needed.
+- **Code gate on place_order:** allowed only if the confirmation id came from a preview in an *earlier* turn, that preview was shown to the user, and the latest user message is a clear yes (English or Hinglish; ambiguous means no). Above ₹2,000 a second yes in another turn is needed. Refusals use the agent-only code CONFIRMATION_REQUIRED.
+- **Only the latest turn's preview can be approved.** If the user says anything else in between, a new preview is needed, so a later "yes" to another question never places an old order. A preview from a turn that failed, or whose client had left, cannot be approved.
+- **Clear yes** is an allow-list: every word must belong to a plain confirmation. "ok", "looks good" and "theek hai" alone are ambiguous, so they mean no.
+- **Restrictions stated in chat** are also read by code from the user's text ("no peanuts", "moongphali se allergy", "under 300") and added to every search and add, whatever the model does. "Under ₹300" limits the whole order; "under 200 each" is only a dish price. Allergies last for the conversation, the limit until the order is placed. The model cannot raise a limit unless the user gave or approved that number.
+- **Usual orders** come from a service: the most repeated basket per restaurant from the user's own non-cancelled orders, with today's prices, safety and availability.
 - **Ask vs act:** ask ONE question when there is no dish, cuisine or constraint to search on ("something nice"), or a reference has no target ("make it two" with an empty cart). Otherwise act using the profile and state assumptions.
 - Never claim an order, price or status that did not come from a tool result.
 - SSE events: `token`, `tool_call`, `tool_result`, `cart`, `preview`, `order_status`, `error`, `done`.

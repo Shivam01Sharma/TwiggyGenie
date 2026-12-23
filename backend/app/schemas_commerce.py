@@ -217,3 +217,22 @@ class PlaceOut(BaseModel):
     confirmation_id: str | None = None
     expires_at: datetime | None = None
     total: int
+
+
+class UsualItemOut(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    price_now: int
+
+
+class UsualOut(BaseModel):
+    """What the user usually orders at one restaurant, checked against today's rules."""
+
+    restaurant_id: str
+    restaurant_name: str
+    times_ordered: int
+    items: list[UsualItemOut]
+    total_now: int
+    can_order_now: bool
+    problems: list[str]

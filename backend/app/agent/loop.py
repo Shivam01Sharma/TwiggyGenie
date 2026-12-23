@@ -1,0 +1,418 @@
+"""The Genie agent: one user message in, a bounded number of tool calls, events out.
+
+It is an ordinary MCP client of our own server, with the user's own token. The model is not
+trusted: every tool call passes through `_guard` before it is sent.
+"""
+
+import json
+import logging
+import re
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+
+from app.agent.llm import LLM, LLMError, Reply, Usage
+from app.agent.prompt import system_prompt, tool_message
+from app.agent.understand import (
+    is_clear_yes,
+    mentions_number,
+    stated_allergens,
+    stated_max_total,
+)
+from app.services.conversations import ChatState
+from app.services.normalise import normalise_allergens
+
+logger = logging.getLogger(__name__)
+
+MAX_TOOL_CALLS = 10
+CUT_OFF = "I could not finish that. Could you tell me again what you would like, more simply?"
+FAILED = "Sorry, something went wrong and I could not finish."
+# Left out of what the model reads, to save tokens. Clients still get the full result.
+_NOISE = {
+    "about", "open_hours", "price_band", "jain_friendly", "prep_minutes", "expires_at",
+    "matching_dish_count", "version", "total_matches", "city", "restaurant_id",
+    "estimated_delivery_at", "timeline", "placed_at", "cancelled_at",
+}  # fmt: skip
+
+Emit = Callable[[str, dict[str, Any]], None]
+
+
+@asynccontextmanager
+async def mcp_client(url: str, token: str) -> AsyncIterator[Client]:
+    headers = {"Authorization": f"Bearer {token}"}
+    async with httpx2.AsyncClient(headers=headers, timeout=httpx2.Timeout(60)) as http:
+        async with Client(streamable_http_client(url, http_client=http)) as client:
+            yield client
+
+
+@dataclass
+class ToolResult:
+    ok: bool
+    body: dict[str, Any]
+
+
+def _refusal(code: str, message: str, suggestion: str) -> ToolResult:
+    return ToolResult(False, {"code": code, "message": message, "suggestion": suggestion})
+
+
+def _compact(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: _compact(v) for k, v in value.items() if k not in _NOISE and v not in (None, [], "")
+        }
+    return [_compact(v) for v in value] if isinstance(value, list) else value
+
+
+# An order the model talks about as done. Conditions and negations are not claims.
+_CLAIM = re.compile(
+    r"\border (?:has been |is |was |is now )?(?:successfully )?(?:placed|confirmed)\b"
+    r"|\b(?:i have|i've|i) placed (?:your|the) order\b|\border (?:place )?(?:ho gaya|kar diya)\b",
+    re.IGNORECASE,
+)
+_NO_CLAIM = re.compile(
+    r"\b(?:no|not|n't|once|after|until|when|if|before|nahi|jab|agar)\b", re.IGNORECASE
+)
+
+
+def claims_order(text: str) -> bool:
+    return any(
+        _CLAIM.search(sentence) and not _NO_CLAIM.search(sentence)
+        for sentence in re.split(r"[.!?\n]", text)
+        if sentence.strip()
+    )
+
+
+def preview_text(preview: dict[str, Any]) -> str:
+    """The preview in plain words, used when the model's reply leaves the total out."""
+    items = ", ".join(
+        f"{i['quantity']} x {i['name']} (₹{i['line_total']})" for i in preview["items"]
+    )
+    warnings = "".join(f"\nNote: {w['message']}" for w in preview["warnings"])
+    return (
+        f"{preview['restaurant']['name']}: {items}\nTotal ₹{preview['total']}, "
+        f"to {preview['address']['address_text']}, about {preview['eta_minutes']} minutes. "
+        f"{preview['charges_note']}{warnings}\nReply yes to order."
+    )
+
+
+@dataclass
+class Turn:
+    """One user message. After run(), `messages` and `state` are what must be saved."""
+
+    llm: LLM
+    client: Client | None
+    emit: Emit
+    text: str
+    history: list[dict[str, Any]]
+    state: ChatState
+    facts: dict[str, Any]
+
+    messages: list[dict[str, Any]] = field(default_factory=list)
+    usage: list[Usage] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.messages.append({"role": "user", "content": self.text})
+        said_yes = is_clear_yes(self.text)
+        # The only id that may be placed: shown at the end of the previous turn, and now approved.
+        self._approved = self.state.pending_id if said_yes else None
+        self._stage = self.state.pending_stage
+        self._waiting = self.state.pending_id is not None
+        self.state.pending_id, self.state.pending_stage = None, 1
+
+        self._avoid(stated_allergens(self.text))
+        if limit := stated_max_total(self.text):
+            self.state.max_total = limit
+        # A yes to "shall I raise the limit to ₹600?" also counts as stating 600.
+        last = next((m for m in reversed(self.history) if m["role"] == "assistant"), None)
+        self._limit_source = self.text + (f" {last['content']}" if last and said_yes else "")
+
+        self._cart: dict[str, Any] | None = None
+        self._preview: dict[str, Any] | None = None  # of this turn and still valid
+        self._second: dict[str, Any] | None = None
+        self._finished = False
+        self._order_placed = False
+        self._order_tool_ok = False  # a tool reported a real order in this turn
+        self._calls = 0
+
+    def _avoid(self, allergens: list[str]) -> None:
+        self.state.avoid = list(dict.fromkeys([*self.state.avoid, *allergens]))
+
+    # --- The loop ---
+
+    async def run(self) -> None:
+        try:
+            await self._run()
+        except LLMError as exc:
+            self.abort("LLM_ERROR", str(exc))
+        except Exception as exc:
+            # The type only: messages can carry user data.
+            logger.error("chat turn failed (%s)", type(exc).__name__)
+            self.abort("INTERNAL_ERROR", FAILED)
+
+    def abort(self, code: str, message: str) -> None:
+        """End a turn that broke. Does nothing if the answer was already complete."""
+        if self._finished:
+            return
+        self._finished = True
+        self.emit("error", {"code": code, "message": message, "suggestion": "Try again."})
+        # The user may not have seen a proper preview, so nothing may wait for a yes.
+        self.state.pending_id, self.state.pending_stage = None, 1
+        if self.messages[-1].get("tool_calls"):  # calls without results break the next request
+            self.messages.pop()
+        note = " Your order WAS placed." if self._order_placed else ""
+        self.messages.append({"role": "assistant", "content": FAILED + note})
+
+    async def _run(self) -> None:
+        listed = (await self.client.list_tools()).tools
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description or "",
+                    "parameters": t.input_schema,
+                },
+            }
+            for t in listed
+        ]
+        self._tool_names = {t.name for t in listed}
+        await self._send("view_cart", {})
+        system = {"role": "system", "content": system_prompt(self._facts(), self._confirmation())}
+
+        while True:
+            exhausted = self._calls >= MAX_TOOL_CALLS
+            context = [system, *self.history, *self.messages]
+            reply = await self._ask(context, [] if exhausted else tools)
+            if not reply.tool_calls or exhausted:
+                break
+            await self._run_tools(reply)
+        self._finish(reply.text)
+
+    async def _ask(self, context: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
+        reply = Reply()
+        async for piece in self.llm.stream(context, tools):
+            if isinstance(piece, Reply):
+                reply = piece
+            else:
+                self.emit("token", {"text": piece})
+        self.usage.append(reply.usage)
+        return reply
+
+    async def _run_tools(self, reply: Reply) -> None:
+        self.messages.append(
+            {"role": "assistant", "content": reply.text or None, "tool_calls": reply.tool_calls}
+        )
+        if reply.text:
+            self.emit("token", {"text": "\n"})
+        results = []
+        for call in reply.tool_calls:
+            name = call["function"]["name"]
+            call["id"] = call["id"] or f"call_{len(self.messages)}_{len(results)}"
+            try:
+                arguments = json.loads(call["function"]["arguments"] or "{}")
+            except json.JSONDecodeError:
+                arguments = None
+                call["function"]["arguments"] = "{}"  # providers reject broken JSON in history
+            result = await self._call(call["id"], name, arguments)
+            results.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": tool_message(name, self._for_model(name, result)),
+                }
+            )
+        self.messages += results
+
+    def _finish(self, text: str) -> None:
+        notes = []
+        if claims_order(text) and not self._order_tool_ok:
+            notes.append("Note: no order was placed by this message.")
+        if self._second and not mentions_number(text, self._second["total"]):
+            notes.append(
+                f"Not ordered yet. The total is ₹{self._second['total']}, above ₹2000. "
+                "Reply yes once more to order."
+            )
+        elif self._preview and not mentions_number(text, self._preview["total"]):
+            notes.append(preview_text(self._preview))
+        elif not text.strip():
+            notes.append("Your order is placed." if self._order_placed else CUT_OFF)
+        extra = "\n\n".join(notes)
+        if extra:
+            extra = f"\n\n{extra}" if text.strip() else extra
+            self.emit("token", {"text": extra})
+        self.messages.append({"role": "assistant", "content": text + extra})
+        # Only now has the user been shown the preview, so only now can a later yes approve it.
+        if self._second:
+            self.state.pending_id = self._second["confirmation_id"]
+            self.state.pending_stage = 2
+        elif self._preview:
+            self.state.pending_id = self._preview["confirmation_id"]
+        self._finished = True
+
+    # --- What the model is told ---
+
+    def _facts(self) -> dict[str, Any]:
+        cart = self._cart or {}
+        facts = {
+            **self.facts,
+            "cart": _compact(cart) if cart.get("items") else "empty",
+            "allergies_stated_in_chat": self.state.avoid,
+            "limit_for_this_order": self.state.max_total or cart.get("max_total"),
+        }
+        return {k: v for k, v in facts.items() if v not in (None, [])}
+
+    def _confirmation(self) -> str:
+        if self._approved:
+            which = "second preview confirmation" if self._stage == 2 else "preview"
+            return (
+                f"the user has just said a clear yes to the {which}. Call place_order now with "
+                f"confirmation_id {self._approved}"
+            )
+        if self._waiting:
+            return (
+                "a preview was shown, but the latest message is NOT a clear yes. Do not place the "
+                "order. Do what the message asks, then preview again if there is still an order"
+            )
+        return "no preview is waiting, so place_order is not possible in this turn"
+
+    def _for_model(self, name: str, result: ToolResult) -> Any:
+        if not result.ok:
+            return {"error": result.body}
+        body = _compact(result.body)
+        if name == "get_menu" and self.state.avoid:
+            # Before the first add, the server does not know allergies that were stated in chat.
+            for dish in body.get("dishes", []):
+                if clash := set(dish.get("allergens", [])) & set(self.state.avoid):
+                    dish["safe_for_you"] = False
+                    dish["blocked_reasons"] = f"contains {', '.join(sorted(clash))}"
+        return body
+
+    # --- Tool calls: guard, send, publish ---
+
+    async def _call(self, call_id: str, name: str, arguments: Any) -> ToolResult:
+        self._calls += 1
+        shown = arguments if isinstance(arguments, dict) else {}
+        refused = self._guard(name, arguments)
+        if refused is None and name == "preview_order":
+            await self._sync_limits()
+        self.emit("tool_call", {"id": call_id, "name": name, "arguments": shown})
+        result = refused or await self._send(name, arguments)
+        key = "result" if result.ok else "error"
+        self.emit("tool_result", {"id": call_id, "name": name, "ok": result.ok, key: result.body})
+        if result.ok:
+            self._publish(name, result.body)
+        return result
+
+    def _guard(self, name: str, arguments: Any) -> ToolResult | None:
+        """Refuse the call, or complete its arguments with what the user stated."""
+        if self._calls > MAX_TOOL_CALLS:
+            return _refusal(
+                "TOOL_LIMIT",
+                f"At most {MAX_TOOL_CALLS} tool calls per message.",
+                "Answer the user with what you already know.",
+            )
+        if name not in self._tool_names:
+            return _refusal("NOT_FOUND", "There is no such tool.", "Use one of the listed tools.")
+        if not isinstance(arguments, dict):
+            return _refusal(
+                "INVALID_INPUT", "The arguments are not a JSON object.", "Send valid JSON."
+            )
+        if name == "place_order":
+            return self._guard_place(arguments)
+        if name == "search_restaurants":
+            arguments["exclude_allergens"] = self._with_avoid(arguments.get("exclude_allergens"))
+            arguments["limit"] = arguments.get("limit") or 5
+        if name == "add_to_cart":
+            self._avoid(normalise_allergens(_strings(arguments.get("avoid_allergens"))))
+            arguments["avoid_allergens"] = self._with_avoid(None)
+            self._limit(arguments)
+        return None
+
+    def _guard_place(self, arguments: dict[str, Any]) -> ToolResult | None:
+        if self._approved and arguments.get("confirmation_id") == self._approved:
+            return None
+        if self._approved:
+            message = "This is not the confirmation id of the preview the user said yes to."
+            suggestion = "Use exactly the id given under CONFIRMATION."
+        else:
+            message = "The user has not said a clear yes to a preview from an earlier message."
+            suggestion = "Preview the order, show it, and wait for the user's next message."
+        return _refusal("CONFIRMATION_REQUIRED", message, suggestion)
+
+    def _with_avoid(self, given: Any) -> list[str]:
+        return list(dict.fromkeys([*_strings(given), *self.state.avoid]))
+
+    def _limit(self, arguments: dict[str, Any]) -> None:
+        """The model may state or lower the limit. Raising it needs the user's own number."""
+        given = arguments.get("max_total")
+        known = self.state.max_total or (self._cart or {}).get("max_total")
+        if isinstance(given, int) and (
+            known is None or given <= known or mentions_number(self._limit_source, given)
+        ):
+            self.state.max_total = given
+        elif known is not None:
+            arguments["max_total"] = known
+        # Anything else is left for the server to validate.
+
+    async def _sync_limits(self) -> None:
+        """Bring limits stated after the last add into the cart, so the preview checks them."""
+        cart = self._cart or {}
+        if not cart.get("items"):
+            return
+        missing = set(self.state.avoid) - set(cart["avoid_allergens"])
+        limit = self.state.max_total
+        if not missing and limit in (None, cart["max_total"]):
+            return
+        item = cart["items"][0]
+        # If this dish is now unsafe the call fails, but the server keeps the limits.
+        await self._send(
+            "add_to_cart",
+            {
+                "dish_id": item["dish_id"],
+                "quantity": item["quantity"],
+                "mode": "set",
+                "avoid_allergens": self.state.avoid,
+                "max_total": limit,
+            },
+        )
+
+    async def _send(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+        result = await self.client.call_tool(name, arguments)
+        if result.is_error:
+            return ToolResult(False, json.loads(result.content[0].text))
+        body = result.structured_content
+        if name in ("view_cart", "add_to_cart"):
+            self._cart = body
+        if name == "add_to_cart":
+            self._preview = None  # whatever was previewed in this turn is now out of date
+        return ToolResult(True, body)
+
+    def _publish(self, name: str, body: dict[str, Any]) -> None:
+        if name in ("view_cart", "add_to_cart"):
+            self.emit("cart", body)
+        elif name == "preview_order":
+            self._preview = body
+            self.emit("preview", {"stage": 1, **body})
+        elif name == "place_order":
+            self._approved = None
+            if body["status"] == "placed":
+                self._order_placed = self._order_tool_ok = True
+                self._preview = self._second = self._cart = None
+                self.state.max_total = None  # it was for this order; allergies stay
+                self.emit("order_status", body["order"])
+            else:
+                self._second = body
+                self.emit("preview", {"stage": 2, **body})
+        elif name in ("track_order", "cancel_order"):
+            self._order_tool_ok = True
+            self.emit("order_status", body)
+
+
+def _strings(value: Any) -> list[str]:
+    values = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return [v for v in values if isinstance(v, str)]

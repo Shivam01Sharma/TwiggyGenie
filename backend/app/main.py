@@ -12,6 +12,7 @@ from app.deps import Db
 from app.errors import register_error_handlers
 from app.mcp_server import McpEndpoint, create_session_manager
 from app.routes.auth import router as auth_router
+from app.routes.chat import router as chat_router
 from app.routes.commerce import router as commerce_router
 from app.services.ticker import Ticker
 
@@ -34,6 +35,7 @@ app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
 register_error_handlers(app)
 app.include_router(auth_router)
 app.include_router(commerce_router)
+app.include_router(chat_router)
 # Both spellings are served directly: a redirect can make clients drop the Authorization header.
 app.router.routes.extend(Route(path, McpEndpoint()) for path in ("/mcp", "/mcp/"))
 

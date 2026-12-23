@@ -1,0 +1,161 @@
+"""One streaming call to any OpenAI-compatible provider, with retries and usage records."""
+
+import asyncio
+import logging
+import random
+import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Any, Protocol
+
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    AsyncOpenAI,
+    InternalServerError,
+    OpenAIError,
+    RateLimitError,
+)
+
+from app.config import get_settings
+from app.errors import AppError
+
+logger = logging.getLogger(__name__)
+
+ATTEMPTS = 4
+MAX_WAIT = 20.0
+
+
+@dataclass
+class Usage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    latency_ms: int = 0
+
+
+@dataclass
+class Reply:
+    text: str = ""
+    # OpenAI wire format, kept as is so provider extras (Gemini signatures) survive the round trip.
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    usage: Usage = field(default_factory=Usage)
+
+
+class LLMError(Exception):
+    """The provider failed. The message is safe to show."""
+
+
+class LLM(Protocol):
+    def stream(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> AsyncIterator[str | Reply]:
+        """Yield text pieces, then exactly one Reply."""
+
+
+def _retry_after(exc: Exception) -> float | None:
+    try:
+        return float(exc.response.headers["retry-after"])
+    except (AttributeError, KeyError, ValueError):
+        return None
+
+
+class OpenAICompatible:
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float):
+        self.model = model
+        # Retries are ours, so that waits are bounded and logged.
+        self.client = AsyncOpenAI(
+            base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0
+        )
+
+    async def stream(self, messages, tools):
+        for attempt in range(1, ATTEMPTS + 1):
+            started = False
+            try:
+                async for piece in self._once(messages, tools):
+                    started = True
+                    yield piece
+                return
+            except (RateLimitError, APIConnectionError, InternalServerError) as exc:
+                wait = _retry_after(exc) or 2 ** (attempt - 1) + random.random()
+                logger.warning("llm attempt %d failed (%s)", attempt, type(exc).__name__)
+                # Text already streamed cannot be taken back, so only a clean start is retried.
+                if started or attempt == ATTEMPTS or wait > MAX_WAIT:
+                    busy = isinstance(exc, RateLimitError)
+                    raise LLMError(
+                        "The AI service is busy. Try again in a minute."
+                        if busy
+                        else "The AI service is not responding. Try again."
+                    ) from None
+            except OpenAIError as exc:
+                # The status only: error bodies can repeat the prompt.
+                status = exc.status_code if isinstance(exc, APIStatusError) else "-"
+                logger.error("llm call failed (%s, status %s)", type(exc).__name__, status)
+                raise LLMError("The AI service rejected the request.") from None
+            await asyncio.sleep(wait)
+
+    async def _once(self, messages, tools):
+        began = time.monotonic()
+        extra = {"tools": tools} if tools else {}
+        response = await self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            stream=True,
+            stream_options={"include_usage": True},
+            **extra,
+        )
+        reply = Reply()
+        slots: dict[int, dict[str, Any]] = {}
+        async for chunk in response:
+            if chunk.usage:
+                reply.usage.prompt_tokens = chunk.usage.prompt_tokens or 0
+                reply.usage.completion_tokens = chunk.usage.completion_tokens or 0
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                reply.text += delta.content
+                yield delta.content
+            for part in delta.tool_calls or []:
+                self._merge(reply.tool_calls, slots, part)
+        reply.usage.latency_ms = round((time.monotonic() - began) * 1000)
+        logger.info(
+            "llm call model=%s prompt=%d completion=%d ms=%d",
+            self.model,
+            reply.usage.prompt_tokens,
+            reply.usage.completion_tokens,
+            reply.usage.latency_ms,
+        )
+        yield reply
+
+    @staticmethod
+    def _merge(calls: list[dict[str, Any]], slots: dict[int, dict[str, Any]], part: Any) -> None:
+        slot = slots.get(part.index)
+        # Some providers send every parallel call with the same index but a new id.
+        if slot is None or (part.id and slot["id"] and part.id != slot["id"]):
+            slot = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+            slots[part.index] = slot
+            calls.append(slot)
+        slot["id"] = slot["id"] or part.id or ""
+        slot.update(part.model_extra or {})
+        if part.function:
+            slot["function"]["name"] = slot["function"]["name"] or part.function.name or ""
+            slot["function"]["arguments"] += part.function.arguments or ""
+
+
+@lru_cache
+def _client(base_url: str, api_key: str, model: str, timeout: float) -> OpenAICompatible:
+    return OpenAICompatible(base_url, api_key, model, timeout)
+
+
+def get_llm() -> LLM:
+    settings = get_settings()
+    key = settings.llm_api_key.get_secret_value()
+    if not (settings.llm_base_url and key and settings.llm_model):
+        raise AppError(
+            "LLM_NOT_CONFIGURED",
+            "The chat assistant is not configured on this server.",
+            "Set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL.",
+            503,
+        )
+    return _client(settings.llm_base_url, key, settings.llm_model, settings.llm_timeout_seconds)

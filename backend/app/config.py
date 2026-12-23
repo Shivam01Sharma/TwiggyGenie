@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     # Seconds after placing: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED.
     order_schedule_seconds: tuple[int, int, int, int, int] = (0, 20, 60, 120, 180)
     order_tick_seconds: float = Field(default=2, gt=0)
+    # Any OpenAI-compatible provider. Without these the API runs, but /api/chat answers 503.
+    llm_base_url: str = ""
+    llm_api_key: SecretStr = SecretStr("")
+    llm_model: str = ""
+    llm_timeout_seconds: float = Field(default=60, gt=0)
 
     @field_validator("order_schedule_seconds")
     @classmethod
