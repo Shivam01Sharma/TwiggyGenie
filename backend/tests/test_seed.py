@@ -2,9 +2,11 @@ import json
 
 import pytest
 from alembic import command
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, event, func, select
+from sqlalchemy.orm import Session
 
 from app.constants import CITY_CENTRES
+from app.db import Base
 from app.models import Dish, Restaurant
 from scripts import seed as seed_module
 from scripts.seed import DATA_DIR, seed
@@ -77,3 +79,20 @@ def test_city_centres_inside_restaurant_bounds(db):
     for city, (lat_min, lat_max, lng_min, lng_max) in bounds.items():
         centre = CITY_CENTRES[city]
         assert lat_min <= centre.lat <= lat_max and lng_min <= centre.lng <= lng_max
+
+
+def test_fresh_seed_uses_few_round_trips():
+    """Row-by-row inserts took minutes on remote Postgres."""
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    inserts = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def record(_conn, _cursor, statement, _params, _context, executemany):
+        if statement.startswith("INSERT"):
+            inserts.append(executemany)
+
+    with Session(engine) as session:
+        assert seed(session) == seed_module.EXPECTED
+    engine.dispose()
+    assert inserts == [False] * 7  # 1 restaurant batch + 6 dish batches

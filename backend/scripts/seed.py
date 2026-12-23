@@ -3,7 +3,7 @@
 import json
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from app.config import REPO_ROOT
@@ -12,6 +12,7 @@ from app.models import Dish, Restaurant
 
 DATA_DIR = REPO_ROOT / "data" / "raw" / "twiggy_genie_v1"
 EXPECTED = {"restaurants": 120, "dishes": 3000, "flagged": 8, "closed": 9}
+INSERT_BATCH = 500
 
 logger = logging.getLogger("seed")
 
@@ -35,13 +36,18 @@ def _load(name: str) -> list[dict]:
 
 def _upsert(db: Session, model: type, rows: list[dict]) -> None:
     existing = {obj.id: obj for obj in db.scalars(select(model))}
+    new_rows = []
     for row in rows:
         if obj := existing.get(row["id"]):
             for field, value in row.items():
                 setattr(obj, field, value)
         else:
-            db.add(model(**row))
+            new_rows.append(row)
     db.flush()
+    # One multi-row INSERT per batch: pg8000 sends executemany row by row, which takes
+    # minutes for 3,000 dishes over a remote connection.
+    for start in range(0, len(new_rows), INSERT_BATCH):
+        db.execute(insert(model).values(new_rows[start : start + INSERT_BATCH]))
 
 
 def _count(db: Session, model: type, *where) -> int:
