@@ -52,33 +52,42 @@ def meal_at(now: datetime) -> tuple[str, tuple[str, ...]]:
     return name, dishes
 
 
-def _lowest_prices(db: Session, city: str | None, rules: Rules) -> dict[str, int]:
-    """Every dish that can be ordered now under these rules, by name without the size."""
+def _on_sale(db: Session, city: str | None, rules: Rules) -> dict[str, tuple[int, str]]:
+    """Every dish that can be ordered now under these rules: its lowest price, and the cuisine.
+
+    By name without the size.
+    """
     query = (
-        select(Dish).join(Restaurant).where(Restaurant.city == city, Restaurant.is_open.is_(True))
+        select(Dish, Restaurant.cuisine)
+        .join(Restaurant)
+        .where(Restaurant.city == city, Restaurant.is_open.is_(True))
     )
-    prices: dict[str, int] = {}
-    for dish in db.scalars(query):
+    found: dict[str, tuple[int, str]] = {}
+    for dish, cuisine in db.execute(query):
         if not check_dish(rules, dish):
             name = _SIZE.sub("", dish.name)
-            prices[name] = min(dish.price, prices.get(name, dish.price))
-    return prices
+            found[name] = min((dish.price, cuisine), found.get(name, (dish.price, cuisine)))
+    return found
 
 
-def _ideas(names: Iterable[str], prices: dict[str, int], because: str) -> list[SuggestionOut]:
+def _ideas(
+    names: Iterable[str], on_sale: dict[str, tuple[int, str]], because: str
+) -> list[SuggestionOut]:
     return [
-        SuggestionOut(dish=name, price_from=prices[name], because=because)
+        SuggestionOut(
+            dish=name, price_from=on_sale[name][0], cuisine=on_sale[name][1], because=because
+        )
         for name in names
-        if name in prices
+        if name in on_sale
     ]
 
 
 def suggest(db: Session, user_id: str, now: datetime | None = None) -> SuggestionsOut:
     profile = get_profile(db, user_id)
     rules = effective_rules(profile, active_cart(db, user_id))
-    prices = _lowest_prices(db, profile.city, rules)
+    on_sale = _on_sale(db, profile.city, rules)
     meal, dishes = meal_at(now or utcnow())
-    ideas = _ideas(dishes, prices, "time")
+    ideas = _ideas(dishes, on_sale, "time")
     return SuggestionsOut(
         city=profile.city,
         meal=meal,

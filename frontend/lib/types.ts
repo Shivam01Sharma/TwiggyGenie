@@ -138,3 +138,10 @@ export type GenieMessage = {
   error?: ApiError;
 };
 export type ChatMessage = UserMessage | GenieMessage;
+
+export type Suggestions = {
+  city: string | null;
+  meal: "breakfast" | "lunch" | "snack" | "dinner" | "late";
+  ideas: { dish: string; cuisine: string; price_from: number; because: "time" }[];
+  warnings: Notice[];
+};

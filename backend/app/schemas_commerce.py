@@ -280,6 +280,7 @@ class UsualOut(BaseModel):
 class SuggestionOut(BaseModel):
     dish: str
     price_from: int
+    cuisine: str
     because: Literal["time"]
 
 

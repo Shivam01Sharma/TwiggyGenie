@@ -5,7 +5,7 @@ import { BACKEND_URL, FORBIDDEN, isForeign, SESSION_COOKIE, UNREACHABLE } from "
 // Only what the pages use. Previewing and placing are missing on purpose: the web app orders
 // through the chat, where the confirmation gate is.
 const ALLOWED = [
-  /^GET (me|cart|orders|tokens)$/,
+  /^GET (me|cart|orders|tokens|suggestions)$/,
   /^GET orders\/[\w-]+(\/events)?$/,
   /^PUT profile$/,
   /^POST (chat|tokens|cart\/items)$/,

@@ -11,6 +11,7 @@ import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
+import { Suggestions } from "./suggestions";
 import {
   LanguageChoice,
   MicButton,
@@ -206,6 +207,7 @@ export function Chat({ name }: { name: string | null }) {
                   </li>
                 ))}
               </ul>
+              <Suggestions onPick={send} />
             </div>
           ) : (
             <ol className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
