@@ -35,6 +35,11 @@ class User(Base):
 
     profile: Mapped["Profile"] = relationship(back_populates="user")
 
+    @property
+    def is_guest(self) -> bool:
+        """Made without an email, so nobody can log in to it again."""
+        return self.email is None and not self.is_eval
+
 
 class Profile(Base):
     __tablename__ = "profiles"

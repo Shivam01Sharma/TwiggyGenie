@@ -57,6 +57,16 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+class GuestIn(BaseModel):
+    """Strict, because a misspelt "allergens" must not start a guest without the allergy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    city: City
+    diet: Diet
+    allergens: Allergens = []
+
+
 class ProfileIn(BaseModel):
     """Only the fields that are sent change."""
 
@@ -93,6 +103,7 @@ class MeOut(BaseModel):
     id: str
     email: str | None
     is_eval: bool
+    is_guest: bool
     profile: ProfileOut
     unverified_allergens: list[str]
 

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     session_token_days: int = Field(default=7, ge=1)
     api_token_days: int = Field(default=90, ge=1)
     eval_token_days: int = Field(default=7, ge=1)
+    guest_token_days: int = Field(default=1, ge=1)
     # Seconds after placing: PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED.
     order_schedule_seconds: tuple[int, int, int, int, int] = (0, 20, 60, 120, 180)
     order_tick_seconds: float = Field(default=2, gt=0)

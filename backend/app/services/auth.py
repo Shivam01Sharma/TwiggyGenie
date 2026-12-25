@@ -3,6 +3,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
+from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -143,23 +144,37 @@ def revoke_token(db: Session, user_id: str, token_id: str) -> None:
         db.commit()
 
 
-def create_eval_token(
-    db: Session, diet: str, allergens: list[str], city: str, budget: int | None
-) -> str:
+def _add_ready_user(
+    db: Session, user: User, city: str, diet: str, allergens: list[str], **profile: Any
+) -> None:
+    """A user who can order at once: the address is the city centre."""
     centre = CITY_CENTRES[city]
-    user = User(is_eval=True)
     user.profile = Profile(
-        name="Eval user",
         address_text=centre.address_text,
         city=city,
         lat=centre.lat,
         lng=centre.lng,
         diet=diet,
         allergens=allergens,
-        default_budget=budget,
+        **profile,
     )
     db.add(user)
     db.flush()
+
+
+def create_guest(db: Session, city: str, diet: str, allergens: list[str]) -> tuple[str, ApiToken]:
+    user = User()
+    _add_ready_user(db, user, city, diet, allergens)
+    result = _add_token(db, user.id, SESSION_LABEL, get_settings().guest_token_days)
+    db.commit()
+    return result
+
+
+def create_eval_token(
+    db: Session, diet: str, allergens: list[str], city: str, budget: int | None
+) -> str:
+    user = User(is_eval=True)
+    _add_ready_user(db, user, city, diet, allergens, name="Eval user", default_budget=budget)
     raw, _ = _add_token(db, user.id, "eval", get_settings().eval_token_days)
     db.commit()
     return raw

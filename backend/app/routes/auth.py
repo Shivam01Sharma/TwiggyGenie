@@ -6,6 +6,7 @@ from app.schemas import (
     AuthOut,
     EvalTokenIn,
     EvalTokenOut,
+    GuestIn,
     LoginIn,
     MeOut,
     ProfileIn,
@@ -28,6 +29,7 @@ def _me(auth: Auth) -> MeOut:
         id=auth.user.id,
         email=auth.user.email,
         is_eval=auth.user.is_eval,
+        is_guest=auth.user.is_guest,
         profile=profile,
         unverified_allergens=unverified_allergens(profile.allergens),
     )
@@ -36,6 +38,12 @@ def _me(auth: Auth) -> MeOut:
 @router.post("/auth/signup", status_code=201)
 def signup(body: SignupIn, db: Db) -> AuthOut:
     raw, token = auth_service.signup(db, body.email, body.password, body.name)
+    return AuthOut(token=raw, expires_at=token.expires_at)
+
+
+@router.post("/auth/guest", status_code=201)
+def guest(body: GuestIn, db: Db) -> AuthOut:
+    raw, token = auth_service.create_guest(db, body.city, body.diet, body.allergens)
     return AuthOut(token=raw, expires_at=token.expires_at)
 
 
