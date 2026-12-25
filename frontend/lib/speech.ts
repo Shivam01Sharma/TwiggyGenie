@@ -97,6 +97,16 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
 
 const HINDI = /[\u0900-\u097f]/;
 
+/** An answer as it should sound: no Markdown signs, and prices and amounts in words. */
+function sayable(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") // a link: only its words
+    .replace(/₹\s?([\d,]*\d)/g, (_, amount: string) => `${amount.replaceAll(",", "")} rupees`)
+    .replace(/(\d+) x (?=\p{L})/gu, "$1 ")
+    .replace(/^\s*(?:[-*+]|#+|>)\s+/gm, "")
+    .replace(/[*_`~|]/g, "");
+}
+
 /** Text to speech, sentence by sentence: some browsers go silent in the middle of a long text. */
 export function useSpeaker() {
   const [speaking, setSpeaking] = useState(false);
@@ -114,7 +124,7 @@ export function useSpeaker() {
     (text: string) => {
       if (!("speechSynthesis" in window)) return;
       hush();
-      const sentences = text
+      const sentences = sayable(text)
         .split(/(?<=[.!?।])\s+|\n+/)
         .filter((part) => /[\p{L}\p{N}]/u.test(part));
       queue.current = sentences.map((sentence) => {
