@@ -281,11 +281,17 @@ class SuggestionOut(BaseModel):
     dish: str
     price_from: int
     cuisine: str
-    because: Literal["time"]
+    because: Literal["weather", "time"]
+
+
+class WeatherOut(BaseModel):
+    temperature: int
+    kind: Literal["rain", "hot", "cold", "mild"]
 
 
 class SuggestionsOut(BaseModel):
     city: str | None
     meal: Literal["breakfast", "lunch", "snack", "dinner", "late"]
+    weather: WeatherOut | None
     ideas: list[SuggestionOut]
     warnings: list[WarningOut]

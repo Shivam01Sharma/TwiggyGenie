@@ -19,6 +19,7 @@ from app.schemas_commerce import (
     SuggestionsOut,
 )
 from app.services import cart, catalog, orders, suggestions
+from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
 
@@ -35,7 +36,8 @@ def get_menu(restaurant_id: str, q: Annotated[MenuIn, Query()], auth: Auth, db: 
 
 @router.get("/suggestions")
 def suggest(auth: Auth, db: Db) -> SuggestionsOut:
-    return suggestions.suggest(db, auth.user.id)
+    weather = weather_in(auth.user.profile.city)
+    return suggestions.suggest(db, auth.user.id, weather)
 
 
 @router.get("/cart")

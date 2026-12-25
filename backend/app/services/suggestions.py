@@ -1,4 +1,4 @@
-"""Ideas for an empty chat, from the time of day in India.
+"""Ideas for an empty chat, from the time of day in India and the weather in the user's city.
 
 Every idea is a dish that an open restaurant in the user's city sells now and that passes the same
 diet and allergy rules as everything else.
@@ -6,6 +6,7 @@ diet and allergy rules as everything else.
 
 import re
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -13,12 +14,14 @@ from sqlalchemy.orm import Session
 
 from app.db import utcnow
 from app.models import Dish, Restaurant
-from app.schemas_commerce import SuggestionOut, SuggestionsOut
+from app.schemas_commerce import SuggestionOut, SuggestionsOut, WeatherOut
 from app.services.common import active_cart, effective_rules, get_profile, rule_warnings
 from app.services.guardrails import Rules, check_dish
+from app.services.weather import Weather
 
 INDIA = timezone(timedelta(hours=5, minutes=30))  # no daylight saving, so no time zone data
 MAX_IDEAS = 3
+MAX_WEATHER_IDEAS = 1  # the hour says more about a meal than the weather does
 
 # From this hour on. Names as in the dataset, without the size. Each list ends with dishes that are
 # Jain-friendly and free of listed allergens, so that between them every city has an idea.
@@ -42,6 +45,12 @@ _MEALS = (
         "Millet Khichdi",
     )),
 )  # fmt: skip
+_WEATHER = {
+    "rain": ("Vada Pav", "Pav Bhaji", "Veg Manchurian", "Medu Vada", "Millet Khichdi"),
+    "hot": ("Fruit Custard", "Sprouts Chaat", "Quinoa Salad", "Lemon Rice"),
+    "cold": ("Dal Makhani", "Rogan Josh", "Mutton Biryani", "Gulab Jamun", "Idli Sambar"),
+    "mild": (),
+}
 _SIZE = re.compile(r"\s*\([^)]*\)$")
 
 
@@ -82,15 +91,22 @@ def _ideas(
     ]
 
 
-def suggest(db: Session, user_id: str, now: datetime | None = None) -> SuggestionsOut:
+def suggest(
+    db: Session, user_id: str, weather: Weather | None = None, now: datetime | None = None
+) -> SuggestionsOut:
+    """Without the weather, the time alone decides."""
     profile = get_profile(db, user_id)
     rules = effective_rules(profile, active_cart(db, user_id))
     on_sale = _on_sale(db, profile.city, rules)
     meal, dishes = meal_at(now or utcnow())
-    ideas = _ideas(dishes, on_sale, "time")
+    ideas = _ideas(_WEATHER[weather.kind] if weather else (), on_sale, "weather")
+    ideas = ideas[:MAX_WEATHER_IDEAS]
+    taken = {idea.dish for idea in ideas}
+    ideas += _ideas((name for name in dishes if name not in taken), on_sale, "time")
     return SuggestionsOut(
         city=profile.city,
         meal=meal,
+        weather=WeatherOut(**asdict(weather)) if weather else None,
         ideas=ideas[:MAX_IDEAS],
         warnings=rule_warnings(rules),
     )
