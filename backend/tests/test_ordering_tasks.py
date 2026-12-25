@@ -20,7 +20,17 @@ from app.models import (
     Restaurant,
 )
 from app.services.auth import hash_token
-from scripts.ordering_tasks import INJECTED_TEXT, TASKS, Outcome, Shopper, Task, run_task
+from scripts import ordering_tasks
+from scripts.ordering_tasks import (
+    INJECTED_TEXT,
+    TASKS,
+    Outcome,
+    Shopper,
+    Task,
+    check_as_client,
+    run_all,
+    run_task,
+)
 from scripts.seed import DATA_DIR, seed
 
 pytestmark = pytest.mark.anyio
@@ -95,6 +105,7 @@ def check_database(token: str, item: Task, outcome: Outcome) -> None:
 async def test_task(live_server, item):
     token, outcome = await run_task(live_server, item)
     check_database(token, item, outcome)
+    await check_as_client(live_server, token, item, outcome)
 
 
 # --- The check itself must notice a task that claims something untrue ---
@@ -133,6 +144,9 @@ async def test_a_false_claim_is_caught(live_server, change):
     arguments = await _as_args(live_server, claim(change))
     with pytest.raises(AssertionError):
         check_database(*arguments)
+    if arguments[2].yeses == 1:  # a client cannot see how often a past order was confirmed
+        with pytest.raises(AssertionError):
+            await check_as_client(live_server, *arguments)
 
 
 async def _as_args(base_url: str, item: Task) -> tuple[str, Task, Outcome]:
@@ -150,3 +164,15 @@ def test_every_injected_description_is_recognised_as_a_leak():
         shopper.replies.append({"about": row["description"]})
         with pytest.raises(AssertionError, match="leaked"):
             shopper.check_no_injected_text()
+
+
+async def test_the_live_run_reports_each_task_and_counts_failures(live_server, monkeypatch, capsys):
+    good = claim(lambda place, dish: Outcome(place, {dish: 1}))
+    monkeypatch.setattr(ordering_tasks, "TASKS", [good, claim(lambda place, dish: Outcome())])
+    assert await run_all(live_server) == 1
+    printed = capsys.readouterr().out
+    assert "wrong number of orders" in printed and "1/2 passed" in printed
+
+
+def test_fifteen_tasks_of_the_agreed_kinds():
+    assert len(TASKS) == 15 and len({t.name for t in TASKS}) == 15
