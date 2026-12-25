@@ -390,6 +390,22 @@ def test_no_address_or_override_accepted(make):
     assert_error(user.post("/api/orders", body), "INVALID_INPUT")
 
 
+def test_everyday_sentences_become_filters(make):
+    user = make()
+    plain = user.get("/api/restaurants", limit=50, veg_only=True, min_spice=3, max_price=300)
+    assert plain.json()["restaurants"]
+    words = user.get("/api/restaurants", limit=50, query="spicy veg food under 300")
+    assert words.json() == plain.json()
+    quick = user.get("/api/restaurants", limit=50, query="in 30 minutes").json()
+    assert quick == user.get("/api/restaurants", limit=50, max_eta_minutes=30).json()
+    # Words never loosen a filter, and "veg biryani" is still a dish name.
+    strict = user.get("/api/restaurants", limit=50, query="under 900", max_price=150).json()
+    assert strict == user.get("/api/restaurants", limit=50, max_price=150).json()
+    mumbai = make(city="Mumbai")
+    named = mumbai.get("/api/restaurants", query="veg biryani").json()["restaurants"]
+    assert named and all("Veg" in d["name"] for r in named for d in r["dishes"])
+
+
 def test_budget_limits(make):
     dish = find()
     user = make(budget=dish["price"])

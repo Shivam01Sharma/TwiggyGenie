@@ -5,6 +5,7 @@ from app.services.normalise import (
     CANONICAL_ALLERGENS,
     normalise_allergens,
     normalise_diet,
+    split_limits,
     unverified_allergens,
 )
 
@@ -117,3 +118,19 @@ def test_vegan_is_not_treated_as_veg():
 )
 def test_common_city_names(value, city):
     assert normalise_city(value) == city
+
+
+@pytest.mark.parametrize(
+    ("text", "rest", "price", "minutes"),
+    [
+        ("dosa under 300", "dosa", 300, None),
+        ("dosa under ₹300 in 30 minutes", "dosa", 300, 30),
+        ("biryani within 45 mins below rs. 250", "biryani", 250, 45),
+        ("up to 200 rupees thali", "thali", 200, None),
+        ("Spice House 7", "Spice House 7", None, None),
+        ("masala dosa", "masala dosa", None, None),
+    ],
+)
+def test_split_limits(text, rest, price, minutes):
+    found = split_limits(text)
+    assert (" ".join(found[0].split()), *found[1:]) == (rest, price, minutes)

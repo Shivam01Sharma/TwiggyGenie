@@ -109,6 +109,30 @@ def split_taste(text: str) -> tuple[str, int | None, int | None]:
     return rest, SPICY, None
 
 
+_MINUTES = re.compile(r"\b(?:(?:with)?in|under)\s+(\d{1,3})\s*(?:minutes?|mins?)\b")
+_PRICE = re.compile(
+    r"\b(?:under|below|less than|up ?to|within|max(?:imum)?)\s*(?:₹|rs\b\.?|inr\b|rupees\b)?\s*"
+    r"(\d{2,6})\b(?:\s*(?:rs\b|rupees?\b|/-))?"
+)
+
+
+def split_limits(text: str) -> tuple[str, int | None, int | None]:
+    """Take "under ₹300" and "in 30 minutes" out of a query: (rest, max_price, max_minutes)."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    minutes = _MINUTES.search(folded)
+    rest = _MINUTES.sub(" ", folded)
+    price = _PRICE.search(rest)
+    if not (minutes or price):
+        return text, None, None
+    rest = _PRICE.sub(" ", rest)
+    # A limit of 0 would be no limit at all, so it is left to the filters to refuse.
+    return (
+        rest,
+        int(price[1]) or None if price else None,
+        int(minutes[1]) or None if minutes else None,
+    )
+
+
 def words(text: str) -> list[str]:
     """Lower-case words, plural "s" removed and filler words dropped, for matching names."""
     found = re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold().replace("_", " "))

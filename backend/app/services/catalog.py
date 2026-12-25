@@ -19,10 +19,11 @@ from app.services.common import (
     travel_minutes,
 )
 from app.services.guardrails import check_dish
-from app.services.normalise import split_taste, words
+from app.services.normalise import split_limits, split_taste, words
 
 DISHES_PER_RESULT = 3
 SIMILAR_NAMES = 3
+VEG_WORDS = {"veg", "vegetarian"}
 
 
 def _text_matches(
@@ -92,10 +93,21 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     for dish in db.scalars(select(Dish).join(Restaurant).where(in_city).order_by(Dish.id)):
         menus[dish.restaurant_id].append(dish)
 
-    text, min_spice, max_spice = split_taste(q.query or "")
+    text, price, minutes = split_limits(q.query or "")
+    # The stricter of the words and the filters: neither may loosen the other.
+    limits = {
+        "max_price": min((n for n in (price, q.max_price) if n is not None), default=None),
+        "max_eta_minutes": min(
+            (n for n in (minutes, q.max_eta_minutes) if n is not None), default=None
+        ),
+    }
+    q = q.model_copy(update=limits)
+    text, min_spice, max_spice = split_taste(text)
     if q.min_spice is None and q.max_spice is None:  # explicit filters win over words
         q = q.model_copy(update={"min_spice": min_spice, "max_spice": max_spice})
     tokens = set(words(text))
+    if tokens and tokens <= VEG_WORDS:  # "veg food", but not "veg biryani", which is a dish
+        tokens, q = set(), q.model_copy(update={"veg_only": True})
     cuisine = set(words(q.cuisine or ""))
     vocabulary: set[str] = set()
     if tokens:  # from every city: "biryani" is a dish word even where nobody sells it
