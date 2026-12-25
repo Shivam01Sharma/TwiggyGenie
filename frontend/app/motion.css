@@ -1,0 +1,358 @@
+/* Pictures and movement from docs/design/mockup.html. Only transform and opacity are animated. */
+
+/* Nothing moves in a hidden tab (Motion sets this) or in a <Stage> that is off screen. */
+:root[data-asleep] *,
+[data-still] * {
+  animation-play-state: paused !important;
+}
+
+/* --- The pot on the landing page --- */
+.pot-bob {
+  animation: pot-bob 3.4s ease-in-out infinite alternate;
+}
+@keyframes pot-bob {
+  to {
+    transform: translateY(-14px) rotate(9deg);
+  }
+}
+.flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: flame 0.38s ease-in-out infinite alternate;
+}
+@keyframes flame {
+  from {
+    transform: scaleY(0.72) skewX(-5deg);
+  }
+  to {
+    transform: scaleY(1.12) skewX(6deg);
+  }
+}
+.djinn {
+  transform-origin: 300px 436px;
+  animation: sway 3s ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: skewX(-3deg);
+  }
+  to {
+    transform: skewX(4deg);
+  }
+}
+.wisp {
+  opacity: 0;
+  animation: wisp 2.6s linear infinite;
+}
+@keyframes wisp {
+  0% {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(-110px);
+    opacity: 0;
+  }
+}
+
+/* --- Genie's bowl --- */
+.bowl-steam {
+  fill: none;
+  stroke: var(--saffron);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.bowl-busy .bowl-steam {
+  animation: puff 0.9s linear infinite;
+}
+.bowl-busy .bowl-steam:nth-of-type(2) {
+  animation-delay: -0.3s;
+}
+.bowl-busy .bowl-steam:nth-of-type(3) {
+  animation-delay: -0.6s;
+}
+@keyframes puff {
+  from {
+    transform: translateY(5px);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-5px);
+    opacity: 0;
+  }
+}
+.bowl-busy .bowl-pot {
+  transform-origin: 16px 25px;
+  animation: rock 0.45s ease-in-out infinite alternate;
+}
+@keyframes rock {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+.tick {
+  animation: tick 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes tick {
+  from {
+    transform: scale(0) rotate(-40deg);
+    opacity: 0;
+  }
+}
+.step-in {
+  animation: step-in 0.26s ease-out both;
+}
+@keyframes step-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+/* --- Dish cards --- */
+.deal {
+  animation: deal 0.62s ease-out backwards;
+}
+@keyframes deal {
+  from {
+    transform: perspective(900px) translateY(60px) rotateX(-55deg) scale(0.85);
+    opacity: 0;
+  }
+  70% {
+    transform: perspective(900px) translateY(-8px) rotateX(6deg);
+    opacity: 1;
+  }
+}
+.dish-pic svg {
+  transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.dish:hover .dish-pic svg {
+  transform: rotate(-7deg) scale(1.1);
+}
+.fly {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: 110px;
+  pointer-events: none;
+}
+
+/* --- The bill: paper out of a slot, with a perforated lower edge --- */
+.slot {
+  position: relative;
+  z-index: 2;
+  height: 16px;
+  border-radius: 9px;
+  background: #26332b;
+  box-shadow: inset 0 -5px 0 #0d120e;
+}
+.paper {
+  margin: -7px 14px 0;
+  overflow: hidden;
+}
+.bill {
+  position: relative;
+  background: light-dark(#fffefb, #232c25);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    radial-gradient(circle at 8px 0, #000 7px, transparent 7.5px) bottom left / 16px 8px repeat-x;
+}
+.bill-second {
+  background: #f0a12b;
+  color: #2a1b02;
+}
+.bill-print {
+  animation: print 0.9s steps(16);
+}
+@keyframes print {
+  from {
+    transform: translateY(-100%);
+  }
+}
+.stamp {
+  border: 5px solid #b8321a;
+  border-radius: 10px;
+  padding: 10px 14px 6px;
+  background: #fffefbe6;
+  color: #b8321a;
+  font: 700 1.6rem/1 var(--font-display);
+  transform: rotate(-13deg);
+}
+.stamp-hit {
+  animation: stamp 0.38s ease-in;
+}
+@keyframes stamp {
+  from {
+    transform: rotate(20deg) scale(4);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(-13deg) scale(0.9);
+    opacity: 1;
+  }
+}
+.bill-hit {
+  animation: hit 0.28s 0.27s;
+}
+@keyframes hit {
+  20% {
+    transform: translate(-5px, 5px);
+  }
+  40% {
+    transform: translate(6px, 6px);
+  }
+  60% {
+    transform: translate(-4px, 4px);
+  }
+  80% {
+    transform: translate(3px, 3px);
+  }
+}
+
+/* --- The tracking scene. data-stage is the real order status. --- */
+.s-night {
+  opacity: 0;
+  transition: opacity 1.6s;
+}
+.s-glow,
+.s-smoke {
+  opacity: 0;
+}
+.s-glow {
+  transition: opacity 0.5s;
+}
+.s-door {
+  transform-origin: -70px 0;
+  transition: transform 0.6s;
+}
+.s-shutter {
+  transform-origin: 0 -162px;
+  transform: scaleY(0);
+  transition: transform 0.7s cubic-bezier(0.3, 0, 0.6, 1);
+}
+:is([data-stage="OUT_FOR_DELIVERY"], [data-stage="DELIVERED"]) .s-night {
+  opacity: 1;
+}
+:is([data-stage="OUT_FOR_DELIVERY"], [data-stage="DELIVERED"]) .s-dusk {
+  opacity: 0.55;
+}
+:is([data-stage="OUT_FOR_DELIVERY"], [data-stage="DELIVERED"]) .s-beam {
+  opacity: 0.25;
+}
+[data-stage="PREPARING"] .s-glow {
+  opacity: 0.9;
+}
+[data-stage="PREPARING"] .s-smoke {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: smoke 2.2s linear infinite;
+}
+@keyframes smoke {
+  from {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate(22px, -55px) scale(1.7);
+  }
+  to {
+    transform: translate(20px, -110px) scale(2.7);
+    opacity: 0;
+  }
+}
+[data-stage="PREPARING"] .s-toss {
+  transform-origin: 59px -34px;
+  animation: toss 1.05s infinite;
+}
+@keyframes toss {
+  from {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(-46px) rotate(180deg);
+    animation-timing-function: ease-in;
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-stage="CANCELLED"] .s-shutter {
+  transform: none;
+}
+[data-stage="DELIVERED"] .s-door {
+  transition-delay: 0.9s;
+  transform: scaleX(0.12);
+}
+[data-stage="DELIVERED"] .s-wave {
+  transform-origin: 12px -56px;
+  animation: wave 0.4s ease-in-out infinite alternate;
+}
+@keyframes wave {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+[data-riding] .s-ride {
+  animation: ride 0.22s ease-in-out infinite alternate;
+}
+@keyframes ride {
+  from {
+    transform: translateY(-2px) rotate(-2.6deg);
+  }
+  to {
+    transform: translateY(2px) rotate(-1.4deg);
+  }
+}
+.petal {
+  position: absolute;
+  top: -20px;
+  width: 14px;
+  height: 17px;
+  border-radius: 60% 10% 60% 40%;
+  pointer-events: none;
+}
+.progress-fill {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.4s ease-out;
+}
+.progress-fill[data-on] {
+  transform: none;
+}
+
+/* A line that only appears when waiting takes long. */
+.later {
+  animation: later 0.4s 4s backwards;
+}
+@keyframes later {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .wisp {
+    opacity: 0.5;
+  }
+}

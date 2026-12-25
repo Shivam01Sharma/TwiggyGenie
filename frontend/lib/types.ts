@@ -87,14 +87,34 @@ export type ApiError = {
   errors?: { field: string; message: string }[];
 };
 
+/** One dish of a real search result, as shown on a card. */
+export type FoundDish = {
+  id: string;
+  name: string;
+  price: number;
+  veg_type: VegType;
+  spice_level: number;
+  allergens: string[];
+  eta_minutes: number | null;
+  restaurant: { id: string; name: string; cuisine: string };
+};
+export type Found = {
+  dishes: FoundDish[];
+  /** Allergens this search left out. They go into the cart together with the dish. */
+  avoid: string[];
+};
+
 export type ToolStep = {
   id: string;
   name: string;
   inputs: string[];
+  args: Record<string, unknown>;
   startedAt: number;
   ms?: number;
   ok?: boolean;
   summary?: string;
+  /** Friendly lines for the chat, built from the numbers in the result. */
+  facts?: string[];
 };
 export type UserMessage = { id: string; role: "user"; text: string };
 export type GenieMessage = {
@@ -103,6 +123,9 @@ export type GenieMessage = {
   text: string;
   tools: ToolStep[];
   preview?: Preview;
+  found?: Found;
+  /** The order that place_order reported as placed in this answer. */
+  placedId?: string;
   orderIds: string[];
   status: "streaming" | "done" | "stopped" | "error";
   error?: ApiError;

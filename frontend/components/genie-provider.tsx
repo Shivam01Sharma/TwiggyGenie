@@ -20,7 +20,7 @@ import {
   saveChat,
 } from "@/lib/chat-state";
 import { isFinal, toolInputs, toolSummary } from "@/lib/format";
-import type { ApiError, Cart, Order, Preview } from "@/lib/types";
+import type { ApiError, Cart, FoundDish, Order, Preview } from "@/lib/types";
 
 type Genie = {
   chat: ChatState;
@@ -33,10 +33,13 @@ type Genie = {
   stop: () => void;
   newChat: () => void;
   setQuantity: (dishId: string, quantity: number) => Promise<void>;
+  /** Adds one from a dish card. Another kitchen's cart is only replaced when `replace` is set. */
+  addDish: (dish: FoundDish, avoid: string[], replace: boolean) => Promise<AddResult>;
   cancelOrder: (id: string) => Promise<void>;
   loadOrders: (limit: number) => Promise<Order[]>;
   invalidatePreview: () => void;
 };
+export type AddResult = "added" | "conflict" | ApiError;
 const Context = createContext<Genie | null>(null);
 
 export function useGenie(): Genie {
@@ -207,6 +210,22 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
     }
   }, []);
 
+  const addDish = useCallback(async (dish: FoundDish, avoid: string[], replace: boolean) => {
+    setCartBusy(true);
+    setCartError(null);
+    try {
+      const body = { dish_id: dish.id, quantity: 1, avoid_allergens: avoid, replace_cart: replace };
+      setCart(await call<Cart>("cart/items", "POST", body));
+      dispatch({ type: "stale" });
+      return "added";
+    } catch (error) {
+      const problem = errorOf(error);
+      return problem.code === "RESTAURANT_CONFLICT" ? "conflict" : problem;
+    } finally {
+      setCartBusy(false);
+    }
+  }, []);
+
   const cancelOrder = useCallback(
     async (id: string) => keepOrder(await call<Order>(`orders/${id}/cancel`, "POST")),
     [keepOrder],
@@ -224,6 +243,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       stop,
       newChat,
       setQuantity,
+      addDish,
       cancelOrder,
       loadOrders,
       invalidatePreview,
@@ -239,6 +259,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       stop,
       newChat,
       setQuantity,
+      addDish,
       cancelOrder,
       loadOrders,
       invalidatePreview,
@@ -288,7 +309,10 @@ function toAction(event: string, data: unknown): ChatAction | null {
         name: string;
         arguments: Record<string, unknown>;
       };
-      return { type: "tool", step: { id, name, inputs: toolInputs(args), startedAt: Date.now() } };
+      return {
+        type: "tool",
+        step: { id, name, args, inputs: toolInputs(args), startedAt: Date.now() },
+      };
     }
     case "tool_result": {
       const { id, name, ok, result, error } = data as {
@@ -299,7 +323,15 @@ function toAction(event: string, data: unknown): ChatAction | null {
         error?: ApiError;
       };
       const summary = ok ? toolSummary(name, result) : (error?.message ?? "Failed");
-      return { type: "toolDone", id, ok, summary, at: Date.now() };
+      const at = Date.now();
+      return {
+        type: "toolDone",
+        id,
+        ok,
+        summary,
+        at,
+        ...(ok && { result: { name, body: result } }),
+      };
     }
     case "preview":
       return { type: "preview", preview: slim(data as Preview) };

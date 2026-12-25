@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { Art } from "@/components/art/art";
 import { Logo } from "@/components/bits";
 import { getMe } from "@/lib/server";
 
@@ -16,12 +18,13 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <p className="max-w-md font-display text-5xl leading-tight font-semibold">
           Say what you feel like eating.
         </p>
+        <Art name="stove" className="w-72 max-w-full" />
         <ul className="grid gap-4">
           {SAYINGS.map((text, i) => (
             <li
               key={text}
               style={{ marginInlineStart: `${i * 3}rem` }}
-              className="w-fit rounded-2xl rounded-bl-sm bg-[#fffdf8] px-5 py-3 text-xl text-[#1e2a22]"
+              className="w-fit rounded-[18px] rounded-bl-[4px] bg-[#fffdf8] px-5 py-3 text-xl text-[#1e2a22]"
             >
               {text}
             </li>
@@ -33,7 +36,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         </p>
       </aside>
       <main className="mx-auto flex w-full max-w-md flex-col justify-center gap-8 p-6">
-        <Logo />
+        <Link href="/" className="w-fit rounded-lg">
+          <Logo />
+        </Link>
+        <Art name="stove" className="-mb-4 w-32 lg:hidden" />
         {children}
       </main>
     </div>

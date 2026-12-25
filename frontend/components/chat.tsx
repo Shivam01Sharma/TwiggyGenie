@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { count, isFinal, itemCount, rupees } from "@/lib/format";
-import type { ChatMessage } from "@/lib/types";
-import { CartPanel } from "./cart-panel";
+import { isFinal } from "@/lib/format";
+import { calm } from "@/lib/motion";
+import type { ChatMessage, FirstPreview } from "@/lib/types";
+import { Art } from "./art/art";
+import { CartBar, CartPanel } from "./cart-panel";
 import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
-import { CONFIRM, PREVIEW } from "./preview-card";
+import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
 
 const STARTERS = [
   "Something spicy under ₹300",
@@ -16,22 +18,69 @@ const STARTERS = [
   "Where is my latest order?",
 ];
 
+const STAMP_MS = 1500;
+
 const isConfirm = (m?: ChatMessage) => m?.role === "user" && m.text === CONFIRM;
 
+/** What followed the bill in message `i`. "placed" needs the backend's word, see chat-state. */
+function outcomeOf(messages: ChatMessage[], i: number): Outcome {
+  const reply = messages[i + 2];
+  if (reply?.role !== "genie") return null;
+  if (reply.placedId) return "placed";
+  if (reply.preview?.stage === 2) return "asked-again";
+  return reply.status === "streaming" && isConfirm(messages[i + 1]) ? "waiting" : null;
+}
+
+/** The first bill that a second one belongs to: the one just before it, for the same total. */
+function firstBillOf(messages: ChatMessage[], i: number): FirstPreview | null {
+  const second = messages[i];
+  const earlier = messages[i - 2];
+  if (second?.role !== "genie" || earlier?.role !== "genie") return null;
+  const bill = earlier.preview;
+  return bill?.stage === 1 && bill.total === second.preview?.total ? bill : null;
+}
+
 export function Chat({ name }: { name: string | null }) {
-  const { chat, streaming, cart, orders, send, stop, newChat } = useGenie();
+  const { chat, streaming, orders, send, stop, newChat } = useGenie();
   const { messages } = chat;
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const goal = useRef(0); // where following the answer has last put the view
+  const seen = useRef({ count: 0, placed: "", holdUntil: 0 });
   const input = useRef<HTMLTextAreaElement>(null);
   const aside = useRef<HTMLElement>(null);
   const sheet = useRef<HTMLDialogElement>(null);
 
-  // Follow the answer, unless the reader has scrolled up.
+  // Follow the answer, unless the reader has scrolled up. A new message always counts as new.
   useEffect(() => {
-    const box = scroller.current;
-    if (box && atEnd.current) box.scrollTop = box.scrollHeight;
+    const box = scroller.current!;
+    const last = messages.at(-1);
+    const placed = (last?.role === "genie" && last.placedId) || "";
+    const now = seen.current;
+    if (messages.length !== now.count) atEnd.current = true;
+    const live = now.count === messages.length;
+    if (placed && placed !== now.placed && live) now.holdUntil = Date.now() + STAMP_MS;
+    now.count = messages.length;
+    now.placed = placed;
+
+    const follow = (behavior: ScrollBehavior) => {
+      if (!atEnd.current) return;
+      const end = box.scrollHeight - box.clientHeight;
+      // A tall order card is shown from its top, where the scene is. Dishes keep the reply above them.
+      const card = box.querySelector("ol > li:last-child :is(article, [data-options])");
+      const room = card?.matches("article") ? 12 : 90;
+      const top = card
+        ? card.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - room
+        : end;
+      goal.current = Math.max(0, Math.min(end, top));
+      box.scrollTo({ top: goal.current, behavior });
+    };
+    const hold = now.holdUntil - Date.now();
+    if (hold <= 0) return follow("instant");
+    // Let the stamp land on the bill before the view moves on to the scene.
+    const timer = setTimeout(() => follow(calm() ? "instant" : "smooth"), hold);
+    return () => clearTimeout(timer);
   }, [messages, orders]);
 
   // Pressing Confirm or a starter removes that button. Keep keyboard users in the conversation.
@@ -58,10 +107,13 @@ export function Chat({ name }: { name: string | null }) {
   const last = messages.at(-1);
   const spoken =
     last?.role === "genie" ? (last.status === "streaming" ? "Genie is answering" : last.text) : "";
+  const lastCard = new Map(
+    messages.flatMap((m, i) => (m.role === "genie" ? m.orderIds.map((id) => [id, i]) : [])),
+  );
   const active = Object.values(orders).filter((order) => !isFinal(order));
 
   return (
-    <div className="grid min-h-0 w-full grow lg:grid-cols-[1fr_24rem]">
+    <div className="grid min-h-0 w-full grow lg:grid-cols-[minmax(0,1fr)_23.5rem]">
       <main className="flex min-h-0 flex-col">
         <h1 className="sr-only">Chat with Genie</h1>
         <p className="sr-only" aria-live="polite">
@@ -72,15 +124,22 @@ export function Chat({ name }: { name: string | null }) {
           role="region"
           aria-label="Conversation"
           tabIndex={0}
+          onWheel={(e) => {
+            if (e.deltaY < 0) atEnd.current = false;
+          }}
           onScroll={(e) => {
             const box = e.currentTarget;
-            atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+            // While the view glides to the goal by itself, it is still behind it.
+            if (Date.now() < seen.current.holdUntil + 800) return;
+            const end = box.scrollHeight - box.clientHeight;
+            atEnd.current = box.scrollTop > Math.min(goal.current, end) - 80;
           }}
           className="min-h-0 grow overflow-y-auto px-4 py-6 sm:px-8"
         >
           {messages.length === 0 ? (
-            <div className="mx-auto grid max-w-2xl gap-6 pt-[4vh]">
+            <div className="mx-auto grid max-w-3xl gap-6 pt-[4vh]">
               <div className="grid gap-2">
+                <Art name="stove" className="w-32" />
                 <h2 className="text-4xl sm:text-5xl">
                   {name ? `${name}, what are you hungry for?` : "What are you hungry for?"}
                 </h2>
@@ -95,7 +154,7 @@ export function Chat({ name }: { name: string | null }) {
                 {STARTERS.map((text) => (
                   <li key={text}>
                     <button
-                      className="btn btn-quiet h-full w-full justify-start px-4 py-3 text-left font-normal"
+                      className="btn btn-quiet h-full w-full justify-start rounded-[18px] rounded-bl-[4px] px-4 py-3 text-left"
                       onClick={() => send(text)}
                     >
                       {text}
@@ -105,11 +164,11 @@ export function Chat({ name }: { name: string | null }) {
               </ul>
             </div>
           ) : (
-            <ol className="mx-auto grid max-w-2xl gap-6">
+            <ol className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
               {messages.map((message, i) => (
                 <li key={message.id} className={message.role === "user" ? "justify-self-end" : ""}>
                   {message.role === "user" ? (
-                    <p className="max-w-[85vw] rounded-2xl rounded-br-sm bg-leaf px-4 py-2 break-words whitespace-pre-wrap text-on-leaf sm:max-w-md">
+                    <p className="max-w-[85vw] rounded-[18px] rounded-br-[4px] bg-leaf px-4 py-2 break-words whitespace-pre-wrap text-on-leaf sm:max-w-md">
                       <span className="sr-only">You: </span>
                       {message.text}
                     </p>
@@ -117,6 +176,9 @@ export function Chat({ name }: { name: string | null }) {
                     <GenieReply
                       message={message}
                       latest={i === messages.length - 1}
+                      outcome={outcomeOf(messages, i)}
+                      firstBill={firstBillOf(messages, i)}
+                      isLastCardOf={(id) => lastCard.get(id) === i}
                       confirming={isConfirm(messages[i - 1])}
                       onEdit={editCart}
                       onRetry={() => {
@@ -133,18 +195,8 @@ export function Chat({ name }: { name: string | null }) {
         </div>
 
         <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
-          <div className="mx-auto grid max-w-2xl gap-2">
-            <button
-              className="btn btn-quiet justify-between lg:hidden"
-              onClick={() => sheet.current?.showModal()}
-            >
-              <span>Cart</span>
-              <span className="font-normal">
-                {cart?.items.length
-                  ? `${count(itemCount(cart.items), "item")}, ${rupees(cart.total)}`
-                  : "empty"}
-              </span>
-            </button>
+          <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
+            <CartBar onOpen={() => sheet.current?.showModal()} />
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {
@@ -196,10 +248,12 @@ export function Chat({ name }: { name: string | null }) {
         ref={aside}
         tabIndex={-1}
         aria-label="Cart"
-        className="hidden min-h-0 overflow-y-auto border-l border-line bg-card p-6 lg:block"
+        className="hidden min-h-0 overflow-y-auto py-6 pr-6 pl-1 lg:block"
       >
-        <h2 className="mb-4 text-2xl">Your cart</h2>
-        <CartPanel />
+        <div data-cart className="rounded-[20px] border border-line bg-card p-5">
+          <h2 className="mb-3 text-2xl">Your cart</h2>
+          <CartPanel />
+        </div>
       </aside>
 
       <dialog

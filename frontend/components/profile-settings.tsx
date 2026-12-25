@@ -4,6 +4,7 @@ import { request, restartAt } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { useGenie } from "./genie-provider";
 import { ProfileForm } from "./profile-form";
+import { ThemeButton } from "./theme-button";
 
 export function ProfileSettings({ me }: { me: Me }) {
   const { invalidatePreview } = useGenie();
@@ -19,9 +20,12 @@ export function ProfileSettings({ me }: { me: Me }) {
           <h1 className="text-4xl">Your profile</h1>
           <p className="break-all text-soft">{me.email}</p>
         </div>
-        <button className="btn btn-quiet" onClick={logout}>
-          Log out
-        </button>
+        <span className="flex gap-2">
+          <ThemeButton className="border-line bg-card sm:hidden" />
+          <button className="btn btn-quiet" onClick={logout}>
+            Log out
+          </button>
+        </span>
       </header>
       <ProfileForm me={me} onSaved={invalidatePreview} />
     </>

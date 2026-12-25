@@ -5,6 +5,7 @@ import { useState } from "react";
 import { call, errorOf } from "@/lib/api";
 import { ALLERGENS } from "@/lib/format";
 import type { ApiError, Me, VegType } from "@/lib/types";
+import { Art } from "./art/art";
 import { Problem, VegMark } from "./bits";
 
 // The backend's six cities (docs/SPEC.md section 1).
@@ -102,7 +103,8 @@ export function ProfileForm({
 
   return (
     <form onSubmit={submit} onChange={() => setStatus("idle")} className="grid gap-8">
-      <section className="grid gap-4">
+      <section className="panel grid gap-4 p-4 sm:p-6">
+        <Art name="house" className="-mb-2 w-24" />
         <h2 className="text-2xl">Where should food come?</h2>
         <label className="grid gap-1">
           <span className="font-semibold">City</span>
@@ -153,8 +155,12 @@ export function ProfileForm({
         </div>
       </section>
 
-      <fieldset className="grid gap-3">
-        <legend className="mb-3 font-display text-2xl font-semibold">What do you eat?</legend>
+      <fieldset className="panel grid gap-3 p-4 sm:p-6">
+        <legend className="sr-only">What do you eat?</legend>
+        <Art name="healthy" className="-mb-1 w-24" />
+        <p aria-hidden="true" className="font-display text-2xl font-semibold">
+          What do you eat?
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {DIETS.map((diet) => (
             <label
@@ -183,8 +189,12 @@ export function ProfileForm({
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-3">
-        <legend className="mb-1 font-display text-2xl font-semibold">Any allergies?</legend>
+      <fieldset className="panel grid gap-3 p-4 sm:p-6">
+        <legend className="sr-only">Any allergies?</legend>
+        <Art name="craving" className="-mb-1 w-24" />
+        <p aria-hidden="true" className="font-display text-2xl font-semibold">
+          Any allergies?
+        </p>
         <p className="text-soft">Dishes that contain these are blocked from every order.</p>
         <div className="flex flex-wrap gap-2">
           {[...Object.keys(ALLERGENS), ...custom].map((id) => (
@@ -239,7 +249,7 @@ export function ProfileForm({
         )}
       </fieldset>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="panel grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
         <label className="grid content-start gap-1">
           <span className="font-semibold">
             Usual budget per order <span className="font-normal text-soft">(optional)</span>

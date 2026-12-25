@@ -2,76 +2,81 @@
 
 import { useState } from "react";
 import { errorOf } from "@/lib/api";
-import { day, isFinal, rupees, STATUS, STEPS, time } from "@/lib/format";
-import type { ApiError, Order } from "@/lib/types";
+import { day, isFinal, rupees, STATUS, time } from "@/lib/format";
+import type { ApiError, Order, OrderStatus } from "@/lib/types";
+import { Art } from "./art/art";
 import { Problem } from "./bits";
 import { useGenie } from "./genie-provider";
+import { ProgressLine, TrackingScene } from "./tracking-scene";
 
+const SAYS: Record<OrderStatus, (kitchen: string) => string> = {
+  PLACED: () => "Waiting for the kitchen to accept.",
+  ACCEPTED: (kitchen) => `${kitchen} has your order.`,
+  PREPARING: () => "The kitchen is cooking your food.",
+  OUT_FOR_DELIVERY: () => "The scooter has left the kitchen.",
+  DELIVERED: () => "Enjoy your meal!",
+  CANCELLED: () => "Nothing is on its way.",
+};
+const dishes = (order: Order) => order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+
+/** An order with its street scene. */
 export function OrderCard({ order }: { order: Order }) {
   const cancelled = order.status === "CANCELLED";
-  const reached = new Map(order.timeline.map((e) => [e.status, e.at]));
-  const steps = cancelled ? order.timeline.map((e) => e.status) : STEPS;
   return (
-    <article className="panel grid max-w-lg gap-4 p-4 sm:p-5">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl">{order.restaurant_name}</h2>
-          <p className="text-base text-soft">
+    <article className="panel overflow-hidden" aria-label={`Order from ${order.restaurant_name}`}>
+      <TrackingScene order={order} />
+      <div className="grid gap-4 p-4 sm:p-5">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div role="status">
+            <h2 key={order.status} className="step-in text-3xl">
+              {cancelled ? "Order cancelled" : STATUS[order.status]}
+            </h2>
+            <p className="text-soft">
+              {SAYS[order.status](order.restaurant_name)}
+              {!isFinal(order) &&
+                order.eta_minutes != null &&
+                (order.eta_minutes > 0
+                  ? ` About ${order.eta_minutes} min left.`
+                  : " It should arrive any moment.")}
+            </p>
+          </div>
+          {order.can_cancel && <CancelButton id={order.id} />}
+        </header>
+        <ProgressLine order={order} time={time} />
+        <div className="border-t-2 border-dashed border-line pt-3">
+          <p className="flex justify-between gap-3">
+            <span>{dishes(order)}</span>
+            <span className="font-display text-xl font-semibold tabular-nums">
+              {rupees(order.total)}
+            </span>
+          </p>
+          <p className="text-base break-words text-soft">
+            {order.restaurant_name} to {order.address.address_text}, {order.address.city}.{" "}
             {day(order.placed_at)}, {time(order.placed_at)}
           </p>
         </div>
-        <p className="shrink-0 text-right">
-          <span className="block font-display text-xl font-semibold tabular-nums">
-            {rupees(order.total)}
-          </span>
-          {!isFinal(order) && order.eta_minutes != null && (
-            <span className="text-base text-soft">
-              {order.eta_minutes > 0 ? `${order.eta_minutes} min left` : "any moment"}
-            </span>
-          )}
+      </div>
+    </article>
+  );
+}
+
+/** A finished order in the history. */
+export function PastOrder({ order }: { order: Order }) {
+  const cancelled = order.status === "CANCELLED";
+  return (
+    <article className="panel flex h-full items-center gap-4 p-4">
+      <Art name={cancelled ? "shut" : "house"} className="w-20 shrink-0 sm:w-24" />
+      <div className="min-w-0 grow">
+        <h2 className="text-xl">{order.restaurant_name}</h2>
+        <p className="break-words">{dishes(order)}</p>
+        <p className="text-base text-soft">
+          <span className={cancelled ? "text-alert" : "text-leaf"}>{STATUS[order.status]}</span>,{" "}
+          {day(order.placed_at)}, {time(order.placed_at)}
         </p>
-      </header>
-      <p>{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
-      <p className="sr-only" role="status">
-        {STATUS[order.status]}
+      </div>
+      <p className="self-start font-display text-xl font-semibold tabular-nums">
+        {rupees(order.total)}
       </p>
-      <ol aria-label="Order progress">
-        {steps.map((step, i) => {
-          const at = reached.get(step);
-          const now = step === order.status;
-          return (
-            <li
-              key={step}
-              className="relative flex gap-3 pb-3 last:pb-0"
-              aria-current={now ? "step" : undefined}
-            >
-              {i < steps.length - 1 && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-5 -bottom-1 left-[7px] w-0.5 ${reached.has(steps[i + 1]) ? "bg-leaf" : "bg-line"}`}
-                />
-              )}
-              <span
-                aria-hidden="true"
-                className={`mt-1 size-4 shrink-0 rounded-full border-2 ${
-                  step === "CANCELLED"
-                    ? "border-alert bg-alert"
-                    : now && !isFinal(order)
-                      ? "border-leaf bg-saffron"
-                      : at
-                        ? "border-leaf bg-leaf"
-                        : "border-line bg-card"
-                }`}
-              />
-              <span className={`grow ${now ? "font-semibold" : at ? "" : "text-soft"}`}>
-                {STATUS[step]}
-              </span>
-              {at && <span className="text-base text-soft tabular-nums">{time(at)}</span>}
-            </li>
-          );
-        })}
-      </ol>
-      {order.can_cancel && <CancelButton id={order.id} />}
     </article>
   );
 }

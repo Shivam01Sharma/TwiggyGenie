@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { errorOf, request, restartAt } from "@/lib/api";
 import type { ApiError } from "@/lib/types";
-import { Problem } from "./bits";
+import { useSlow } from "@/lib/motion";
+import { Bowl, Problem } from "./bits";
 
 export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const signup = mode === "signup";
+  const slow = useSlow(busy, 4000);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,6 +75,14 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
       <button className="btn btn-main" disabled={busy}>
         {signup ? (busy ? "Creating account…" : "Create account") : busy ? "Logging in…" : "Log in"}
       </button>
+      <div role="status">
+        {slow && (
+          <p className="flex items-center gap-3 rounded-2xl bg-saffron-soft p-3">
+            <Bowl busy className="w-10 shrink-0" />
+            The server is waking up. This can take about a minute.
+          </p>
+        )}
+      </div>
       <p className="text-soft">
         {signup ? "Already have an account? " : "New here? "}
         <Link

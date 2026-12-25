@@ -1,21 +1,61 @@
 import { allergenName } from "@/lib/format";
 import type { ApiError, Notice, VegType } from "@/lib/types";
 
-export function Logo() {
+/** `compact` hides the name on a phone, where the header has no room for it. */
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-xl font-bold text-leaf">
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden="true">
-        <path d="M4 17h24c0 6-5 9-12 9S4 23 4 17Z" fill="currentColor" />
+    <span className="inline-flex items-center gap-2 font-display text-xl font-semibold text-leaf">
+      <svg viewBox="0 0 32 32" className="size-9 shrink-0" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#1b4d37" />
+        <path d="M5 17h22c0 5-4.500 8-11 8S5 22 5 17Z" fill="#fffdf8" />
         <path
-          d="M16 14c-4-3 3-4 0-9"
+          d="M16 14c-4-3 3-4 0-8"
           fill="none"
-          stroke="var(--saffron)"
-          strokeWidth="3"
+          stroke="#f0a12b"
+          strokeWidth="2.600"
           strokeLinecap="round"
         />
       </svg>
-      Twiggy Genie
+      <span className={compact ? "max-sm:sr-only" : ""}>Twiggy Genie</span>
     </span>
+  );
+}
+
+/** Genie. It rocks and steams only while there is something to wait for. */
+export function Bowl({ busy = false, className = "" }: { busy?: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 34"
+      className={`overflow-visible ${busy ? "bowl-busy" : ""} ${className}`}
+      aria-hidden="true"
+    >
+      <g className="bowl-pot">
+        <path d="M3 18h26c0 7-5 11-13 11S3 25 3 18Z" fill="var(--leaf)" />
+      </g>
+      <path className="bowl-steam" d="M10 15c-3-3 3-5 0-9" />
+      <path className="bowl-steam" d="M16 14c-4-3 3-6 0-11" />
+      <path className="bowl-steam" d="M22 15c-3-3 3-5 0-9" />
+    </svg>
+  );
+}
+
+/** A full page with one picture and one message: errors, a missing page, a slow start. */
+export function StatusPage({
+  art,
+  title,
+  children,
+}: {
+  art: React.ReactNode;
+  title: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
+      <Logo />
+      <div className="my-2">{art}</div>
+      <h1 className="text-4xl">{title}</h1>
+      {children}
+    </main>
   );
 }
 
@@ -51,16 +91,22 @@ export function VegMark({ type }: { type: VegType }) {
 
 export function Spice({ level }: { level: number }) {
   return (
-    <span className="inline-flex items-center gap-1" title={`Spice ${level} of 5`}>
-      <span>Spice {level}/5</span>
-      <span className="flex gap-0.5" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
-            key={n}
-            className={`h-3 w-1 rounded-full ${n <= level ? "bg-saffron" : "bg-line"}`}
-          />
-        ))}
-      </span>
+    <span
+      className="inline-flex gap-px"
+      role="img"
+      aria-label={`Spice ${level} of 5`}
+      title={`Spice ${level} of 5`}
+    >
+      {[1, 2, 3, 4, 5].map((n) => (
+        <svg
+          key={n}
+          viewBox="-32 -26 64 54"
+          className={`w-4 ${n > level ? "opacity-25" : ""}`}
+          aria-hidden="true"
+        >
+          <use href="#chilli" />
+        </svg>
+      ))}
     </span>
   );
 }

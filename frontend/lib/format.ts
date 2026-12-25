@@ -1,4 +1,4 @@
-import type { Cart, Order, OrderStatus, SecondPreview } from "./types";
+import type { Cart, Order, OrderStatus, SecondPreview, ToolStep } from "./types";
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -24,9 +24,9 @@ export const allergenName = (label: string) => ALLERGENS[label] ?? label;
 
 export const STATUS: Record<OrderStatus, string> = {
   PLACED: "Order placed",
-  ACCEPTED: "Restaurant accepted",
-  PREPARING: "Being prepared",
-  OUT_FOR_DELIVERY: "Out for delivery",
+  ACCEPTED: "Accepted",
+  PREPARING: "Cooking now",
+  OUT_FOR_DELIVERY: "On its way",
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };
@@ -81,6 +81,49 @@ export function toolInputs(args: Record<string, unknown>): string[] {
     .filter(([key, v]) => key in INPUTS && v != null && v !== false && v !== "")
     .filter(([, v]) => !Array.isArray(v) || v.length > 0)
     .map(([key, v]) => INPUTS[key](v));
+}
+
+/** What a finished step tells the user. Every number comes from the step's input or result. */
+export function toolFacts({ name, args }: ToolStep, result: unknown): string[] {
+  if (name === "search_restaurants") {
+    const { city, total_matches } = result as { city: string; total_matches: number };
+    const places = count(total_matches, args.include_closed ? "kitchen" : "open kitchen");
+    const wanted = args.query ? ` for “${args.query}”` : "";
+    if (!total_matches) return [`Found nothing${wanted} in ${city}`];
+    const kind = args.veg_only ? "vegetarian dishes" : "dishes";
+    const limits = [
+      args.max_price && `up to ${rupees(Number(args.max_price))}`,
+      args.max_eta_minutes && `within ${args.max_eta_minutes} minutes`,
+      args.min_spice && `at spice ${args.min_spice} or hotter`,
+      args.max_spice && `at spice ${args.max_spice} or milder`,
+      args.min_rating && `from kitchens rated ${args.min_rating} or higher`,
+    ].filter(Boolean);
+    const avoid = (args.exclude_allergens as string[] | undefined) ?? [];
+    return [
+      `Found ${places}${wanted} in ${city}`,
+      ...(avoid.length
+        ? [`Left out dishes with ${avoid.map((a) => allergenName(a).toLowerCase()).join(", ")}`]
+        : []),
+      ...(limits.length || args.veg_only ? [`Kept ${[kind, ...limits].join(" ")}`] : []),
+    ];
+  }
+  if (name === "get_menu") {
+    const { restaurant, dishes } = result as { restaurant: { name: string }; dishes: unknown[] };
+    return [`Read ${count(dishes.length, "dish", "dishes")} at ${restaurant.name}`];
+  }
+  if (name === "add_to_cart") {
+    const { items, total } = result as Cart;
+    return [
+      items.length
+        ? `Cart now has ${count(itemCount(items), "item")} for ${rupees(total)}`
+        : "Emptied the cart",
+    ];
+  }
+  if (name === "preview_order") {
+    const { items } = result as { items: { quantity: number }[] };
+    return [`Checked ${count(itemCount(items), "item")} against your diet and allergies`];
+  }
+  return [];
 }
 
 export function toolSummary(name: string, result: unknown): string {

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2, Mukta } from "next/font/google";
 import { cookies } from "next/headers";
+import { ArtSprite } from "@/components/art/art";
+import { Motion } from "@/components/motion";
 import "./globals.css";
 
 // Both families are drawn for Latin and Devanagari, since Genie also answers in Hindi.
@@ -31,7 +33,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${baloo.variable} ${mukta.variable} antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        <ArtSprite />
+        <Motion />
+        {children}
+      </body>
     </html>
   );
 }

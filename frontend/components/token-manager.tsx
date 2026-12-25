@@ -94,7 +94,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
   };
   return (
     <>
-      <section className="grid gap-4">
+      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
         <h2 className="text-2xl">1. Create a token</h2>
         <form onSubmit={create} className="flex flex-wrap items-end gap-3">
           <label className="grid grow gap-1">
@@ -123,7 +123,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         <Problem error={error} />
         <div role="status">
           {fresh && (
-            <div className="grid gap-3 rounded-2xl border-l-4 border-saffron bg-saffron-soft p-4">
+            <div className="grid gap-3 rounded-2xl bg-saffron-soft p-4">
               <p>
                 <strong>Copy this token now.</strong> It is shown only once. Anyone who has it can
                 order with your account.
@@ -139,7 +139,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         </div>
       </section>
 
-      <section className="grid gap-5">
+      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-5 p-4 sm:p-6">
         <h2 className="text-2xl">2. Connect your client</h2>
         <Snippet title="Server address" note="Transport: Streamable HTTP" text={mcpUrl} />
         <Snippet
@@ -158,7 +158,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         />
       </section>
 
-      <section className="grid gap-3">
+      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
         <h2 className="text-2xl">3. Try it</h2>
         <p>
           Ask your client to find a dish and put it in the cart. It must show you a preview and get
@@ -166,14 +166,14 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         </p>
       </section>
 
-      <section className="grid gap-3">
+      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
         <h2 className="text-2xl">Active tokens</h2>
         <p className="text-soft">“session” is a browser that is logged in, like this one.</p>
         <ul className="grid gap-2">
           {tokens?.map((token) => (
             <li
               key={token.id}
-              className="panel flex flex-wrap items-center justify-between gap-3 p-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"
             >
               <span className="min-w-0">
                 <span className="block font-semibold break-words">{token.label}</span>

@@ -1,5 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { Me } from "./types";
 
 export const SESSION_COOKIE = "tg_session";
@@ -30,8 +32,11 @@ export function visitorHeaders(request: Request): Record<string, string> {
   return secret && ip ? { "X-Web-Proxy-Secret": secret, "X-Web-Client-IP": ip } : {};
 }
 
-/** The signed-in user, or null. Throws when the backend is down, so error.tsx can say so. */
-export async function getMe(): Promise<Me | null> {
+/**
+ * The signed-in user, or null. Asked once per request. Throws when the backend is down, so
+ * error.tsx can say so.
+ */
+export const getMe = cache(async (): Promise<Me | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const response = await fetch(`${BACKEND_URL}/api/me`, {
@@ -41,6 +46,10 @@ export async function getMe(): Promise<Me | null> {
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(`GET /api/me answered ${response.status}`);
   return response.json();
+});
+
+export async function requireMe(): Promise<Me> {
+  return (await getMe()) ?? redirect("/login");
 }
 
 /** Ordering needs an address and a diet, so they are asked for once. */

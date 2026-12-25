@@ -1,0 +1,80 @@
+"use client";
+
+import { type RefObject, useEffect, useState } from "react";
+
+/** The visitor asked their system for less movement. */
+export const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function useOnScreen(ref: RefObject<Element | null>): boolean {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const watcher = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting));
+    watcher.observe(ref.current!);
+    return () => watcher.disconnect();
+  }, [ref]);
+  return seen;
+}
+
+/** True once something has been going on for a while, to explain a long wait. */
+export function useSlow(active: boolean, ms: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [active, ms]);
+  return slow;
+}
+
+const FLY_WIDTH = 110; // .fly in motion.css
+
+/** Throws a copy of the dish picture into the cart, wherever the cart is visible now. */
+export async function flyToCart(from: SVGElement, dishId: string): Promise<void> {
+  if (calm()) return;
+  // React has to draw the cart with the new dish first.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const target = [
+    ...document.querySelectorAll<HTMLElement>(`[data-lands="${dishId}"], [data-lands="any"]`),
+  ].find((el) => el.getBoundingClientRect().width > 0);
+  const start = from.getBoundingClientRect();
+  if (!target || !start.width) return;
+  const end = target.getBoundingClientRect();
+  const height = (FLY_WIDTH * start.height) / start.width;
+  const x = start.left + (start.width - FLY_WIDTH) / 2;
+  const y = start.top + (start.height - height) / 2;
+  const endX = end.left + (end.width - FLY_WIDTH) / 2;
+  const endY = end.top + (end.height - height) / 2;
+
+  const copy = from.cloneNode(true) as SVGElement;
+  copy.setAttribute("class", "fly");
+  document.body.append(copy);
+  target.style.opacity = "0";
+  try {
+    await copy.animate(
+      [
+        { transform: `translate(${x}px,${y}px) scale(${start.width / FLY_WIDTH})` },
+        {
+          transform: `translate(${(x + endX) / 2}px,${Math.min(y, endY) - 130}px) scale(1.25) rotate(200deg)`,
+          offset: 0.5,
+          easing: "ease-in",
+        },
+        {
+          transform: `translate(${endX}px,${endY}px) scale(${end.width / FLY_WIDTH}) rotate(360deg)`,
+        },
+      ],
+      { duration: 720, easing: "ease-out" },
+    ).finished;
+  } finally {
+    copy.remove();
+    target.style.opacity = "";
+  }
+  target
+    .closest("[data-cart]")
+    ?.animate(
+      [{ transform: "none" }, { transform: "scale(1.03) rotate(.8deg)" }, { transform: "none" }],
+      { duration: 260 },
+    );
+}
