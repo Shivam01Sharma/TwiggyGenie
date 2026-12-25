@@ -154,6 +154,7 @@ class CartItemOut(BaseModel):
     price: int
     quantity: int
     line_total: int
+    veg_type: str
     spice_level: int
     allergens: list[str]
     blocked_reasons: list[ReasonOut]

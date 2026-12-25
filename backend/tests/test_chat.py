@@ -465,8 +465,8 @@ async def test_rate_limit(talk, live_server, monkeypatch):
 async def test_model_failure_after_a_preview_leaves_nothing_to_approve(talk):
     chat, dish = await talk(), cheap_dish()
     steps = [call("add_to_cart", dish_id=dish.id)], [call("preview_order")]
-    events = await chat("dosa", *steps, LLMError("The AI service is busy."))
-    assert named(events, "error")[0]["code"] == "LLM_ERROR"
+    events = await chat("dosa", *steps, LLMError("The AI service is busy.", "LLM_BUSY"))
+    assert named(events, "error")[0]["code"] == "LLM_BUSY"
     assert errors(await chat("yes", place_last, "ok")) == ["CONFIRMATION_REQUIRED"]
 
 
@@ -589,7 +589,8 @@ async def test_provider_backs_off_then_succeeds_or_gives_up(monkeypatch):
 
     pieces = [p async for p in provider(handler).stream([], [])]
     assert pieces[0] == "ok" and waits == [3, 3]
-    with pytest.raises(LLMError, match="busy"):
+    with pytest.raises(LLMError, match="busy") as busy:
         _ = [p async for p in provider(lambda _: httpx.Response(429, json={})).stream([], [])]
+    assert busy.value.code == "LLM_BUSY"
     with pytest.raises(LLMError, match="rejected"):
         _ = [p async for p in provider(lambda _: httpx.Response(400, json={})).stream([], [])]

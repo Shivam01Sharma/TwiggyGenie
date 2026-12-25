@@ -43,7 +43,11 @@ class Reply:
 
 
 class LLMError(Exception):
-    """The provider failed. The message is safe to show."""
+    """The provider failed. The message is safe to show. LLM_BUSY means its rate limit was hit."""
+
+    def __init__(self, message: str, code: str = "LLM_ERROR"):
+        super().__init__(message)
+        self.code = code
 
 
 class LLM(Protocol):
@@ -82,11 +86,10 @@ class OpenAICompatible:
                 # Text already streamed cannot be taken back, so only a clean start is retried.
                 if started or attempt == ATTEMPTS or wait > MAX_WAIT:
                     busy = isinstance(exc, RateLimitError)
-                    raise LLMError(
-                        "The AI service is busy. Try again in a minute."
-                        if busy
-                        else "The AI service is not responding. Try again."
-                    ) from None
+                    if busy:
+                        message = "The AI service is busy. Try again in a minute."
+                        raise LLMError(message, "LLM_BUSY") from None
+                    raise LLMError("The AI service is not responding. Try again.") from None
             except OpenAIError as exc:
                 # The status only: error bodies can repeat the prompt.
                 status = exc.status_code if isinstance(exc, APIStatusError) else "-"

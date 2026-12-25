@@ -2,13 +2,15 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.constants import CITY_CENTRES
 from app.db import engine_args, utcnow
 from app.models import ApiToken, User
 from app.services.auth import hash_token
-from app.services.rate_limit import RateLimiter
+from app.services.rate_limit import RateLimiter, login_by_ip
 
 PASSWORD = "correct horse battery"
 
@@ -119,6 +121,59 @@ def test_login_rate_limit(client, account):
     assert int(blocked.headers["Retry-After"]) > 0
 
 
+@pytest.fixture
+def ip_settings(monkeypatch):
+    monkeypatch.setattr(get_settings(), "client_ip_header", "cf-connecting-ip")
+    monkeypatch.setattr(get_settings(), "web_proxy_secret", SecretStr("s3cret"))
+
+
+def fail_logins(client, times, headers):
+    """Wrong logins for a new account each time, so only the limit per IP can stop them."""
+    codes = []
+    for _ in range(times):
+        body = {"email": f"{uuid4().hex}@example.com", "password": "wrong password"}
+        codes.append(client.post("/api/auth/login", json=body, headers=headers).status_code)
+    return codes
+
+
+def fill(client, headers):
+    limit = login_by_ip.limit
+    assert fail_logins(client, limit + 1, headers) == [401] * limit + [429]
+
+
+def test_visitors_behind_the_host_proxy_do_not_share_a_limit(client, ip_settings):
+    fill(client, {"CF-Connecting-IP": "203.0.113.1"})
+    assert fail_logins(client, 1, {"CF-Connecting-IP": "203.0.113.2"}) == [401]
+
+
+def test_visitors_of_the_web_app_do_not_share_a_limit(client, ip_settings):
+    web = {"CF-Connecting-IP": "198.51.100.9", "X-Web-Proxy-Secret": "s3cret"}
+    fill(client, web | {"X-Web-Client-IP": "203.0.113.1"})
+    assert fail_logins(client, 1, web | {"X-Web-Client-IP": "203.0.113.2"}) == [401]
+
+
+@pytest.mark.parametrize("secret", [{}, {"X-Web-Proxy-Secret": "guess"}])
+def test_forged_ip_headers_do_not_dodge_the_limit(client, ip_settings, secret):
+    real = {"CF-Connecting-IP": "203.0.113.1", **secret}
+    fill(client, real)
+    forged = {"X-Forwarded-For": "192.0.2.7", "X-Web-Client-IP": "192.0.2.7"}
+    assert fail_logins(client, 1, real | forged) == [429]
+
+
+def test_ip_headers_are_ignored_unless_configured(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "client_ip_header", "")
+    monkeypatch.setattr(get_settings(), "web_proxy_secret", SecretStr(""))
+    fill(client, {})
+    forged = {"CF-Connecting-IP": "192.0.2.7", "X-Web-Proxy-Secret": "", "X-Web-Client-IP": "::1"}
+    assert fail_logins(client, 1, forged) == [429]
+
+
+def test_one_ipv6_network_counts_as_one_visitor(client, ip_settings):
+    fill(client, {"CF-Connecting-IP": "2001:db8:1:1::1"})
+    assert fail_logins(client, 1, {"CF-Connecting-IP": "2001:db8:1:1::2"}) == [429]
+    assert fail_logins(client, 1, {"CF-Connecting-IP": "2001:db8:1:2::1"}) == [401]
+
+
 def test_successful_logins_are_not_limited(client, account):
     assert all(login(client, account[0]).status_code == 200 for _ in range(7))
 
@@ -154,6 +209,15 @@ def test_changing_city_drops_the_old_address(client, account):
     moved = client.put("/api/profile", json={"city": "Delhi"}, headers=auth).json()["profile"]
     centre = CITY_CENTRES["Delhi"]
     assert (moved["address_text"], moved["lat"], moved["lng"]) == (None, centre.lat, centre.lng)
+
+
+def test_location_must_be_near_the_city(client, account):
+    auth = bearer(account[1])
+    delhi = {"lat": 28.61, "lng": 77.21}
+    far = client.put("/api/profile", json={"city": "Pune", **delhi}, headers=auth)
+    assert (far.status_code, far.json()["code"]) == (422, "INVALID_INPUT")
+    assert client.get("/api/me", headers=auth).json()["profile"]["city"] is None
+    assert client.put("/api/profile", json={"city": "Delhi", **delhi}, headers=auth).is_success
 
 
 @pytest.mark.parametrize(

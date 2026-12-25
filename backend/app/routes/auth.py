@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request
 
+from app.client_ip import client_ip
 from app.deps import Auth, Db
 from app.schemas import (
     AuthOut,
@@ -40,8 +41,7 @@ def signup(body: SignupIn, db: Db) -> AuthOut:
 
 @router.post("/auth/login")
 def login(body: LoginIn, request: Request, db: Db) -> AuthOut:
-    client_ip = request.client.host if request.client else "unknown"
-    raw, token = auth_service.login(db, body.email, body.password, client_ip)
+    raw, token = auth_service.login(db, body.email, body.password, client_ip(request))
     return AuthOut(token=raw, expires_at=token.expires_at)
 
 

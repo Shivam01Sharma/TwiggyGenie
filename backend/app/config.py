@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: SecretStr = SecretStr("")
     llm_model: str = ""
+    # Header in which the host itself puts the visitor's IP, e.g. cf-connecting-ip on Render.
+    # Leave empty unless the host overwrites it, or visitors can dodge the login limit.
+    client_ip_header: str = ""
+    # Shared with the web app, which then may report its visitors' IPs (see app/client_ip.py).
+    web_proxy_secret: SecretStr = SecretStr("")
     llm_timeout_seconds: float = Field(default=60, gt=0)
 
     @field_validator("order_schedule_seconds")

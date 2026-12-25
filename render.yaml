@@ -10,6 +10,11 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # entered in the dashboard, never committed
+      # Render's edge sets this header and rejects requests that bring their own.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: WEB_PROXY_SECRET # same value as in the web app
+        sync: false
       - key: LLM_BASE_URL
         sync: false
       - key: LLM_API_KEY

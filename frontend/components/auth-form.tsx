@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { errorOf, request, restartAt } from "@/lib/api";
+import type { ApiError } from "@/lib/types";
+import { Problem } from "./bits";
+
+export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const signup = mode === "signup";
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const name = String(data.get("name") ?? "").trim();
+    setBusy(true);
+    setError(null);
+    try {
+      await request(`/api/session/${mode}`, {
+        method: "POST",
+        json: {
+          email: data.get("email"),
+          password: data.get("password"),
+          ...(name && { name }),
+        },
+      });
+      restartAt("/");
+    } catch (caught) {
+      setError(errorOf(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <h1 className="text-3xl">{signup ? "Create your account" : "Welcome back"}</h1>
+      {expired && !error && (
+        <p className="text-soft">Your session has ended. Please log in again.</p>
+      )}
+      {signup && (
+        <label className="grid gap-1">
+          <span className="font-semibold">
+            Name <span className="font-normal text-soft">(optional)</span>
+          </span>
+          <input className="field" name="name" autoComplete="name" maxLength={100} />
+        </label>
+      )}
+      <label className="grid gap-1">
+        <span className="font-semibold">Email</span>
+        <input className="field" name="email" type="email" autoComplete="email" required />
+      </label>
+      <label className="grid gap-1">
+        <span className="font-semibold">Password</span>
+        <input
+          className="field"
+          name="password"
+          type="password"
+          autoComplete={signup ? "new-password" : "current-password"}
+          minLength={signup ? 8 : undefined}
+          maxLength={128}
+          required
+          aria-describedby={signup ? "password-hint" : undefined}
+        />
+        {signup && (
+          <span id="password-hint" className="text-base text-soft">
+            At least 8 characters
+          </span>
+        )}
+      </label>
+      <Problem error={error} />
+      <button className="btn btn-main" disabled={busy}>
+        {signup ? (busy ? "Creating account…" : "Create account") : busy ? "Logging in…" : "Log in"}
+      </button>
+      <p className="text-soft">
+        {signup ? "Already have an account? " : "New here? "}
+        <Link
+          className="font-semibold text-leaf underline underline-offset-4"
+          href={signup ? "/login" : "/signup"}
+        >
+          {signup ? "Log in" : "Create an account"}
+        </Link>
+      </p>
+    </form>
+  );
+}

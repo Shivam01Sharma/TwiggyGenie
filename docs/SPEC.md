@@ -63,7 +63,8 @@
 ## 4. HTTP API
 - `POST /api/auth/signup|login|logout`, `GET /api/me`, `PUT /api/profile`, `POST|GET|DELETE /api/tokens`
 - `POST /api/eval/token` body `{"diet","allergens","city","budget"}` → `{"token":"..."}`. Always a fresh user. No auth. allergens and budget optional. Invalid diet or city → 422
-- `DELETE /api/tokens/{id}` revokes one token. `PUT /api/profile` changes only the fields sent; changing city drops the old address and resets lat/lng to the new city centre unless new ones are sent
+- `DELETE /api/tokens/{id}` revokes one token. `PUT /api/profile` changes only the fields sent; changing city drops the old address and resets lat/lng to the new city centre unless new ones are sent. lat/lng more than 50 km from the city centre are INVALID_INPUT
+- Login attempts are limited per account and per visitor IP. The IP comes from the web app (which proves itself with a shared secret) or from the header named in `CLIENT_IP_HEADER`, never from X-Forwarded-For
 - HTTP errors use the same `{code, message, suggestion}` body as section 5, plus HTTP-only codes: UNAUTHORIZED (401), EMAIL_TAKEN (409), RATE_LIMITED (429). Validation failures are INVALID_INPUT (422)
 - `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
 - `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
@@ -80,7 +81,7 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 | search_restaurants | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_minutes?, min_spice?, max_spice?, exclude_allergens?, include_closed?=false, limit?=10 | restaurants with is_open, eta, and up to 3 matching dishes that are safe for the user |
 | get_menu | restaurant_id, query?, only_safe?=false, min_spice?, max_spice? | dishes with allergens, `safe_for_you`, `blocked_reasons` |
 | add_to_cart | dish_id, quantity?=1, mode?="add"\|"set", replace_cart?, avoid_allergens?, max_total? | the cart |
-| view_cart | none | items, total, eta, warnings, version |
+| view_cart | none | items (with veg_type, spice and allergens), total, eta, warnings, version |
 | preview_order | none | confirmation_id, expires_at, items, total, address, eta, warnings, requires_second_confirmation |
 | place_order | confirmation_id | order, or needs_second_confirmation |
 | track_order | order_id? (default latest) | status, timeline, eta |
@@ -102,4 +103,5 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 - **Usual orders** come from a service: the most repeated basket per restaurant from the user's own non-cancelled orders, with today's prices, safety and availability.
 - **Ask vs act:** ask ONE question when there is no dish, cuisine or constraint to search on ("something nice"), or a reference has no target ("make it two" with an empty cart). Otherwise act using the profile and state assumptions.
 - Never claim an order, price or status that did not come from a tool result.
+- SSE `error` codes: LLM_BUSY (the provider's rate limit, worth retrying), LLM_ERROR, INTERNAL_ERROR.
 - SSE events: `token`, `tool_call`, `tool_result`, `cart`, `preview`, `order_status`, `error`, `done`.

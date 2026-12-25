@@ -164,7 +164,7 @@ class Turn:
         try:
             await self._run()
         except LLMError as exc:
-            self.abort("LLM_ERROR", str(exc))
+            self.abort(exc.code, str(exc))
         except Exception as exc:
             # The type only: messages can carry user data.
             logger.error("chat turn failed (%s)", type(exc).__name__)

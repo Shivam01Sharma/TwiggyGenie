@@ -62,15 +62,18 @@ def effective_rules(profile: Profile, cart: Cart | None) -> Rules:
     return rules.avoiding(cart.avoid_allergens) if cart else rules
 
 
+def distance_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    lat1, lat2 = math.radians(lat1), math.radians(lat2)
+    half_lat, half_lng = (lat2 - lat1) / 2, math.radians(lng2 - lng1) / 2
+    a = math.sin(half_lat) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(half_lng) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(a))
+
+
 def travel_minutes(profile: Profile, restaurant: Restaurant) -> int | None:
     """None when the user has no location or the restaurant is in another city."""
     if profile.city != restaurant.city or profile.lat is None or profile.lng is None:
         return None
-    lat1, lat2 = math.radians(profile.lat), math.radians(restaurant.lat)
-    half_lat = (lat2 - lat1) / 2
-    half_lng = math.radians(restaurant.lng - profile.lng) / 2
-    a = math.sin(half_lat) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(half_lng) ** 2
-    km = 2 * 6371 * math.asin(math.sqrt(a))
+    km = distance_km(profile.lat, profile.lng, restaurant.lat, restaurant.lng)
     return math.ceil(km * ROAD_FACTOR / SPEED_KMH * 60)
 
 

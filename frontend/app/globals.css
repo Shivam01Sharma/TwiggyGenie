@@ -1,26 +1,146 @@
 @import "tailwindcss";
 
+/* Every colour of the app. Pairs are light, dark. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --page: light-dark(#faf6ec, #121813);
+  --card: light-dark(#fffdf8, #1b231d);
+  --well: light-dark(#f1ebdc, #0d120e);
+  --ink: light-dark(#1e2a22, #edefe6);
+  --soft: light-dark(#59645b, #a6b1a6);
+  --line: light-dark(#dfd6c1, #303c33);
+  --field: light-dark(#8b9187, #6f7b70);
+  --leaf: light-dark(#1b4d37, #93d3ac);
+  --on-leaf: light-dark(#fffdf8, #10231a);
+  --leaf-soft: light-dark(#e1ebdc, #243629);
+  --saffron: light-dark(#f0a12b, #f3ae45);
+  --on-saffron: #2a1b02;
+  --saffron-soft: light-dark(#fdeccd, #3a2c12);
+  --alert: light-dark(#9c2a1d, #f4a193);
+  --alert-soft: light-dark(#fae3dd, #3d201b);
+  --veg: light-dark(#1b8a3a, #54c877);
+  --egg: light-dark(#b97f00, #f0c04a);
+  --nonveg: light-dark(#a5371b, #ef8a6c);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-leaf: var(--leaf);
+  --color-on-leaf: var(--on-leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-saffron: var(--saffron);
+  --color-on-saffron: var(--on-saffron);
+  --color-saffron-soft: var(--saffron-soft);
+  --color-alert: var(--alert);
+  --color-alert-soft: var(--alert-soft);
+  --font-sans: var(--font-mukta), system-ui, sans-serif;
+  --font-display: var(--font-baloo), var(--font-mukta), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary,
+  label:has(input[type="radio"], input[type="checkbox"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--saffron);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--ink);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  :is([role="region"], aside):focus-visible {
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+  :is(input, select).field {
+    height: 3rem;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2 font-semibold disabled:opacity-55;
+  }
+  .btn-main {
+    @apply bg-leaf text-on-leaf not-disabled:hover:opacity-90;
+  }
+  .btn-saffron {
+    @apply bg-saffron text-on-saffron not-disabled:hover:opacity-90;
+  }
+  .btn-quiet {
+    @apply border-line bg-card text-ink not-disabled:hover:bg-well;
+  }
+  .btn-alert {
+    @apply border-alert bg-card text-alert not-disabled:hover:bg-alert-soft;
+  }
+  .field {
+    @apply w-full rounded-xl border border-field bg-card px-3 py-2.5 text-ink placeholder:text-soft;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-card;
+  }
+  /* A torn-off kitchen ticket: the lower edge is perforated. */
+  .ticket {
+    @apply rounded-t-2xl bg-card;
+    filter: drop-shadow(0 0 0.5px var(--soft)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.08));
+    mask:
+      linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+      radial-gradient(circle at 8px 0, #000 7px, transparent 7.5px) bottom left / 16px 8px repeat-x;
+  }
+}
+
+/* The cart as a bottom sheet on small screens. */
+.sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 85dvh;
+}
+.sheet::backdrop {
+  background: rgb(10 18 13 / 0.55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: rise 0.22s ease-out;
+  }
+  .working {
+    animation: pulse 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(40%);
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
 }

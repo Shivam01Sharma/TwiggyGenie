@@ -1,0 +1,110 @@
+// Shapes returned by the commerce API (docs/SPEC.md sections 4 and 5).
+export type VegType = "veg" | "egg" | "nonveg";
+export type Notice = { code: string; message: string };
+
+export type Profile = {
+  name: string | null;
+  address_text: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  diet: string | null;
+  allergens: string[];
+  default_budget: number | null;
+};
+export type Me = {
+  id: string;
+  email: string | null;
+  is_eval: boolean;
+  profile: Profile;
+  unverified_allergens: string[];
+};
+
+export type Restaurant = { id: string; name: string; cuisine: string; rating: number };
+export type CartItem = {
+  dish_id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  line_total: number;
+  veg_type: VegType;
+  spice_level: number;
+  allergens: string[];
+  blocked_reasons: Notice[];
+};
+export type Cart = {
+  restaurant: Restaurant | null;
+  items: CartItem[];
+  total: number;
+  eta_minutes: number | null;
+  avoid_allergens: string[];
+  max_total: number | null;
+  version: number;
+  warnings: Notice[];
+};
+export type Address = { address_text: string; city: string };
+
+export type FirstPreview = {
+  stage: 1;
+  expires_at: string;
+  restaurant: Restaurant;
+  items: CartItem[];
+  total: number;
+  charges_note: string;
+  address: Address;
+  eta_minutes: number;
+  requires_second_confirmation: boolean;
+  warnings: Notice[];
+};
+export type SecondPreview = { stage: 2; expires_at: string; total: number };
+export type Preview = FirstPreview | SecondPreview;
+
+export type OrderStatus =
+  "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+export type Order = {
+  id: string;
+  status: OrderStatus;
+  restaurant_name: string;
+  items: { dish_id: string; name: string; quantity: number; line_total: number }[];
+  total: number;
+  address: Address;
+  placed_at: string;
+  timeline: { status: OrderStatus; at: string }[];
+  eta_minutes: number | null;
+  can_cancel: boolean;
+};
+
+export type TokenInfo = {
+  id: string;
+  label: string;
+  expires_at: string;
+  revoked_at: string | null;
+};
+export type ApiError = {
+  code: string;
+  message: string;
+  suggestion?: string;
+  errors?: { field: string; message: string }[];
+};
+
+export type ToolStep = {
+  id: string;
+  name: string;
+  inputs: string[];
+  startedAt: number;
+  ms?: number;
+  ok?: boolean;
+  summary?: string;
+};
+export type UserMessage = { id: string; role: "user"; text: string };
+export type GenieMessage = {
+  id: string;
+  role: "genie";
+  text: string;
+  tools: ToolStep[];
+  preview?: Preview;
+  orderIds: string[];
+  status: "streaming" | "done" | "stopped" | "error";
+  error?: ApiError;
+};
+export type ChatMessage = UserMessage | GenieMessage;

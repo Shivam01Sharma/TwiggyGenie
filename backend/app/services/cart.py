@@ -94,6 +94,7 @@ def items_out(state: CartState) -> list[CartItemOut]:
             price=dish.price,
             quantity=item.quantity,
             line_total=dish.price * item.quantity,
+            veg_type=dish.veg_type,
             spice_level=dish.spice_level,
             allergens=dish_allergens(dish),
             blocked_reasons=[
