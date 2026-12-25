@@ -42,8 +42,9 @@ def signup(body: SignupIn, db: Db) -> AuthOut:
 
 
 @router.post("/auth/guest", status_code=201)
-def guest(body: GuestIn, db: Db) -> AuthOut:
-    raw, token = auth_service.create_guest(db, body.city, body.diet, body.allergens)
+def guest(body: GuestIn, request: Request, db: Db) -> AuthOut:
+    visitor = client_ip(request)
+    raw, token = auth_service.create_guest(db, body.city, body.diet, body.allergens, visitor)
     return AuthOut(token=raw, expires_at=token.expires_at)
 
 

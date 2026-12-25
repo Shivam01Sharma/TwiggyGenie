@@ -16,7 +16,7 @@ from app.constants import CITY_CENTRES
 from app.db import utcnow
 from app.errors import AppError
 from app.models import ApiToken, Profile, User
-from app.services.rate_limit import login_by_account, login_by_ip
+from app.services.rate_limit import guest_by_ip, guest_total, login_by_account, login_by_ip
 
 SESSION_LABEL = "session"
 _hasher = PasswordHasher()
@@ -75,6 +75,12 @@ def signup(db: Session, email: str, password: str, name: str | None) -> tuple[st
     return result
 
 
+def _too_many(message: str, wait: int, otherwise: str = "") -> AppError:
+    after = f"{wait} seconds" if wait < 120 else f"{wait // 60 + 1} minutes"
+    headers = {"Retry-After": str(wait)}
+    return AppError("RATE_LIMITED", message, f"Try again in {after}{otherwise}.", 429, headers)
+
+
 def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, ApiToken]:
     account_key = f"{client_ip}|{email}"
     # Attempts are counted before the slow password check, so parallel guesses cannot slip by.
@@ -82,13 +88,7 @@ def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, 
     if not wait and (wait := login_by_ip.hit(client_ip)):
         login_by_account.undo(account_key)
     if wait:
-        raise AppError(
-            "RATE_LIMITED",
-            "Too many login attempts.",
-            f"Try again in {wait} seconds.",
-            429,
-            {"Retry-After": str(wait)},
-        )
+        raise _too_many("Too many login attempts.", wait)
     user = db.scalar(select(User).where(User.email == email))
     if not _password_ok(user, password):
         raise AppError("UNAUTHORIZED", "Wrong email or password.", "Check both and try again.", 401)
@@ -162,7 +162,14 @@ def _add_ready_user(
     db.flush()
 
 
-def create_guest(db: Session, city: str, diet: str, allergens: list[str]) -> tuple[str, ApiToken]:
+def create_guest(
+    db: Session, city: str, diet: str, allergens: list[str], client_ip: str
+) -> tuple[str, ApiToken]:
+    wait = guest_by_ip.hit(client_ip)
+    if not wait and (wait := guest_total.hit("all")):
+        guest_by_ip.undo(client_ip)
+    if wait:
+        raise _too_many("Too many guest accounts.", wait, " or create an account")
     user = User()
     _add_ready_user(db, user, city, diet, allergens)
     result = _add_token(db, user.id, SESSION_LABEL, get_settings().guest_token_days)

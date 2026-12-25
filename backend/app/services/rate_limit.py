@@ -45,3 +45,6 @@ class RateLimiter:
 
 login_by_account = RateLimiter(limit=5, window=300)
 login_by_ip = RateLimiter(limit=30, window=300)
+# A guest needs no email, so new ones are limited per visitor and in total.
+guest_by_ip = RateLimiter(limit=5, window=3600)
+guest_total = RateLimiter(limit=100, window=3600)

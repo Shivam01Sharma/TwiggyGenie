@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.db import get_sessionmaker, utcnow
+from app.services.rate_limit import guest_by_ip, guest_total
 from scripts.seed import seed
 
 GUEST = {"city": "Pune", "diet": "veg", "allergens": ["peanuts"]}
@@ -80,3 +81,27 @@ def test_a_logged_out_guest_is_gone(client):
     start(client)
     assert client.post("/api/auth/logout").status_code == 204
     assert client.get("/api/me").status_code == 401
+
+
+def test_new_guests_are_limited_per_visitor(client, monkeypatch):
+    monkeypatch.setattr("app.routes.auth.client_ip", lambda request: "192.0.2.1")
+    for _ in range(guest_by_ip.limit):
+        start(client)
+    client.post("/api/auth/guest", json=GUEST | {"city": "Atlantis"})
+    refused = client.post("/api/auth/guest", json=GUEST)
+    assert refused.status_code == 429 and refused.json()["code"] == "RATE_LIMITED"
+    assert "minutes or create an account" in refused.json()["suggestion"]
+    assert 0 < int(refused.headers["Retry-After"]) <= 3601
+    # The guest who is already here keeps working, and so does somebody else.
+    assert client.get("/api/me").status_code == 200
+    monkeypatch.setattr("app.routes.auth.client_ip", lambda request: "192.0.2.2")
+    start(client)
+
+
+def test_new_guests_are_limited_in_total_without_using_up_the_visitors_own(client, monkeypatch):
+    monkeypatch.setattr(guest_total, "limit", 1)
+    start(client)
+    for _ in range(guest_by_ip.limit):
+        assert client.post("/api/auth/guest", json=GUEST).status_code == 429
+    monkeypatch.setattr(guest_total, "limit", 100)
+    start(client)

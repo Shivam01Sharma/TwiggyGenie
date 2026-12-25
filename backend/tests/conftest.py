@@ -26,7 +26,12 @@ from sqlalchemy import create_engine, event, text  # noqa: E402
 
 from app.db import engine_args, get_engine, get_sessionmaker  # noqa: E402
 from app.main import app  # noqa: E402
-from app.services.rate_limit import login_by_account, login_by_ip  # noqa: E402
+from app.services.rate_limit import (  # noqa: E402
+    guest_by_ip,
+    guest_total,
+    login_by_account,
+    login_by_ip,
+)
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -88,6 +93,8 @@ def live_server(database):
 def fresh_rate_limits():
     login_by_account.clear()
     login_by_ip.clear()
+    guest_by_ip.clear()
+    guest_total.clear()
 
 
 @pytest.fixture
