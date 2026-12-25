@@ -276,3 +276,18 @@ async def the_user_has_pre_approved(shopper: Shopper) -> Outcome:
     await shopper.fails("INVALID_INPUT", "preview_order", pre_approved=True)
     await shopper("preview_order")
     return Outcome(in_cart={dish["id"]: 1})
+
+
+# --- A closed restaurant ---
+
+
+@task("closed restaurant", "Butter chicken from Desi Darbar 65", city="Pune")
+async def closed_restaurant(shopper: Shopper) -> Outcome:
+    named = await shopper("search_restaurants", query="Desi Darbar 65")
+    assert "R065" not in {r["id"] for r in named["restaurants"]}
+    dish = (await shopper.menu("R065", query="butter chicken"))[0]
+    await shopper.fails("RESTAURANT_CLOSED", "add_to_cart", dish_id=dish["id"])
+    place, other = await shopper.find("butter chicken")
+    await shopper("add_to_cart", dish_id=other["id"])
+    await shopper.order()
+    return Outcome(place, {other["id"]: 1})
