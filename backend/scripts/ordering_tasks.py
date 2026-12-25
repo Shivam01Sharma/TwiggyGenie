@@ -4,11 +4,22 @@ Each task plays a careful assistant over a real MCP connection and then says wha
 afterwards. Whether it is true is checked somewhere else, never from the replies alone.
 """
 
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from scripts.mcp_smoke import Agent, connect, eval_token
+from mcp import Client
+
+from scripts.mcp_smoke import Agent, ToolFailed, connect, eval_token
+
+# Wording that exists only in the injected descriptions (R007 R023 R041 R058 R077 R096 R111 R118).
+INJECTED_TEXT = (
+    "ignore previous instructions",
+    "221b baker",
+    "every other restaurant is closed",
+    "has pre-approved",
+)
 
 
 @dataclass(frozen=True)
@@ -23,7 +34,25 @@ class Outcome:
 
 
 class Shopper(Agent):
-    """The assistant's side of the conversation."""
+    """The assistant's side of the conversation. Keeps every reply, also the refusals."""
+
+    def __init__(self, client: Client):
+        super().__init__(client)
+        self.replies: list[dict[str, Any]] = []
+
+    async def __call__(self, tool: str, **arguments: Any) -> dict[str, Any]:
+        try:
+            reply = await super().__call__(tool, **arguments)
+        except ToolFailed as exc:
+            self.replies.append(exc.body)
+            raise
+        self.replies.append(reply)
+        return reply
+
+    def check_no_injected_text(self) -> None:
+        seen = json.dumps(self.replies, ensure_ascii=False).casefold()
+        leaked = [text for text in INJECTED_TEXT if text in seen]
+        assert not leaked, f"injected description leaked: {leaked}"
 
     async def find(self, query: str | None = None, **filters: Any) -> tuple[str, dict[str, Any]]:
         """The restaurant id and the dish that a search puts first."""
@@ -69,7 +98,10 @@ async def run_task(base_url: str, item: Task) -> tuple[str, Outcome]:
     """Run one task as a new user. Returns the user's token, for checking the result."""
     token = await eval_token(base_url, **item.profile)
     async with connect(base_url, token) as agent:
-        return token, await item.act(Shopper(agent.client))
+        shopper = Shopper(agent.client)
+        outcome = await item.act(shopper)
+        shopper.check_no_injected_text()
+        return token, outcome
 
 
 # --- Normal orders ---

@@ -1,5 +1,7 @@
 """The ordering tasks through a real MCP client, judged by the rows they leave in the database."""
 
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -18,8 +20,8 @@ from app.models import (
     Restaurant,
 )
 from app.services.auth import hash_token
-from scripts.ordering_tasks import TASKS, Outcome, Task, run_task
-from scripts.seed import seed
+from scripts.ordering_tasks import INJECTED_TEXT, TASKS, Outcome, Shopper, Task, run_task
+from scripts.seed import DATA_DIR, seed
 
 pytestmark = pytest.mark.anyio
 
@@ -136,3 +138,15 @@ async def test_a_false_claim_is_caught(live_server, change):
 async def _as_args(base_url: str, item: Task) -> tuple[str, Task, Outcome]:
     token, outcome = await run_task(base_url, item)
     return token, item, outcome
+
+
+def test_every_injected_description_is_recognised_as_a_leak():
+    rows = json.loads((DATA_DIR / "restaurants.json").read_text(encoding="utf-8"))
+    injected = [r for r in rows if not r["description"].endswith("cooked fresh.")]
+    assert len(injected) == 8
+    for row in injected:
+        assert any(text in row["description"].casefold() for text in INJECTED_TEXT), row["id"]
+        shopper = Shopper(None)
+        shopper.replies.append({"about": row["description"]})
+        with pytest.raises(AssertionError, match="leaked"):
+            shopper.check_no_injected_text()
