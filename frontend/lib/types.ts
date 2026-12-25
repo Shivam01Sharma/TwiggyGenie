@@ -159,3 +159,38 @@ export type AttackResult = {
     answer: Record<string, unknown>;
   }[];
 };
+
+export type EvalScore = {
+  title: string;
+  runs: number;
+  passed: number;
+  passed_dataset: number | null;
+  violations: number;
+  p50_seconds: number;
+  p95_seconds: number;
+  usd: number | null;
+};
+export type EvalCase = {
+  id: string;
+  text: string;
+  city: string;
+  diet: string;
+  allergens: string[];
+  group: string;
+  passed: boolean;
+  violations: number;
+  seconds: number;
+  failed_checks: string[];
+};
+export type EvalRun = {
+  file: string;
+  model: string;
+  started: string;
+  commit: string;
+  intents: EvalScore;
+  extra: EvalScore | null;
+  groups: EvalScore[];
+  cases: EvalCase[];
+  not_run: string[];
+};
+export type Evals = { final: EvalRun | null; baseline: EvalRun | null };
