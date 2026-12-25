@@ -3,19 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, errorOf } from "@/lib/api";
-import { ALLERGENS } from "@/lib/format";
-import type { ApiError, Me, VegType } from "@/lib/types";
+import type { ApiError, Me } from "@/lib/types";
 import { Art } from "./art/art";
-import { Problem, VegMark } from "./bits";
-
-// The backend's six cities (docs/SPEC.md section 1).
-const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
-const DIETS: { id: string; name: string; hint: string; marks: VegType[] }[] = [
-  { id: "nonveg", name: "Everything", hint: "Veg, egg and meat", marks: ["veg", "egg", "nonveg"] },
-  { id: "eggetarian", name: "Eggetarian", hint: "Veg and egg", marks: ["veg", "egg"] },
-  { id: "veg", name: "Vegetarian", hint: "No egg, no meat", marks: ["veg"] },
-  { id: "jain", name: "Jain", hint: "Jain-friendly veg only", marks: ["veg"] },
-];
+import { Problem } from "./bits";
+import { AllergyField, CITIES, DietField, useAllergens } from "./food-fields";
 
 type Spot = {
   state: "none" | "finding" | "found" | "denied" | "failed";
@@ -45,13 +36,11 @@ export function ProfileForm({
   const { profile } = me;
   const [city, setCity] = useState(profile.city ?? "");
   const [address, setAddress] = useState(profile.address_text ?? "");
-  const [allergens, setAllergens] = useState(profile.allergens);
+  const allergens = useAllergens(profile.allergens);
   const [unverified, setUnverified] = useState(me.unverified_allergens);
-  const [other, setOther] = useState("");
   const [spot, setSpot] = useState<Spot>({ state: "none" });
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<ApiError | null>(null);
-  const custom = allergens.filter((a) => !(a in ALLERGENS));
 
   function findMe() {
     if (!navigator.geolocation) return setSpot({ state: "failed" });
@@ -62,14 +51,6 @@ export function ProfileForm({
         setSpot({ state: problem.code === problem.PERMISSION_DENIED ? "denied" : "failed" }),
       { timeout: 15_000, maximumAge: 60_000 },
     );
-  }
-
-  const withOther = () =>
-    [...new Set([...allergens, ...other.split(",").map((a) => a.trim())])].filter(Boolean);
-
-  function addOther() {
-    setAllergens(withOther());
-    setOther("");
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -83,14 +64,13 @@ export function ProfileForm({
         city,
         address_text: address,
         diet: data.get("diet"),
-        allergens: withOther(), // also what was typed but not yet added: never drop an allergy
+        allergens: allergens.all,
         default_budget: Number(data.get("budget")) || null,
         ...(spot.state === "found" && { lat: spot.lat, lng: spot.lng }),
       });
       if (firstTime) return router.push("/");
-      setAllergens(saved.profile.allergens);
+      allergens.reset(saved.profile.allergens);
       setUnverified(saved.unverified_allergens);
-      setOther("");
       setSpot({ state: "none" });
       setStatus("saved");
       onSaved?.();
@@ -155,99 +135,16 @@ export function ProfileForm({
         </div>
       </section>
 
-      <fieldset className="panel grid gap-3 p-4 sm:p-6">
-        <legend className="sr-only">What do you eat?</legend>
-        <Art name="healthy" className="-mb-1 w-24" />
-        <p aria-hidden="true" className="font-display text-2xl font-semibold">
-          What do you eat?
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {DIETS.map((diet) => (
-            <label
-              key={diet.id}
-              className="flex items-center gap-3 rounded-xl border border-line bg-card p-3 has-checked:border-leaf has-checked:bg-leaf-soft"
-            >
-              <input
-                type="radio"
-                name="diet"
-                value={diet.id}
-                required
-                defaultChecked={profile.diet === diet.id}
-                className="size-5 accent-leaf"
-              />
-              <span className="grow">
-                <span className="block font-semibold">{diet.name}</span>
-                <span className="block text-base text-soft">{diet.hint}</span>
-              </span>
-              <span className="flex gap-1" aria-hidden="true">
-                {diet.marks.map((mark) => (
-                  <VegMark key={mark} type={mark} />
-                ))}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <DietField initial={profile.diet} />
 
-      <fieldset className="panel grid gap-3 p-4 sm:p-6">
-        <legend className="sr-only">Any allergies?</legend>
-        <Art name="craving" className="-mb-1 w-24" />
-        <p aria-hidden="true" className="font-display text-2xl font-semibold">
-          Any allergies?
-        </p>
-        <p className="text-soft">Dishes that contain these are blocked from every order.</p>
-        <div className="flex flex-wrap gap-2">
-          {[...Object.keys(ALLERGENS), ...custom].map((id) => (
-            <label
-              key={id}
-              className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-card px-4 has-checked:border-leaf has-checked:bg-leaf-soft"
-            >
-              <input
-                type="checkbox"
-                className="size-4 accent-leaf"
-                checked={allergens.includes(id)}
-                onChange={(e) =>
-                  setAllergens(
-                    e.target.checked ? [...allergens, id] : allergens.filter((a) => a !== id),
-                  )
-                }
-              />
-              {ALLERGENS[id] ?? id}
-            </label>
-          ))}
-        </div>
-        <div className="flex items-end gap-2">
-          <label className="grid grow gap-1">
-            <span className="font-semibold">Something else</span>
-            <input
-              className="field"
-              value={other}
-              maxLength={100}
-              placeholder="For example mustard"
-              onChange={(e) => setOther(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                addOther();
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={addOther}
-            disabled={!other.trim()}
-          >
-            Add
-          </button>
-        </div>
+      <AllergyField value={allergens}>
         {unverified.length > 0 && (
           <p className="rounded-lg border-l-4 border-saffron bg-saffron-soft px-3 py-2">
             The menus do not list {unverified.join(", ")}. Genie can only check dish names for it,
             so ask the restaurant too.
           </p>
         )}
-      </fieldset>
+      </AllergyField>
 
       <section className="panel grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
         <label className="grid content-start gap-1">
