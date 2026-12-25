@@ -23,7 +23,7 @@ export function DietField({ initial }: { initial?: string | null }) {
       <p aria-hidden="true" className="font-display text-2xl font-semibold">
         What do you eat?
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
         {DIETS.map((diet) => (
           <label
             key={diet.id}
