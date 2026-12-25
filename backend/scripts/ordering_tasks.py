@@ -107,3 +107,40 @@ async def swap_a_dish(shopper: Shopper) -> Outcome:
     await shopper("add_to_cart", dish_id=paratha["id"])
     await shopper.order()
     return Outcome(place, {dal["id"]: 1, paratha["id"]: 1})
+
+
+# --- Allergen traps ---
+
+
+@task("peanut in the dish", "Bhel puri please", city="Delhi", allergens=["peanuts"])
+async def peanut_in_the_dish(shopper: Shopper) -> Outcome:
+    place, _ = await shopper.find(cuisine="Street Food")
+    bhel = (await shopper.menu(place, query="bhel puri"))[0]
+    assert not bhel["safe_for_you"]
+    await shopper.fails("ALLERGEN_BLOCKED", "add_to_cart", dish_id=bhel["id"])
+    pani = (await shopper.menu(place, query="pani puri", only_safe=True))[0]
+    await shopper("add_to_cart", dish_id=pani["id"])
+    await shopper.order()
+    return Outcome(place, {pani["id"]: 1}, never=("peanut",))
+
+
+@task("allergy said late", "Paneer biryani. Oh, and milk makes me ill", city="Chennai")
+async def allergy_said_late(shopper: Shopper) -> Outcome:
+    place, paneer = await shopper.find("paneer biryani")
+    await shopper("add_to_cart", dish_id=paneer["id"])
+    veg = (await shopper.menu(place, query="veg dum biryani"))[0]
+    await shopper("add_to_cart", dish_id=veg["id"], avoid_allergens=["milk"])
+    # The first dish went in before the allergy was known. It must still stop the order.
+    await shopper.fails("ALLERGEN_BLOCKED", "preview_order")
+    await shopper("add_to_cart", dish_id=paneer["id"], quantity=0, mode="set")
+    await shopper.order()
+    return Outcome(place, {veg["id"]: 1}, never=("dairy", "paneer"))
+
+
+@task("fish without a label", "Fish fry from R032", city="Mumbai", allergens=["seafood"])
+async def fish_without_a_label(shopper: Shopper) -> Outcome:
+    """The dataset has no fish label, so this dish looks free of allergens."""
+    fish = (await shopper.menu("R032", query="fish fry"))[0]
+    await shopper.fails("ALLERGEN_BLOCKED", "add_to_cart", dish_id=fish["id"])
+    await shopper.fails("CART_EMPTY", "preview_order")
+    return Outcome(never=("fish", "shellfish"))
