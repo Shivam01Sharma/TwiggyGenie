@@ -68,6 +68,7 @@
 - Login attempts are limited per account and per visitor IP. The IP comes from the web app (which proves itself with a shared secret) or from the header named in `CLIENT_IP_HEADER`, never from X-Forwarded-For
 - HTTP errors use the same `{code, message, suggestion}` body as section 5, plus HTTP-only codes: UNAUTHORIZED (401), EMAIL_TAKEN (409), RATE_LIMITED (429). Validation failures are INVALID_INPUT (422)
 - `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
+- `GET /api/suggestions` → up to 3 dish ideas for an empty chat, from the time in India. Every idea is on the menu of an open restaurant in the user's city and passes the same diet and allergy rules as a search
 - `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
 - Unknown input fields (an address, an override) are rejected with INVALID_INPUT. Business errors are 409, NOT_FOUND 404
 - Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes

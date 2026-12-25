@@ -275,3 +275,16 @@ class UsualOut(BaseModel):
     total_now: int
     can_order_now: bool
     problems: list[str]
+
+
+class SuggestionOut(BaseModel):
+    dish: str
+    price_from: int
+    because: Literal["time"]
+
+
+class SuggestionsOut(BaseModel):
+    city: str | None
+    meal: Literal["breakfast", "lunch", "snack", "dinner", "late"]
+    ideas: list[SuggestionOut]
+    warnings: list[WarningOut]

@@ -16,8 +16,9 @@ from app.schemas_commerce import (
     PreviewOut,
     SearchIn,
     SearchOut,
+    SuggestionsOut,
 )
-from app.services import cart, catalog, orders
+from app.services import cart, catalog, orders, suggestions
 
 router = APIRouter(prefix="/api")
 
@@ -30,6 +31,11 @@ def search_restaurants(q: Annotated[SearchIn, Query()], auth: Auth, db: Db) -> S
 @router.get("/restaurants/{restaurant_id}/menu")
 def get_menu(restaurant_id: str, q: Annotated[MenuIn, Query()], auth: Auth, db: Db) -> MenuOut:
     return catalog.get_menu(db, auth.user.id, restaurant_id, q)
+
+
+@router.get("/suggestions")
+def suggest(auth: Auth, db: Db) -> SuggestionsOut:
+    return suggestions.suggest(db, auth.user.id)
 
 
 @router.get("/cart")
