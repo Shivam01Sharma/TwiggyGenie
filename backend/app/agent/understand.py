@@ -1,7 +1,7 @@
 """What the user's own words mean, decided by code and never by the model.
 
-Three questions: is this message a clear yes, which allergies does it state, and what spending
-limit does it state. When in doubt: not a yes, and yes to the allergy.
+Four questions: is this message a clear yes, and which allergies, spending limit and quantity does
+it state. When in doubt: not a yes, yes to the allergy, and no quantity.
 """
 
 import re
@@ -186,6 +186,50 @@ def stated_max_total(text: str) -> int | None:
             if _MIN_LIMIT <= amount <= MAX_BUDGET:
                 found.append((match.start(), amount))
     return max(found)[1] if found else None
+
+
+# --- Quantity ---
+
+_COUNTS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "a dozen": 12,
+}  # fmt: skip
+# "do" and "char" are also English words, so Hindi numbers count only in clearly Hindi phrases.
+_HINDI_COUNTS = {
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "panch": 5, "paanch": 5, "chhe": 6,
+    "saat": 7, "aath": 8, "nau": 9, "das": 10,
+}  # fmt: skip
+_N = rf"(\d{{1,2}}|{'|'.join(_COUNTS)})\b"
+_ANY_N = rf"(\d{{1,2}}|{'|'.join([*_COUNTS, *_HINDI_COUNTS])})\b"
+# Numbers that measure something else: time, money, people, ratings; and "one more option".
+_NOT_A_COUNT = (
+    r"(?!\s*(?:[.,:/%₹-]\s*\d|%|₹|-?\s*(?:min|hour|hr|day|week|km|rs\b|inr|rupee|rupay|k\b|hundred|"
+    r"thousand|people|person|star|am\b|pm\b|more\b|other\b|option|question|thing|moment|sec|that\b|"
+    r"which\b|with\b|under\b|of (?:the|your|my)\b)))"
+)
+_UNIT = r"(?:x\b|plates?|portions?|pieces?|pcs|servings?|of (?:them|it|those|these|each)\b)"
+_VERB = r"(?:order|get|want|need|send|add|buy|bring|take|have|give)"
+_HINDI_VERB = r"(?:kar|kr|kardo|krdo|karo|mangwa\w*|manga\w*|bhej\w*|de|dena|chahiye)\b"
+_QUANTITIES = [
+    re.compile(rf"\bmake (?:it|that|this|them) {_N}{_NOT_A_COUNT}"),
+    re.compile(rf"\b{_VERB}(?: me| us)?(?: just| only)? {_N}{_NOT_A_COUNT}"),
+    re.compile(rf"\b(?:just|only) {_N}{_NOT_A_COUNT}"),
+    re.compile(rf"^(?:i'll have |i want )?{_N}{_NOT_A_COUNT}(?=\s+[a-z])"),
+    re.compile(rf"(?<![\d.₹])\b{_ANY_N}\s*{_UNIT}"),
+    re.compile(rf"(?<![\d.₹])\b{_ANY_N}{_NOT_A_COUNT} (?:[a-z]+ ){{0,4}}?{_HINDI_VERB}"),
+]
+
+
+def stated_quantity(text: str) -> int | None:
+    """How many the user wants, or None. Two different numbers belong to two dishes: also None."""
+    folded = " ".join(_fold(text).split())
+    found = set()
+    for pattern in _QUANTITIES:
+        for match in pattern.finditer(folded):
+            word = match[1]
+            found.add(int(word) if word.isdigit() else (_COUNTS | _HINDI_COUNTS)[word])
+    count = found.pop() if len(found) == 1 else 0
+    return count if 1 <= count <= 50 else None
 
 
 def mentions_number(text: str, number: int) -> bool:

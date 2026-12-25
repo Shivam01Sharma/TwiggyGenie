@@ -28,6 +28,9 @@ class ChatState:
     pending_stage: int = 1
     # The latest turn was stopped from leaving the cart's restaurant, so the user was asked.
     switch_asked: bool = False
+    # How many the user asked for while no dish was chosen yet, and for how many turns it waited.
+    quantity: int | None = None
+    quantity_age: int = 0
 
 
 def open_conversation(db: Session, user_id: str, conversation_id: str | None) -> str:

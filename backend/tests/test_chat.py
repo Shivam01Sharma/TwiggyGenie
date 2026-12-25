@@ -382,6 +382,76 @@ async def test_alternative_needs_the_users_choice(talk):
     assert errors(await chat("ok the dosa then", add, "Added")) == []
 
 
+def cart_of(events):
+    return [(i["dish_id"], i["quantity"]) for i in named(events, "cart")[-1]["items"]]
+
+
+@pytest.mark.parametrize(
+    ("texts", "sent", "expected"),
+    [
+        (["make it two", "a masala dosa, please"], {}, 2),
+        (["I want 3 plates", "hmm, what is good?", "the dosa"], {"quantity": 1}, 3),
+        (["teen plate chahiye", "masala dosa"], {"quantity": 1}, 3),
+        (["make it two", "just one masala dosa"], {"quantity": 1}, 1),  # the user changed it
+        (["make it two", "the dosa"], {"quantity": 4}, 4),  # the model's own number stands
+        (["make it two", "hi", "hello", "hey", "a masala dosa"], {}, 1),  # too long ago
+        (["something nice", "a masala dosa"], {}, 1),
+    ],
+)
+async def test_quantity_waits_for_a_dish(talk, texts, sent, expected):
+    chat, dish = await talk(), cheap_dish()
+    for text in texts[:-1]:
+        await chat(text, "What would you like?")
+    events = await chat(texts[-1], [call("add_to_cart", dish_id=dish.id, **sent)], "Added")
+    assert cart_of(events) == [(dish.id, expected)]
+
+
+async def test_waiting_quantity_is_used_once_and_told_to_the_model(talk):
+    chat, dish = await talk(), cheap_dish()
+    other = find_dish(Dish.restaurant_id == dish.restaurant_id, Dish.id != dish.id)
+    await chat("make it two", "Two of what?")
+    adds = [call("add_to_cart", dish_id=dish.id)], [call("add_to_cart", dish_id=other.id)]
+    events = await chat("the dosa and the other one", *adds, "Added")
+    assert '"quantity_waiting":2' in chat.fake.seen[-3][0][0]["content"]
+    assert sorted(cart_of(events)) == sorted([(dish.id, 2), (other.id, 1)])
+
+
+async def test_no_match_names_real_dishes(talk):
+    chat = await talk(diet="veg", city="Pune", allergens=["dairy"])
+    search = [call("search_restaurants", query="paneer biryani", max_price=300)]
+    events = await chat("paneer biryani under 300", search, "No match. Try North Indian food?")
+    results = [r["result"] for r in named(events, "tool_result")]
+    found = {
+        d["name"]: d for r in results for p in r.get("restaurants", []) for d in p["dishes"]
+    }
+    shown = [d for name, d in found.items() if name in said(events)]
+    assert shown and all(d["price"] <= 300 for d in shown)
+    assert all("dairy" not in d["allergens"] and d["veg_type"] == "veg" for d in shown)
+    assert "These are safe for the user" in chat.fake.seen[-1][0][-1]["content"]
+    # A reply that already names a real dish and its price is left alone.
+    dish = shown[0]
+    text = f"No biryani here, but {dish['name']} is ₹{dish['price']}."
+    assert said(await chat("paneer biryani under 300", search, text)) == text
+    # A shortened name is not a dish the user can recognise.
+    cut = f"No biryani here, but {dish['name'][:4]} is ₹{dish['price']}."
+    assert "You could order" in said(await chat("paneer biryani under 300", search, cut))
+
+
+async def test_no_match_above_the_limit_is_said_and_not_ordered(talk):
+    chat = await talk(diet="veg", city="Hyderabad", allergens=["tree_nut"])
+    search = [call("search_restaurants", query="dessert", max_price=150)]
+    events = await chat("a dessert under 150", search, "No dessert here.")
+    assert "Nothing is available within ₹150. The closest" in said(events)
+    assert "Nothing safe costs ₹150 or less" in chat.fake.seen[-1][0][-1]["content"]
+    assert not named(events, "cart")
+    dish = find_dish(Dish.name.like("Idli Sambar%"), city="Hyderabad")
+    add = [call("add_to_cart", dish_id=dish.id, max_total=500)]
+    events = await chat("the first one", add, [call("preview_order")], "Hm")
+    assert errors(events) == ["OVER_MAX_TOTAL"] and not named(events, "preview")
+    events = await chat("bhai koi dessert dikhao 150 ke andar", search, "Nahi hai.")
+    assert "Kya limit badhani hai?" in said(events)
+
+
 async def test_history_facts_and_untrusted_data(talk):
     chat, dish = await talk(diet="veg"), cheap_dish()
     await preview(chat, dish)

@@ -17,13 +17,20 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app.agent.llm import LLM, LLMError, Reply, Usage
-from app.agent.prompt import NO_MATCH, system_prompt, tool_message
+from app.agent.prompt import (
+    ALTERNATIVES,
+    NO_MATCH,
+    OVER_LIMIT,
+    system_prompt,
+    tool_message,
+)
 from app.agent.understand import (
     is_clear_yes,
     mentions_number,
     reply_language,
     stated_allergens,
     stated_max_total,
+    stated_quantity,
 )
 from app.services.conversations import ChatState
 from app.services.normalise import normalise_allergens, words
@@ -31,6 +38,8 @@ from app.services.normalise import normalise_allergens, words
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS = 10
+QUANTITY_TURNS = 3  # how long "make it two" waits for a dish
+MAX_OPTIONS = 5
 CUT_OFF = "I could not finish that. Could you tell me again what you would like, more simply?"
 FAILED = "Sorry, something went wrong and I could not finish."
 # Left out of what the model reads, to save tokens. Clients still get the full result.
@@ -110,6 +119,24 @@ def preview_text(preview: dict[str, Any]) -> str:
     )
 
 
+def names_dish(text: str, dishes: list[dict[str, Any]]) -> bool:
+    """Whether the reply gives the full name and the price of at least one of these dishes."""
+    folded = text.casefold()
+    return any(d["name"].casefold() in folded and mentions_number(text, d["price"]) for d in dishes)
+
+
+def options_text(options: list[dict[str, Any]], over: int | None, hinglish: bool) -> str:
+    """Real alternatives in plain words, used when the model names none."""
+    listed = "; ".join(f"{o['name']} (₹{o['price']}) from {o['restaurant']}" for o in options[:3])
+    if hinglish:
+        lead = f"₹{over} tak kuch nahi mila. Sabse kareeb" if over else "Ye mil sakta hai"
+        ask = "Kya limit badhani hai?" if over else "Kaunsa chahiye?"
+    else:
+        lead = f"Nothing is available within ₹{over}. The closest" if over else "You could order"
+        ask = "Would you like to raise your limit?" if over else "Which one would you like?"
+    return f"{lead}: {listed}. {ask}"
+
+
 @dataclass
 class Turn:
     """One user message. After run(), `messages` and `state` are what must be saved."""
@@ -137,6 +164,15 @@ class Turn:
         self._avoid(stated_allergens(self.text))
         if limit := stated_max_total(self.text):
             self.state.max_total = limit
+        stated = stated_quantity(self.text)
+        self._carried: int | None = None  # a quantity from an earlier message, still without a dish
+        if stated:
+            self.state.quantity, self.state.quantity_age = stated, 0
+        elif self.state.quantity:
+            self.state.quantity_age += 1
+            if self.state.quantity_age > QUANTITY_TURNS:
+                self.state.quantity = None
+            self._carried = self.state.quantity
         # A yes to "shall I raise the limit to ₹600?" also counts as stating 600.
         last = next((m for m in reversed(self.history) if m["role"] == "assistant"), None)
         self._limit_source = self.text + (f" {last['content']}" if last and said_yes else "")
@@ -145,6 +181,9 @@ class Turn:
         self.state.switch_asked = False
         self._home: str | None = None  # the cart's restaurant when the turn began
         self._no_match = False  # a named dish or restaurant was not found in this turn
+        self._dishes: dict[str, dict[str, Any]] = {}  # every dish a tool returned in this turn
+        self._options: list[dict[str, Any]] | None = None  # alternatives, once looked up
+        self._over: int | None = None  # the limit that none of the alternatives meets
         self._sold_by: dict[str, tuple[str, str]] = {}  # dish id -> restaurant id and name
 
         self._cart: dict[str, Any] | None = None
@@ -152,6 +191,7 @@ class Turn:
         self._second: dict[str, Any] | None = None
         self._finished = False
         self._order_placed = False
+        self._cart_changed = False
         self._order_tool_ok = False  # a tool reported a real order in this turn
         self._calls = 0
 
@@ -240,9 +280,53 @@ class Turn:
             result = await self._call(call["id"], name, arguments)
             content = tool_message(name, self._for_model(name, result))
             if name == "search_restaurants" and result.ok and not result.body["restaurants"]:
-                content += NO_MATCH
+                content += NO_MATCH + await self._alternatives(arguments)
             results.append({"role": "tool", "tool_call_id": call["id"], "content": content})
         self.messages += results
+
+    async def _alternatives(self, failed: dict[str, Any]) -> str:
+        """Real dishes for a search that found nothing, so that the reply never has to guess.
+
+        Relaxes the search step by step: one word of the name, then any dish, and the price last.
+        The diet and the allergies always stay, here and in the server.
+        """
+        if self._options is None:
+            self._options = []
+            limits = [failed.get("max_price"), self.state.max_total]
+            if limits[1]:
+                limits[1] //= self.state.quantity or 1
+            price = min((x for x in limits if isinstance(x, int) and x > 0), default=None)
+            keep = {"veg_only": True} if failed.get("veg_only") else {}
+            within = keep | ({"max_price": price} if price else {})
+            query = words(str(failed.get("query") or ""))
+            parts = [w for w in reversed(query) if len(w) > 2 and not w.isdigit()]
+            plans = [within | {"query": w} for w in parts[:2] if len(query) > 1] + [within]
+            if price:
+                plans += [keep | {"max_price": price * 2}, keep]
+            for number, plan in enumerate(plans):
+                if self._calls >= MAX_TOOL_CALLS:
+                    break
+                call_id = f"alternatives_{len(self.messages)}_{number}"
+                result = await self._call(call_id, "search_restaurants", plan)
+                if not result.ok or not result.body["restaurants"]:
+                    continue
+                self._over = price if price and plan.get("max_price") != price else None
+                self._options = self._pick(result.body["restaurants"])
+                break
+        if not self._options:
+            return ""
+        lead = OVER_LIMIT.format(limit=self._over) if self._over else ALTERNATIVES
+        return lead + tool_message("search_restaurants", self._options)
+
+    def _pick(self, places: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The best dish of each restaurant first; the cheapest first when over the limit."""
+        found = [
+            (rank, {"id": d["id"], "name": d["name"], "price": d["price"], "restaurant": p["name"]})
+            for p in places
+            for rank, d in enumerate(p["dishes"])
+        ]
+        found.sort(key=lambda pair: pair[1]["price"] if self._over else pair[0])
+        return [dish for _, dish in found[:MAX_OPTIONS]]
 
     def _finish(self, text: str) -> None:
         notes = []
@@ -255,6 +339,10 @@ class Turn:
             )
         elif self._preview and not shows_preview(text, self._preview):
             notes.append(preview_text(self._preview))
+        elif self._options and not self._cart_changed:
+            if not names_dish(text, list(self._dishes.values())):
+                hinglish = reply_language(self.text).startswith("Hinglish")
+                notes.append(options_text(self._options, self._over, hinglish))
         elif not text.strip():
             notes.append("Your order is placed." if self._order_placed else CUT_OFF)
         extra = "\n\n".join(notes)
@@ -278,6 +366,7 @@ class Turn:
             **self.facts,
             "cart": _compact(cart) if cart.get("items") else "empty",
             "allergies_stated_in_chat": self.state.avoid,
+            "quantity_waiting": self._carried,
             "limit_for_this_order": self.state.max_total or cart.get("max_total"),
         }
         return {k: v for k, v in facts.items() if v not in (None, [])}
@@ -362,6 +451,10 @@ class Turn:
             self._avoid(normalise_allergens(_strings(arguments.get("avoid_allergens"))))
             arguments["avoid_allergens"] = self._with_avoid(None)
             self._limit(arguments)
+            # The first dish after "make it two" gets that quantity, even if the model forgot it.
+            empty = not (self._cart or {}).get("items")
+            if self._carried and empty and arguments.get("quantity") in (None, 1):
+                arguments["quantity"] = self._carried
         return None
 
     def _leaves_restaurant(self, arguments: dict[str, Any]) -> bool:
@@ -436,12 +529,16 @@ class Turn:
         if name == "get_menu":
             found = [{**body["restaurant"], "dishes": body["dishes"]}]
         for place in found:
+            self._dishes |= {d["id"]: d for d in place["dishes"]}
             self._sold_by |= {d["id"]: (place["id"], place["name"]) for d in place["dishes"]}
         if name == "add_to_cart":
             self._preview = None  # whatever was previewed in this turn is now out of date
         return ToolResult(True, body)
 
     def _publish(self, name: str, body: dict[str, Any]) -> None:
+        if name == "add_to_cart":
+            self._cart_changed = True
+            self.state.quantity = self._carried = None  # it has found its dish
         if name in ("view_cart", "add_to_cart"):
             self.emit("cart", body)
         elif name == "preview_order":

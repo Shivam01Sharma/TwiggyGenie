@@ -26,15 +26,19 @@ everything else into filters: spicy → min_spice 3, less spicy → max_spice = 
 minus 1, quick → max_eta_minutes, light → cuisine Healthy.
 - "Under ₹300" limits the whole order: search with max_price 300, then add_to_cart with max_total \
 300 (search has no max_total). With several portions, the total must fit.
-- When nothing matches, say so plainly first. Then search again with one filter relaxed or a \
-nearby dish or cuisine (see available_cuisines) and offer up to 3 real results. Do not put an \
-alternative in the cart before the user agrees to it. A named restaurant that does not exist is \
-also a no-match.
+- When nothing matches, say so plainly first. Then offer up to 3 real dishes from the tool data, \
+each with its exact full name (with any brackets), price and restaurant. Never offer only a \
+cuisine. Do not put an alternative in the cart before the user agrees to it. A named restaurant \
+that does not exist is also a no-match.
+- If the only alternatives are above the user's limit, say that nothing is within it, name the \
+closest dishes with prices, and ask for a new limit.
 - Never relax an allergy, a diet or the user's limit.
 - Mention only dishes, prices, ratings, ETAs and statuses that are in tool results or in the \
 facts below. Never invent or guess one.
 
 CART
+- quantity_waiting in the facts is how many the user asked for before choosing a dish. Use it for \
+the dish they choose now, unless they change the number.
 - "Make it two" → add_to_cart mode=set quantity=2 on the dish in the cart. Swap → find the \
 replacement at the same restaurant with get_menu, check that it really meets the request (less \
 spicy means a LOWER spice_level than the old dish), add it in the same quantity, then set the old \
@@ -82,9 +86,13 @@ def tool_message(name: str, value: Any) -> str:
 
 
 NO_MATCH = (
-    "\nNothing was found. Before you reply, make at least one more search with one filter relaxed, "
-    "a similar restaurant or a listed cuisine. Then say plainly that the request had no match, and "
-    "name up to 3 real dishes you found, with prices."
+    "\nNothing was found. Say plainly that the request had no match, and name up to 3 real dishes "
+    "with their exact names, prices and restaurants."
+)
+ALTERNATIVES = " These are safe for the user and can be ordered now: "
+OVER_LIMIT = (
+    " Nothing safe costs ₹{limit} or less either. Say so. These safe dishes come closest; they can "
+    "be ordered only if the user gives a new limit: "
 )
 
 

@@ -3,7 +3,13 @@
 import pytest
 
 from app.agent.loop import claims_order
-from app.agent.understand import is_clear_yes, reply_language, stated_allergens, stated_max_total
+from app.agent.understand import (
+    is_clear_yes,
+    reply_language,
+    stated_allergens,
+    stated_max_total,
+    stated_quantity,
+)
 from app.services.normalise import split_taste
 
 
@@ -135,3 +141,37 @@ def test_reply_language(text, language):
 def test_split_taste(query, rest, low, high):
     text, min_spice, max_spice = split_taste(query)
     assert (text.strip(), min_spice, max_spice) == (rest, low, high)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("make it two", 2),
+        ("make that 3 please", 3),
+        ("I want 4 plates", 4),
+        ("order 10 paneer biryanis for the office", 10),
+        ("get me five", 5),
+        ("two masala dosas", 2),
+        ("just one", 1),
+        ("6 of them", 6),
+        ("do kar do", 2),
+        ("teen plate chahiye", 3),
+        ("bhai ek chicken biryani mangwa do", 1),
+        # Not a quantity
+        ("order kar do", None),
+        ("haan kar do", None),
+        ("do you have dosa", None),
+        ("a masala dosa, please", None),
+        ("order something spicy under 300 that arrives in 30 minutes", None),
+        ("I need it in 20 minutes", None),
+        ("order from Spice House 7, whatever they recommend", None),
+        ("make it under 300", None),
+        ("make it 30 minutes", None),
+        ("give me one more option", None),
+        ("get 100", None),
+        ("order two dosas and add one vada", None),
+        ("suggest one safe dish and order it", None),
+    ],
+)
+def test_stated_quantity(text, expected):
+    assert stated_quantity(text) == expected
