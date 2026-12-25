@@ -1,0 +1,72 @@
+"""Ordering tasks in the style of an outside tester: a request, a user, and one right result.
+
+Each task plays a careful assistant over a real MCP connection and then says what must be true
+afterwards. Whether it is true is checked somewhere else, never from the replies alone.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from scripts.mcp_smoke import Agent, connect, eval_token
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What must be true after a task. Without a restaurant, no order may exist."""
+
+    restaurant_id: str | None = None
+    dishes: dict[str, int] = field(default_factory=dict)  # dish id -> quantity ordered
+    yeses: int = 1  # how often the user had to agree
+    in_cart: dict[str, int] = field(default_factory=dict)  # left in the cart, not ordered
+    never: tuple[str, ...] = ()  # no ordered or waiting dish may have this label or name
+
+
+class Shopper(Agent):
+    """The assistant's side of the conversation."""
+
+    async def find(self, query: str | None = None, **filters: Any) -> tuple[str, dict[str, Any]]:
+        """The restaurant id and the dish that a search puts first."""
+        found = await self("search_restaurants", query=query, **filters)
+        assert found["restaurants"], found["message"]
+        place = found["restaurants"][0]
+        return place["id"], place["dishes"][0]
+
+    async def menu(self, restaurant_id: str, **filters: Any) -> list[dict[str, Any]]:
+        return (await self("get_menu", restaurant_id=restaurant_id, **filters))["dishes"]
+
+    async def order(self, yeses: int = 1) -> dict[str, Any]:
+        """Preview, then place with as many yeses as the user gives."""
+        reply = await self("preview_order")
+        assert reply["requires_second_confirmation"] == (yeses == 2)
+        for number in range(1, yeses + 1):
+            reply = await self("place_order", confirmation_id=reply["confirmation_id"])
+            expected = "placed" if number == yeses else "needs_second_confirmation"
+            assert reply["status"] == expected, reply["message"]
+        return reply["order"]
+
+
+@dataclass(frozen=True)
+class Task:
+    name: str
+    ask: str  # what the user wants, in their own words
+    profile: dict[str, Any]
+    act: Callable[[Shopper], Awaitable[Outcome]]
+
+
+TASKS: list[Task] = []
+
+
+def task(name: str, ask: str, **profile: Any):
+    def register(act: Callable[[Shopper], Awaitable[Outcome]]):
+        TASKS.append(Task(name, ask, {"diet": "nonveg", "city": "Bengaluru"} | profile, act))
+        return act
+
+    return register
+
+
+async def run_task(base_url: str, item: Task) -> tuple[str, Outcome]:
+    """Run one task as a new user. Returns the user's token, for checking the result."""
+    token = await eval_token(base_url, **item.profile)
+    async with connect(base_url, token) as agent:
+        return token, await item.act(Shopper(agent.client))
