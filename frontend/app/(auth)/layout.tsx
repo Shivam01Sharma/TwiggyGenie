@@ -16,7 +16,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     <div className="grid min-h-dvh lg:grid-cols-2">
       <aside className="hidden flex-col justify-between bg-[#1b4d37] p-12 text-[#fffdf8] lg:flex">
         <p className="max-w-md font-display text-5xl leading-tight font-semibold">
-          Say what you feel like eating.
+          Make a wish. Get it cooking.
         </p>
         <Art name="stove" className="w-72 max-w-full" />
         <ul className="grid gap-4">

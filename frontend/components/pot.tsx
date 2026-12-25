@@ -151,7 +151,7 @@ export function PotHero({ children }: { children: React.ReactNode }) {
       <div className="mx-auto grid max-w-[1240px] items-center gap-6 px-4 pt-8 sm:px-10 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-0">
         <div>
           <h1 className="text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.08]">
-            Say what you feel like eating.
+            Make a wish. Get it cooking.
           </h1>
           <p className="mt-4 mb-6 max-w-[30em] text-xl text-[#d6e4d6]">
             Genie finds it, checks it against your diet and allergies, and orders only after you say
