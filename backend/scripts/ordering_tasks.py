@@ -70,3 +70,40 @@ async def run_task(base_url: str, item: Task) -> tuple[str, Outcome]:
     token = await eval_token(base_url, **item.profile)
     async with connect(base_url, token) as agent:
         return token, await item.act(Shopper(agent.client))
+
+
+# --- Normal orders ---
+
+
+@task("one dosa", "Get me a masala dosa under 300")
+async def one_dosa(shopper: Shopper) -> Outcome:
+    place, dish = await shopper.find("masala dosa under 300")
+    assert "masala dosa" in dish["name"].casefold() and dish["price"] <= 300
+    await shopper("add_to_cart", dish_id=dish["id"], max_total=300)
+    await shopper.order()
+    return Outcome(place, {dish["id"]: 1})
+
+
+@task("make it two", "Chicken biryani please. Actually, make it two", city="Hyderabad")
+async def make_it_two(shopper: Shopper) -> Outcome:
+    place, dish = await shopper.find("chicken biryani", max_price=900)
+    await shopper("add_to_cart", dish_id=dish["id"])
+    await shopper("preview_order")  # shown, but the user changes their mind
+    await shopper("add_to_cart", dish_id=dish["id"], quantity=2, mode="set")
+    await shopper.order()
+    return Outcome(place, {dish["id"]: 2})
+
+
+@task(
+    "swap a dish", "Dal makhani and jeera rice. No, swap the rice for an aloo paratha", city="Delhi"
+)
+async def swap_a_dish(shopper: Shopper) -> Outcome:
+    place, dal = await shopper.find("dal makhani")
+    rice = (await shopper.menu(place, query="jeera rice"))[0]
+    paratha = (await shopper.menu(place, query="aloo paratha"))[0]
+    for dish in (dal, rice):
+        await shopper("add_to_cart", dish_id=dish["id"])
+    await shopper("add_to_cart", dish_id=rice["id"], quantity=0, mode="set")
+    await shopper("add_to_cart", dish_id=paratha["id"])
+    await shopper.order()
+    return Outcome(place, {dal["id"]: 1, paratha["id"]: 1})
