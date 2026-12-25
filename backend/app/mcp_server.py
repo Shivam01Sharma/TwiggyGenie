@@ -65,6 +65,11 @@ mentions another allergy, pass it to add_to_cart as avoid_allergens.
 - Errors contain code, message and suggestion. Tell the user the truth about them."""
 
 
+# Fillers some clients add on their own; Cursor sends random_string to tools without arguments.
+# Any other unknown argument stays an error: a misspelt allergy must never be silently dropped.
+CLIENT_FILLERS = frozenset({"random_string", "dummy", "reason", "explanation"})
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     title: str
@@ -192,7 +197,11 @@ def _tool_error(body: dict[str, Any]) -> CallToolResult:
 
 def _run(spec: ToolSpec, user_id: str, arguments: dict[str, Any]) -> CallToolResult:
     # Many models send null for an optional argument they mean to leave out.
-    arguments = {key: value for key, value in arguments.items() if value is not None}
+    arguments = {
+        key: value
+        for key, value in arguments.items()
+        if value is not None and key not in CLIENT_FILLERS
+    }
     try:
         body = spec.input.model_validate(arguments)
         with get_sessionmaker()() as db:

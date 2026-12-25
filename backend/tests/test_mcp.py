@@ -94,6 +94,16 @@ async def test_invalid_input(live_server):
         assert cart["items"][0]["quantity"] == 1
 
 
+async def test_client_fillers_are_ignored_but_misspelt_limits_are_not(live_server):
+    async with new_user(live_server) as agent:
+        assert (await agent("view_cart", random_string="x", reason="checking"))["items"] == []
+        dish = await agent.dish("R007")
+        for name in ("allergens", "avoid_allergen", "budget", "address"):
+            arguments = {"dish_id": dish["id"], name: "peanut"}
+            await agent.fails("INVALID_INPUT", "add_to_cart", **arguments)
+        assert (await agent("view_cart"))["items"] == []
+
+
 async def test_ids_that_do_not_exist(live_server):
     async with new_user(live_server) as agent:
         await agent.fails("NOT_FOUND", "get_menu", restaurant_id="R999")
