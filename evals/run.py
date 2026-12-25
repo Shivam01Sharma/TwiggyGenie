@@ -484,11 +484,18 @@ def run_all(todo: list[tuple], workers: int, work, done_one) -> None:
 # --- The server ---
 
 
-def start_server(folder: str, model: str | None) -> str:
-    """The real app on a real port, with a throwaway SQLite database holding the dataset."""
-    os.environ["DATABASE_URL"] = f"sqlite:///{Path(folder).as_posix()}/evals.db"
+def choose_models(model: str | None, backup: bool) -> None:
+    """Before the settings are read. Environment variables win over .env, also empty ones."""
     if model:
         os.environ["LLM_MODEL"] = model
+    if not backup:
+        for name in ("BASE_URL", "API_KEY", "MODEL"):
+            os.environ[f"LLM_FALLBACK_{name}"] = ""
+
+
+def start_server(folder: str) -> str:
+    """The real app on a real port, with a throwaway SQLite database holding the dataset."""
+    os.environ["DATABASE_URL"] = f"sqlite:///{Path(folder).as_posix()}/evals.db"
     import uvicorn
 
     from app.main import app
@@ -520,6 +527,11 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="only the first N cases")
     parser.add_argument("--repeat", type=int, default=1, help="run every case N times")
     parser.add_argument("--model", help="instead of LLM_MODEL in .env")
+    parser.add_argument(
+        "--backup",
+        action="store_true",
+        help="allow the LLM_FALLBACK_* model; off by default, so a score belongs to one model",
+    )
     parser.add_argument("--workers", type=int, default=1, help="cases at the same time")
     parser.add_argument("--rpm", type=int, default=15, help="LLM calls a minute, 0 for no limit")
     parser.add_argument("--resume", type=Path, help="add the missing runs to this results file")
@@ -561,6 +573,7 @@ def main() -> None:
             sys.exit("The code changed since that run. Mixing versions would be wrong: start anew.")
         cases = [c for c in load_cases("all") if c["id"] in meta["case_ids"]]
         args.model, args.repeat = meta["model"], meta["repeat"]
+        args.backup = bool(meta.get("backup_model"))
     else:
         cases = load_cases("all" if args.ids else args.suite)
         if args.ids:
@@ -570,9 +583,10 @@ def main() -> None:
             cases = [c for c in cases if str(c["id"]) in args.ids]
         cases = cases[: args.limit]
 
+    choose_models(args.model, args.backup)
     began = time.monotonic()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        base_url = start_server(folder, args.model)
+        base_url = start_server(folder)
         count_llm_calls()
         from app.config import get_settings
         from app.db import get_engine
@@ -582,9 +596,11 @@ def main() -> None:
         chat_total.limit = 10_000  # the public server's own limit is not what is measured here
         if not args.resume:
             model, now = get_settings().llm_model, datetime.now(UTC)
+            backup = get_settings().llm_fallback_model
             data = {
                 "meta": {
                     "model": model,
+                    "backup_model": backup if get_settings().has_fallback else None,
                     "started": now.isoformat(timespec="seconds"),
                     "version": code_version(),
                     "command": " ".join(["python", "../evals/run.py", *sys.argv[1:]]),

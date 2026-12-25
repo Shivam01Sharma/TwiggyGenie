@@ -373,3 +373,26 @@ def test_two_scores_for_make_it_two():
     asked["reply"] = "Done."  # it did not ask, so both scores fail
     result = grade.grade(case, record)
     assert not result["passed_dataset"] and not result["passed"]
+
+
+def test_the_backup_model_is_off_unless_asked_for(monkeypatch):
+    from app.config import Settings
+
+    keys = [f"LLM_FALLBACK_{name}" for name in ("BASE_URL", "API_KEY", "MODEL")]
+    for key in keys:
+        monkeypatch.setenv(key, "set")
+    monkeypatch.setenv("LLM_MODEL", "before")
+    run.choose_models(None, backup=True)
+    assert Settings().has_fallback
+    run.choose_models("other", backup=False)
+    assert not Settings().has_fallback and Settings().llm_model == "other"
+
+
+def test_the_report_says_how_much_the_backup_answered():
+    turns = [{"llm": [{"model": "main"}, {"model": "spare"}]}]
+    data = {"meta": {}, "runs": [{"turns": turns}]}
+    assert report._backup_lines(data) == []
+    data["meta"]["backup_model"] = None
+    assert report._backup_lines(data) == ["- Backup model: off"]
+    data["meta"]["backup_model"] = "spare"
+    assert "1 of 2 calls" in report._backup_lines(data)[0]

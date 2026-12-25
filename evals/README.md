@@ -16,6 +16,9 @@ uv run python ../evals/run.py --rejudge <results file>  # new verdicts, in a new
 uv run python ../evals/run.py --regrade <results file>  # print it graded again, no LLM
 ```
 
+The backup model (`LLM_FALLBACK_*`) is off in every run, so that a score belongs to one model.
+`--backup` allows it, and the report then says how many calls it answered.
+
 `--rpm` (default 15, `0` for no limit) keeps under a free tier by waiting between messages, never
 inside one. A case is started again only when the LLM provider fails, and that is counted in the
 report. If the provider stays unavailable (a daily limit), the run stops. Unfinished cases count

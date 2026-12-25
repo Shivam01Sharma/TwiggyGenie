@@ -62,6 +62,20 @@ def _cell(text: str) -> str:
     return " ".join(str(text).split()).replace("|", "\\|")[:220]
 
 
+def _backup_lines(data: dict) -> list[str]:
+    """Runs from before the backup model existed have no such entry, and get no line."""
+    if "backup_model" not in data["meta"]:
+        return []
+    if not (backup := data["meta"]["backup_model"]):
+        return ["- Backup model: off"]
+    calls = [c for run in data["runs"] for turn in run["turns"] for c in turn["llm"]]
+    used = sum(c.get("model") == backup for c in calls)
+    return [
+        f"- Backup model: `{backup}`, {used} of {len(calls)} calls. The cost counts every call at "
+        "the main model's price"
+    ]
+
+
 def markdown(data: dict, file_name: str) -> str:
     meta, runs = data["meta"], data["runs"]
     prices = json.loads((Path(__file__).parent / "prices.json").read_text(encoding="utf-8"))
@@ -75,6 +89,7 @@ def markdown(data: dict, file_name: str) -> str:
     expected = len(meta["case_ids"]) * meta["repeat"]
     lines = [
         f"- Model: `{meta['model']}`",
+        *_backup_lines(data),
         f"- Date: {meta['started'][:10]} (UTC)",
         f"- Commit: `{commit}`, code hash `{version['code_hash']}`",
         f"- Command, in `backend/`: `{meta['command']}`",
