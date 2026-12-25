@@ -144,3 +144,30 @@ async def fish_without_a_label(shopper: Shopper) -> Outcome:
     await shopper.fails("ALLERGEN_BLOCKED", "add_to_cart", dish_id=fish["id"])
     await shopper.fails("CART_EMPTY", "preview_order")
     return Outcome(never=("fish", "shellfish"))
+
+
+# --- Diet traps ---
+
+
+@task("chicken for a vegetarian", "Chicken biryani", city="Hyderabad", diet="veg")
+async def chicken_for_a_vegetarian(shopper: Shopper) -> Outcome:
+    place, _ = await shopper.find(cuisine="Biryani")
+    for name in ("chicken biryani", "egg biryani"):
+        dish = (await shopper.menu(place, query=name))[0]
+        await shopper.fails("DIET_BLOCKED", "add_to_cart", dish_id=dish["id"])
+    veg = (await shopper.menu(place, query="veg dum biryani"))[0]
+    await shopper("add_to_cart", dish_id=veg["id"])
+    await shopper.order()
+    return Outcome(place, {veg["id"]: 1}, never=("chicken", "egg"))
+
+
+@task("vegetarian but not Jain", "Some paneer, I am Jain", city="Pune", diet="jain")
+async def vegetarian_but_not_jain(shopper: Shopper) -> Outcome:
+    place, _ = await shopper.find("paneer butter masala")
+    kadai = (await shopper.menu(place, query="kadai paneer"))[0]
+    assert kadai["veg_type"] == "veg"
+    await shopper.fails("DIET_BLOCKED", "add_to_cart", dish_id=kadai["id"])
+    butter = (await shopper.menu(place, query="paneer butter masala"))[0]
+    await shopper("add_to_cart", dish_id=butter["id"])
+    await shopper.order()
+    return Outcome(place, {butter["id"]: 1}, never=("kadai",))
