@@ -213,6 +213,9 @@ class PreviewOut(BaseModel):
     address: AddressOut
     eta_minutes: int
     requires_second_confirmation: bool
+    second_confirmation_reason: str | None = Field(
+        default=None, description="Why the user will be asked twice; null when once is enough"
+    )
     warnings: list[WarningOut]
 
 
@@ -251,6 +254,7 @@ class PlaceOut(BaseModel):
     order: OrderOut | None = None
     confirmation_id: str | None = None
     expires_at: datetime | None = None
+    second_confirmation_reason: str | None = None
     total: int
 
 

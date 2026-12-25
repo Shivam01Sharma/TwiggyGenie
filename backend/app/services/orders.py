@@ -97,11 +97,23 @@ def _new_confirmation(db: Session, state: CartState, stage: int) -> Confirmation
     return confirmation
 
 
+def second_confirmation_reason(state: CartState) -> str | None:
+    """Why this order needs a second yes, or None. Two reasons still mean one extra question."""
+    limits = []
+    if state.total > SECOND_CONFIRMATION_ABOVE:
+        limits.append(f"₹{SECOND_CONFIRMATION_ABOVE}")
+    budget = state.profile.default_budget
+    if budget is not None and state.total > budget:
+        limits.append(f"your usual budget of ₹{budget}")
+    return f"The total ₹{state.total} is above {' and '.join(limits)}." if limits else None
+
+
 def preview_order(db: Session, user_id: str) -> PreviewOut:
     state = load_state(db, user_id)
     _check(state)
     confirmation = _new_confirmation(db, state, stage=1)
     db.commit()
+    reason = second_confirmation_reason(state)
     return PreviewOut(
         confirmation_id=confirmation.id,
         expires_at=confirmation.expires_at,
@@ -111,7 +123,8 @@ def preview_order(db: Session, user_id: str) -> PreviewOut:
         charges_note="The total is item prices only. No delivery fee or tax is charged.",
         address=AddressOut(address_text=confirmation.address_text, city=confirmation.city),
         eta_minutes=state.eta_minutes,
-        requires_second_confirmation=state.total > SECOND_CONFIRMATION_ABOVE,
+        requires_second_confirmation=reason is not None,
+        second_confirmation_reason=reason,
         warnings=state_warnings(state),
     )
 
@@ -156,7 +169,7 @@ def _usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Con
 
 
 def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
-    """Create the order, or ask for a second confirmation above ₹2,000.
+    """Create the order, or ask for a second confirmation above ₹2,000 or the usual budget.
 
     The id is consumed and the order created in one transaction: all of it or none of it.
     """
@@ -194,14 +207,15 @@ def _place(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
     if consumed.rowcount != 1:
         raise _invalid_confirmation("This confirmation id was already used.")
 
-    if state.total > SECOND_CONFIRMATION_ABOVE and confirmation.stage == 1:
+    reason = second_confirmation_reason(state)
+    if reason and confirmation.stage == 1:
         second = _new_confirmation(db, state, stage=2)
         db.commit()
         return PlaceOut(
             status="needs_second_confirmation",
-            message=f"NOT ordered yet. The total ₹{state.total} is above "
-            f"₹{SECOND_CONFIRMATION_ABOVE}. Ask the user to confirm again, then place the order "
-            "with this new confirmation_id.",
+            message=f"NOT ordered yet. {reason} Ask the user to confirm again, then place the "
+            "order with this new confirmation_id.",
+            second_confirmation_reason=reason,
             confirmation_id=second.id,
             expires_at=second.expires_at,
             total=state.total,

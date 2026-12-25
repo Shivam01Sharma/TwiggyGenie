@@ -589,6 +589,30 @@ def test_2001_needs_two_confirmations(make, db):
     assert count_orders(db, user) == 1
 
 
+@pytest.mark.parametrize(
+    ("total", "budget", "reason"),
+    [
+        (500, 500, None),
+        (501, 500, "The total ₹501 is above your usual budget of ₹500."),
+        (2001, 500, "The total ₹2001 is above ₹2000 and your usual budget of ₹500."),
+        (2001, 5000, "The total ₹2001 is above ₹2000."),
+        (1999, None, None),
+    ],
+)
+def test_over_the_usual_budget_asks_twice_at_most(make, db, total, budget, reason):
+    user = make(budget=budget)
+    cart_worth(user, db, total)
+    preview = user.preview().json()
+    assert preview["requires_second_confirmation"] is (reason is not None)
+    assert preview["second_confirmation_reason"] == reason
+    result = user.place(preview["confirmation_id"]).json()
+    if reason:
+        assert (result["status"], result["order"]) == ("needs_second_confirmation", None)
+        assert reason in result["message"] and count_orders(db, user) == 0
+        result = user.place(result["confirmation_id"]).json()
+    assert result["status"] == "placed" and count_orders(db, user) == 1
+
+
 def test_second_confirmation_can_go_stale_or_expire(make, db):
     user = make()
     dish = cart_worth(user, db, 2001)

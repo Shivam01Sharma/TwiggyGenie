@@ -198,6 +198,19 @@ async def test_two_confirmations_above_2000(talk):
     assert named(events, "order_status") and len(await chat.orders()) == 1
 
 
+async def test_two_confirmations_above_the_usual_budget(talk):
+    dish = cheap_dish()
+    budget = dish.price - 1
+    chat = await talk(budget=budget)
+    await preview(chat, dish)
+    events = await chat("yes", place_last, "Order placed!")
+    assert named(events, "preview")[0]["stage"] == 2
+    assert f"above your usual budget of ₹{budget}" in said(events)
+    assert "2000" not in said(events) and await chat.orders() == []
+    events = await chat("yes", place_last, "Placed.")
+    assert named(events, "order_status") and len(await chat.orders()) == 1
+
+
 # --- A model that misbehaves ---
 
 

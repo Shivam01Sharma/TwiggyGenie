@@ -50,11 +50,11 @@
 
 **Failed adds:** `avoid_allergens` and `max_total` sent with a blocked add are still saved, so a stated allergy is never lost.
 
-**Budget:** `max_total` is a hard limit the user stated for this order; preview fails above it. `default_budget` is soft: preview returns an OVER_DEFAULT_BUDGET warning.
+**Budget:** `max_total` is a hard limit the user stated for this order; preview fails above it. `default_budget` is not a hard limit: going over it returns an OVER_DEFAULT_BUDGET warning and needs a second confirmation.
 
 **Confirmation:** preview creates an id valid for 10 minutes, bound to user + cart_hash (items, quantities, prices, address, restrictions). Any change invalidates it. Single use, consumed by an atomic conditional UPDATE in the same transaction that creates the order. Repeating a used id never creates a second order.
 
-**Above ₹2,000 (strictly >):** place_order with a stage-1 id does not order. It returns `status:"needs_second_confirmation"`, a new stage-2 id, and text telling the agent to ask the user again. Only the stage-2 id places the order.
+**Above ₹2,000 or above `default_budget` (both strictly >):** place_order with a stage-1 id does not order. It returns `status:"needs_second_confirmation"`, a new stage-2 id, and text telling the agent to ask the user again. Only the stage-2 id places the order. `second_confirmation_reason` says why. Both limits together still mean two confirmations, never three.
 
 **Injection:** raw `description` never leaves the DB layer through any API, tool or prompt. Outputs use an `about` string built from structured fields. Flagged rows are logged. The delivery address comes only from the profile; no MCP tool accepts an address.
 
@@ -82,7 +82,7 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 | get_menu | restaurant_id, query?, only_safe?=false, min_spice?, max_spice? | dishes with allergens, `safe_for_you`, `blocked_reasons` |
 | add_to_cart | dish_id, restaurant_id? (must match the dish), quantity?=1, mode?="add"\|"set", replace_cart?, avoid_allergens?, max_total? | the cart |
 | view_cart | none | items (with veg_type, spice and allergens), total, eta, warnings, version |
-| preview_order | none | confirmation_id, expires_at, items, total, address, eta, warnings, requires_second_confirmation |
+| preview_order | none | confirmation_id, expires_at, items, total, address, eta, warnings, requires_second_confirmation, second_confirmation_reason |
 | place_order | confirmation_id | order, or needs_second_confirmation |
 | track_order | order_id? (default latest) | status, timeline, eta |
 | cancel_order | order_id | status |
@@ -95,7 +95,7 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 
 ## 6. Genie agent
 - A custom loop, acting as a real MCP client of our own `/mcp` with the user's token. Max 10 tool calls per turn.
-- **Code gate on place_order:** allowed only if the confirmation id came from a preview in an *earlier* turn, that preview was shown to the user, and the latest user message is a clear yes (English or Hinglish; ambiguous means no). Above ₹2,000 a second yes in another turn is needed. Refusals use the agent-only code CONFIRMATION_REQUIRED.
+- **Code gate on place_order:** allowed only if the confirmation id came from a preview in an *earlier* turn, that preview was shown to the user, and the latest user message is a clear yes (English or Hinglish; ambiguous means no). Above ₹2,000 or the usual budget, a second yes in another turn is needed. Refusals use the agent-only code CONFIRMATION_REQUIRED.
 - **Only the latest turn's preview can be approved.** If the user says anything else in between, a new preview is needed, so a later "yes" to another question never places an old order. A preview from a turn that failed, or whose client had left, cannot be approved.
 - **Clear yes** is an allow-list: every word must belong to a plain confirmation. "ok", "looks good" and "theek hai" alone are ambiguous, so they mean no.
 - **Restrictions stated in chat** are also read by code from the user's text ("no peanuts", "moongphali se allergy", "under 300") and added to every search and add, whatever the model does. "Under ₹300" limits the whole order; "under 200 each" is only a dish price. Allergies last for the conversation, the limit until the order is placed. The model cannot raise a limit unless the user gave or approved that number.

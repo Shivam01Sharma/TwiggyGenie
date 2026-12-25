@@ -174,8 +174,12 @@ async def budget(url: str) -> None:
         await agent("add_to_cart", dish_id=dish["id"], max_total=over)
         await agent.fails("OVER_MAX_TOTAL", "preview_order")
         await agent("add_to_cart", dish_id=dish["id"], mode="set", max_total=dish["price"])
-        warnings = (await agent("preview_order"))["warnings"]
-        assert "OVER_DEFAULT_BUDGET" in {w["code"] for w in warnings}
+        preview = await agent("preview_order")
+        assert "OVER_DEFAULT_BUDGET" in {w["code"] for w in preview["warnings"]}
+        assert preview["requires_second_confirmation"]
+        first = await agent("place_order", confirmation_id=preview["confirmation_id"])
+        assert first["status"] == "needs_second_confirmation" and first["order"] is None
+        assert "usual budget of ₹1" in first["message"]
         await agent.no_order()
 
 

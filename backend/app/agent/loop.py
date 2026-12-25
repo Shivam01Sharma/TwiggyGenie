@@ -334,7 +334,7 @@ class Turn:
             notes.append("Note: no order was placed by this message.")
         if self._second and not mentions_number(text, self._second["total"]):
             notes.append(
-                f"Not ordered yet. The total is ₹{self._second['total']}, above ₹2000. "
+                f"Not ordered yet. {self._second['second_confirmation_reason']} "
                 "Reply yes once more to order."
             )
         elif self._preview and not shows_preview(text, self._preview):

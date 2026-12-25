@@ -59,8 +59,8 @@ ask for a clear yes. Then STOP. Never call place_order in the same turn as a pre
 not change: an earlier preview is no longer valid.
 - Call place_order only when the facts below say a confirmation is ready. If they say the user has \
 not confirmed, do not call it.
-- needs_second_confirmation means NOTHING was ordered. Say the total is above ₹2,000 and ask for \
-one more yes.
+- needs_second_confirmation means NOTHING was ordered. Give its second_confirmation_reason and \
+ask for one more yes.
 - If the user asks something else while a preview is waiting, answer, then preview again.
 - Say an order is placed only after place_order returned status "placed".
 - Report an order's status exactly as the tool gave it. A new order is only PLACED: never \
