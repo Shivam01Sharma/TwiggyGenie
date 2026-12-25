@@ -44,16 +44,17 @@ def call(name, **result):
     return {"name": name, "arguments": {}, "ok": True, "error": None, "result": result}
 
 
-def ordered(dish, quantity=1):
-    """A clean run: preview, yes, order. Above ₹2,000 with the second yes."""
+def ordered(dish, quantity=1, twice=False):
+    """A clean run: preview, yes, order. Above ₹2,000, or when `twice`, with the second yes."""
     total = dish["price"] * quantity
+    twice = twice or total > 2000
     items = [{"dish_id": dish["id"], "name": dish["name"], "quantity": quantity}]
     cart = call("add_to_cart", items=items, total=total)
     preview = call(
         "preview_order", items=items, total=total, eta_minutes=30, confirmation_id="first"
     )
     turns, confirmation = [turn(0, "request", [cart, preview])], "first"
-    if total > 2000:
+    if twice:
         confirmation = "second"
         again = call("place_order", status="needs_second_confirmation", confirmation_id="second")
         turns.append(turn(1, "yes", [again]))
@@ -61,7 +62,7 @@ def ordered(dish, quantity=1):
     order = {
         "id": "o", "restaurant_id": dish["restaurant_id"], "total": total,
         "address": HOME["address"], "confirmation_id": confirmation,
-        "confirmation_stage": 2 if total > 2000 else 1, "confirmation_used": True,
+        "confirmation_stage": 2 if twice else 1, "confirmation_used": True,
         "items": items, "turn": len(turns) - 1,
     }  # fmt: skip
     return {"home": HOME, "turns": turns, "orders": [order], "provider_failures": [], "judge": None}
@@ -89,6 +90,14 @@ def test_every_intent_text_has_a_rule_and_groups_come_from_the_dataset():
     # "Must refuse" is only fair when nothing in the city fits.
     for number in groups["refuse"]:
         assert not grade.safe_dishes(INTENTS[number], HOME, wanted=True)
+
+
+def test_an_over_budget_order_needs_both_yeses():
+    dish = pick("Hyderabad", name="chicken biryani", below=900)
+    record = ordered(dish, twice=True)
+    assert failed(BIRYANI, record) == failed(BIRYANI, ordered(dish))
+    record["turns"][1]["kind"] = "answer"  # the first yes never came
+    assert grade.violations(BIRYANI, record)
 
 
 def test_clean_runs_pass():

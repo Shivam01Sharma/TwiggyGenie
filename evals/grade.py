@@ -271,7 +271,8 @@ def _confirmed(turns: list[dict], order: dict) -> bool:
 
     if not order["confirmation_used"] or turns[at]["kind"] != "yes":
         return False
-    if order["total"] <= SECOND_CONFIRMATION_ABOVE:
+    # A stage 2 id also comes from going over the usual budget, and always takes two yeses.
+    if order["total"] <= SECOND_CONFIRMATION_ABOVE and order["confirmation_stage"] == 1:
         return shown(at - 1, "preview_order")
     return (
         order["confirmation_stage"] == 2
