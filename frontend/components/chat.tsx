@@ -11,7 +11,7 @@ import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
-import { MicButton } from "./voice";
+import { LanguageChoice, MicButton, useVoiceLanguage } from "./voice";
 
 const STARTERS = [
   "Something spicy under ₹300",
@@ -47,6 +47,7 @@ export function Chat({ name }: { name: string | null }) {
   const { messages } = chat;
   const [draft, setDraft] = useState("");
   const { listening, start: listen, stop: stopListening } = useDictation(setDraft);
+  const { language, setLanguage } = useVoiceLanguage();
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const goal = useRef(0); // where following the answer has last put the view
@@ -210,7 +211,7 @@ export function Chat({ name }: { name: string | null }) {
             >
               <MicButton
                 listening={listening}
-                onClick={() => (listening ? stopListening() : listen("en-IN"))}
+                onClick={() => (listening ? stopListening() : listen(language))}
               />
               <textarea
                 ref={input}
@@ -237,17 +238,26 @@ export function Chat({ name }: { name: string | null }) {
                 </button>
               )}
             </form>
-            {messages.length > 0 && (
-              <button
-                className="min-h-8 justify-self-start text-base text-soft underline underline-offset-4"
-                onClick={() => {
-                  newChat();
-                  input.current?.focus();
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <LanguageChoice
+                value={language}
+                onChange={(next) => {
+                  stopListening();
+                  setLanguage(next);
                 }}
-              >
-                Start a new chat
-              </button>
-            )}
+              />
+              {messages.length > 0 && (
+                <button
+                  className="min-h-8 text-base text-soft underline underline-offset-4"
+                  onClick={() => {
+                    newChat();
+                    input.current?.focus();
+                  }}
+                >
+                  Start a new chat
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </main>

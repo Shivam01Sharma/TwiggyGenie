@@ -1,5 +1,7 @@
 "use client";
 
+import { useStored } from "@/lib/stored";
+
 /** Starts and stops listening. What was heard goes into the message box, never straight to Genie. */
 export function MicButton({ listening, onClick }: { listening: boolean; onClick: () => void }) {
   return (
@@ -24,5 +26,41 @@ export function MicButton({ listening, onClick }: { listening: boolean; onClick:
         <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
       </svg>
     </button>
+  );
+}
+
+const LANGUAGES = [
+  ["en-IN", "English"],
+  ["hi-IN", "हिन्दी"],
+];
+
+export function useVoiceLanguage() {
+  const [saved, setLanguage] = useStored("genie-voice-language");
+  const language = LANGUAGES.some(([code]) => code === saved) ? saved! : LANGUAGES[0][0];
+  return { language, setLanguage };
+}
+
+export function LanguageChoice({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (language: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-base text-soft">
+      I speak
+      <select
+        className="min-h-9 rounded-lg border border-field bg-card px-2 text-ink"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {LANGUAGES.map(([code, name]) => (
+          <option key={code} value={code} lang={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
