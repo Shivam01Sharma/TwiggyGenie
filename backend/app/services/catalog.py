@@ -19,7 +19,7 @@ from app.services.common import (
     travel_minutes,
 )
 from app.services.guardrails import check_dish
-from app.services.normalise import split_limits, split_taste, words
+from app.services.normalise import correct_typos, split_limits, split_taste, words
 
 DISHES_PER_RESULT = 3
 SIMILAR_NAMES = 3
@@ -113,6 +113,9 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     if tokens:  # from every city: "biryani" is a dish word even where nobody sells it
         for name in db.scalars(select(Dish.name).distinct()):
             vocabulary.update(words(name))
+    known = {w for r in restaurants for w in words(f"{r.name} {r.cuisine}")}
+    typos = correct_typos(tokens, known, vocabulary)
+    tokens = {typos.get(t, t) for t in tokens}
     text_matches = blocked = closed = 0
     found: list[tuple[tuple, SearchResult]] = []
     for restaurant in restaurants:
@@ -151,6 +154,9 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
             message += f" Open restaurants with a similar name: {', '.join(similar)}."
     else:
         message = f"No open restaurant in {profile.city} has a safe dish matching every filter."
+    if typos:
+        meant = ", ".join(f'"{new}" for "{old}"' for old, new in sorted(typos.items()))
+        message += f" Searched {meant}."
     if blocked:
         message += f" {blocked} other dishes were left out because of your diet or allergens."
     if closed:

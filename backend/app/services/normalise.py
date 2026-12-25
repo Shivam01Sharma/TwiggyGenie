@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from collections.abc import Iterable
+from difflib import get_close_matches
 
 DIETS = ("veg", "eggetarian", "jain", "nonveg")
 # Vegan is not here on purpose: "veg" allows dairy, so it would be a wrong promise.
@@ -138,3 +139,16 @@ def words(text: str) -> list[str]:
     found = re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold().replace("_", " "))
     singular = (w[:-1] if len(w) > 3 and w.endswith("s") and w[-2] != "s" else w for w in found)
     return [w for w in singular if w not in STOPWORDS]
+
+
+def correct_typos(tokens: set[str], known: set[str], dish_words: set[str]) -> dict[str, str]:
+    """Near misses of a dish word, such as "dosaa" or "biriyani": {typed: meant}.
+
+    Short words and numbers are left alone, and so is any word that already means something.
+    """
+    fixes = {}
+    for token in tokens - known - dish_words:
+        if len(token) >= 5 and token.isalpha():
+            if close := get_close_matches(token, sorted(dish_words), n=1, cutoff=0.8):
+                fixes[token] = close[0]
+    return fixes

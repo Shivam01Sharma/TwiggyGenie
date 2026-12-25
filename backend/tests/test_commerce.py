@@ -406,6 +406,15 @@ def test_everyday_sentences_become_filters(make):
     assert named and all("Veg" in d["name"] for r in named for d in r["dishes"])
 
 
+def test_search_forgives_a_typo_and_says_so(make):
+    user = make(diet="veg", allergens=["peanut"])
+    right = user.get("/api/restaurants", query="dosa").json()
+    typo = user.get("/api/restaurants", query="dosaa").json()
+    assert right["restaurants"] and typo["restaurants"] == right["restaurants"]
+    assert 'Searched "dosa" for "dosaa"' in typo["message"]
+    assert user.get("/api/restaurants", query="sushi").json()["restaurants"] == []
+
+
 def test_budget_limits(make):
     dish = find()
     user = make(budget=dish["price"])

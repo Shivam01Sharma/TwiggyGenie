@@ -3,10 +3,12 @@ import pytest
 from app.constants import normalise_city
 from app.services.normalise import (
     CANONICAL_ALLERGENS,
+    correct_typos,
     normalise_allergens,
     normalise_diet,
     split_limits,
     unverified_allergens,
+    words,
 )
 
 SPEC_SYNONYMS = {
@@ -134,3 +136,23 @@ def test_common_city_names(value, city):
 def test_split_limits(text, rest, price, minutes):
     found = split_limits(text)
     assert (" ".join(found[0].split()), *found[1:]) == (rest, price, minutes)
+
+
+DISH_WORDS = {"dosa", "biryani", "paneer", "chicken", "manchurian", "masala", "salad", "vada"}
+
+
+@pytest.mark.parametrize(
+    ("typed", "meant"),
+    [("dosaa", "dosa"), ("biriyani", "biryani"), ("panner", "paneer"), ("chiken", "chicken")],
+)
+def test_typos_are_corrected(typed, meant):
+    assert correct_typos({typed}, set(), DISH_WORDS) == {typed: meant}
+
+
+@pytest.mark.parametrize("word", ["sushi", "pasta", "burger", "pizza", "momos", "vadas", "12345"])
+def test_other_food_is_not_turned_into_something_we_sell(word):
+    assert correct_typos(set(words(word)), set(), DISH_WORDS) == {}
+
+
+def test_a_known_restaurant_word_is_not_a_typo():
+    assert correct_typos({"masale"}, {"masale"}, DISH_WORDS) == {}
