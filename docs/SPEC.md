@@ -74,6 +74,7 @@
 - Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes
 - `POST /api/chat` (SSE) `{message, conversation_id?}`; the `done` event returns the conversation_id. Before the stream starts it can answer 401, 404, 409 CONVERSATION_BUSY (one turn at a time), 422, 429, or 503 LLM_NOT_CONFIGURED
 - `GET /api/attacks` lists fixed attacks `{id, title, attempt}`; `POST /api/attacks/{id}` runs one and returns `{id, held, orders, steps}` with the server's unchanged answers. No auth and no input: each run is an MCP client of `/mcp` with a new test user, which is removed afterwards. `held` is true only when the expected refusal came and the database has the expected number of orders. At most 21 runs in 10 minutes per visitor IP and 140 an hour in total, then RATE_LIMITED
+- `GET /api/evals` → `{final, baseline}` from the files in `evals/results`: scores, violations, latency, list-price cost and every case. No auth. `final` is null until a run made with `--suite all --readme final` is complete
 - `GET /api/orders/{id}/events` (SSE): `order_status` now and on every change, then `done` when final. `GET /healthz`
 
 ## 5. MCP: `/mcp`, Streamable HTTP, `Authorization: Bearer <token>`

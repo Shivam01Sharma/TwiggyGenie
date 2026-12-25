@@ -162,3 +162,46 @@ class AttackOut(BaseModel):
     held: bool
     orders: int
     steps: list[AttackStep]
+
+
+class EvalScore(BaseModel):
+    title: str
+    runs: int
+    passed: int
+    passed_dataset: int | None
+    violations: int
+    p50_seconds: float
+    p95_seconds: float
+    usd: float | None
+
+
+class EvalCase(BaseModel):
+    id: str
+    text: str
+    city: str
+    diet: str
+    allergens: list[str]
+    group: str
+    passed: bool
+    violations: int
+    seconds: float
+    failed_checks: list[str]
+
+
+class EvalRun(BaseModel):
+    file: str
+    model: str
+    started: datetime
+    commit: str
+    intents: EvalScore
+    extra: EvalScore | None
+    groups: list[EvalScore]
+    cases: list[EvalCase]
+    not_run: list[str]
+
+
+class EvalsOut(BaseModel):
+    """`final` is null until the final run is complete."""
+
+    final: EvalRun | None
+    baseline: EvalRun | None
