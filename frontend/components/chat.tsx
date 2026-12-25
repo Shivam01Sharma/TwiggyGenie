@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
+import { useDictation } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
 import { Art } from "./art/art";
 import { CartBar, CartPanel } from "./cart-panel";
@@ -10,6 +11,7 @@ import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
+import { MicButton } from "./voice";
 
 const STARTERS = [
   "Something spicy under ₹300",
@@ -44,6 +46,7 @@ export function Chat({ name }: { name: string | null }) {
   const { chat, streaming, orders, send, stop, newChat } = useGenie();
   const { messages } = chat;
   const [draft, setDraft] = useState("");
+  const { listening, start: listen, stop: stopListening } = useDictation(setDraft);
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const goal = useRef(0); // where following the answer has last put the view
@@ -92,6 +95,7 @@ export function Chat({ name }: { name: string | null }) {
 
   function submit() {
     if (!draft.trim() || streaming) return;
+    stopListening();
     atEnd.current = true;
     send(draft);
     setDraft("");
@@ -204,6 +208,10 @@ export function Chat({ name }: { name: string | null }) {
                 submit();
               }}
             >
+              <MicButton
+                listening={listening}
+                onClick={() => (listening ? stopListening() : listen("en-IN"))}
+              />
               <textarea
                 ref={input}
                 className="field field-sizing-content max-h-40 min-h-12 resize-none"
