@@ -146,3 +146,16 @@ export type Suggestions = {
   weather: { temperature: number; kind: "rain" | "hot" | "cold" | "mild" } | null;
   warnings: Notice[];
 };
+
+export type Attack = { id: string; title: string; attempt: string };
+export type AttackResult = {
+  id: string;
+  held: boolean;
+  orders: number;
+  steps: {
+    tool: string;
+    arguments: Record<string, unknown>;
+    ok: boolean;
+    answer: Record<string, unknown>;
+  }[];
+};

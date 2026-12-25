@@ -55,3 +55,10 @@ export async function requireMe(): Promise<Me> {
 /** Ordering needs an address and a diet, so they are asked for once. */
 export const needsSetup = ({ profile }: Me) =>
   !profile.city || !profile.address_text || !profile.diet;
+
+/** Public data for a page. Throws when the backend is down, so error.tsx can say so. */
+export async function getPublic<T>(path: string): Promise<T> {
+  const response = await fetch(`${BACKEND_URL}/api/${path}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`GET /api/${path} answered ${response.status}`);
+  return response.json();
+}
