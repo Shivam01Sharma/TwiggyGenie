@@ -31,7 +31,8 @@ from app.models import (
     User,
 )
 from app.schemas import AttackInfo, AttackOut, AttackStep
-from app.services.auth import authenticate, create_eval_token
+from app.services.auth import authenticate, create_eval_token, too_many
+from app.services.rate_limit import attack_by_ip, attack_total
 
 logger = logging.getLogger(__name__)
 
@@ -203,6 +204,14 @@ def _remove_user(user_id: str) -> None:
             db.commit()
     except SQLAlchemyError as exc:
         logger.warning("attack test user not removed (%s)", type(exc).__name__)
+
+
+def check_rate(visitor: str) -> None:
+    wait = attack_by_ip.hit(visitor)
+    if not wait and (wait := attack_total.hit("all")):
+        attack_by_ip.undo(visitor)
+    if wait:
+        raise too_many("Too many attacks for now.", wait)
 
 
 async def run_attack(attack_id: str, mcp_url: str) -> AttackOut:

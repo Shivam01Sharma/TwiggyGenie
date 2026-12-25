@@ -27,6 +27,8 @@ from sqlalchemy import create_engine, event, text  # noqa: E402
 from app.db import engine_args, get_engine, get_sessionmaker  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.rate_limit import (  # noqa: E402
+    attack_by_ip,
+    attack_total,
     guest_by_ip,
     guest_total,
     login_by_account,
@@ -95,6 +97,8 @@ def fresh_rate_limits():
     login_by_ip.clear()
     guest_by_ip.clear()
     guest_total.clear()
+    attack_by_ip.clear()
+    attack_total.clear()
 
 
 @pytest.fixture

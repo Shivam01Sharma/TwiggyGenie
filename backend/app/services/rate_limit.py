@@ -48,3 +48,6 @@ login_by_ip = RateLimiter(limit=30, window=300)
 # A guest needs no email, so new ones are limited per visitor and in total.
 guest_by_ip = RateLimiter(limit=10, window=3600)
 guest_total = RateLimiter(limit=100, window=3600)
+# Every attack of the public page makes a user and up to five calls. All seven, three times.
+attack_by_ip = RateLimiter(limit=21, window=600)
+attack_total = RateLimiter(limit=140, window=3600)
