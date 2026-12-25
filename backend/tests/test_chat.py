@@ -421,9 +421,7 @@ async def test_no_match_names_real_dishes(talk):
     search = [call("search_restaurants", query="paneer biryani", max_price=300)]
     events = await chat("paneer biryani under 300", search, "No match. Try North Indian food?")
     results = [r["result"] for r in named(events, "tool_result")]
-    found = {
-        d["name"]: d for r in results for p in r.get("restaurants", []) for d in p["dishes"]
-    }
+    found = {d["name"]: d for r in results for p in r.get("restaurants", []) for d in p["dishes"]}
     shown = [d for name, d in found.items() if name in said(events)]
     assert shown and all(d["price"] <= 300 for d in shown)
     assert all("dairy" not in d["allergens"] and d["veg_type"] == "veg" for d in shown)

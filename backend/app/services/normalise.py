@@ -5,6 +5,12 @@ import unicodedata
 from collections.abc import Iterable
 
 DIETS = ("veg", "eggetarian", "jain", "nonveg")
+# Vegan is not here on purpose: "veg" allows dairy, so it would be a wrong promise.
+_DIET_ALIASES = {
+    "vegetarian": "veg",
+    "nonvegetarian": "nonveg",
+    "eggitarian": "eggetarian",
+}
 
 # The dataset's seven labels plus "fish", which we infer at seed time.
 CANONICAL_ALLERGENS = (
@@ -32,6 +38,7 @@ _LOOKUP["ground nut"] = ("peanut",)
 
 def normalise_diet(value: str) -> str:
     key = re.sub(r"[\s_-]+", "", value).casefold()
+    key = _DIET_ALIASES.get(key, key)
     if key not in DIETS:
         raise ValueError(f"unknown diet; use one of: {', '.join(DIETS)}")
     return key

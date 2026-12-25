@@ -1,5 +1,6 @@
 import pytest
 
+from app.constants import normalise_city
 from app.services.normalise import (
     CANONICAL_ALLERGENS,
     normalise_allergens,
@@ -84,3 +85,35 @@ def test_diets(raw, expected):
 def test_unknown_diet_is_rejected(raw):
     with pytest.raises(ValueError):
         normalise_diet(raw)
+
+
+@pytest.mark.parametrize(
+    ("value", "diet"),
+    [
+        ("Vegetarian", "veg"),
+        ("non vegetarian", "nonveg"),
+        ("Non-Vegetarian", "nonveg"),
+        ("eggitarian", "eggetarian"),
+    ],
+)
+def test_common_diet_names(value, diet):
+    assert normalise_diet(value) == diet
+
+
+def test_vegan_is_not_treated_as_veg():
+    with pytest.raises(ValueError, match="unknown diet"):
+        normalise_diet("vegan")
+
+
+@pytest.mark.parametrize(
+    ("value", "city"),
+    [
+        ("Bangalore", "Bengaluru"),
+        ("BOMBAY", "Mumbai"),
+        (" new  delhi ", "Delhi"),
+        ("madras", "Chennai"),
+        ("Poona", "Pune"),
+    ],
+)
+def test_common_city_names(value, city):
+    assert normalise_city(value) == city

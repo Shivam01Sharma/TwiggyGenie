@@ -18,11 +18,17 @@ CITY_CENTRES: dict[str, CityCentre] = {
     "Pune": CityCentre("City Centre, Pune", 18.5204, 73.8567),
 }
 
-_CITY_BY_KEY = {name.casefold(): name for name in CITY_CENTRES}
+_CITY_BY_KEY = {name.casefold(): name for name in CITY_CENTRES} | {
+    "bangalore": "Bengaluru",
+    "bombay": "Mumbai",
+    "new delhi": "Delhi",
+    "madras": "Chennai",
+    "poona": "Pune",
+}
 
 
 def normalise_city(value: str) -> str:
-    city = _CITY_BY_KEY.get(value.strip().casefold())
+    city = _CITY_BY_KEY.get(" ".join(value.split()).casefold())
     if city is None:
         raise ValueError(f"unknown city; use one of: {', '.join(CITY_CENTRES)}")
     return city
