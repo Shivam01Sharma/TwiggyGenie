@@ -7,6 +7,8 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY backend/ ./
 COPY data/ /srv/data/
+# The saved results, for the Evals page.
+COPY evals/ /srv/evals/
 RUN useradd --system app
 USER app
 CMD ["sh", "start.sh"]

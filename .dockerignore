@@ -1,6 +1,7 @@
 *
 !backend
 !data
+!evals
 **/.env*
 **/.venv
 **/__pycache__
