@@ -21,6 +21,21 @@ const STEPS = [
   ],
 ];
 
+const PROOF = [
+  [
+    "/try-to-break-it",
+    "Try to break it",
+    "Run seven attacks on our real server and read its answers: an allergen, a made-up confirmation, an order above the budget.",
+    "Run the attacks",
+  ],
+  [
+    "/evals",
+    "See how Genie scores",
+    "Every test request, passed or failed, with the answer times and the cost.",
+    "Open the evals",
+  ],
+];
+
 export function Landing() {
   return (
     <>
@@ -65,6 +80,20 @@ export function Landing() {
               <li>Above ₹2,000 or your usual budget, Genie asks you twice.</li>
             </ul>
           </div>
+        </section>
+        <section
+          aria-label="See for yourself"
+          className="mx-auto grid max-w-[1240px] gap-5 px-4 pt-14 sm:px-10 md:grid-cols-2"
+        >
+          {PROOF.map(([href, title, text, action]) => (
+            <div key={href} className="panel flex flex-col items-start gap-2 p-6">
+              <h2 className="text-3xl">{title}</h2>
+              <p className="mb-3 text-soft">{text}</p>
+              <Link className="btn btn-quiet mt-auto" href={href}>
+                {action}
+              </Link>
+            </div>
+          ))}
         </section>
         <section className="mx-auto max-w-[1240px] px-4 py-14 text-center">
           <h2 className="text-3xl">Use Genie from your own assistant</h2>
