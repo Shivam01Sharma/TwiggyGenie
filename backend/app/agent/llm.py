@@ -112,7 +112,10 @@ class OpenAICompatible:
         async for chunk in response:
             if chunk.usage:
                 reply.usage.prompt_tokens = chunk.usage.prompt_tokens or 0
-                reply.usage.completion_tokens = chunk.usage.completion_tokens or 0
+                # Some providers report thinking tokens only in the total, and bill them as output.
+                thinking = (chunk.usage.total_tokens or 0) - reply.usage.prompt_tokens
+                shown = chunk.usage.completion_tokens or 0
+                reply.usage.completion_tokens = max(shown, thinking)
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta

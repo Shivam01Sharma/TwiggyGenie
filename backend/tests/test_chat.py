@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from types import SimpleNamespace
 
 import httpx
 import httpx2
@@ -580,7 +581,8 @@ async def test_provider_backs_off_then_succeeds_or_gives_up(monkeypatch):
     async def no_sleep(seconds):
         waits.append(seconds)
 
-    monkeypatch.setattr(llm_module.asyncio, "sleep", no_sleep)
+    # Only this module's sleep: the live test server shares the real asyncio module.
+    monkeypatch.setattr(llm_module, "asyncio", SimpleNamespace(sleep=no_sleep))
 
     def handler(_):
         if answers:
