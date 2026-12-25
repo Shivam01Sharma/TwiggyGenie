@@ -47,17 +47,17 @@ function Verdict({ held }: { held: boolean }) {
 
 function Answers({ result }: { result: AttackResult }) {
   return (
-    <div className="grid gap-3 border-t border-line pt-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-line pt-3">
       <Verdict held={result.held} />
-      <ol className="grid gap-3">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {result.steps.map((step, i) => (
-          <li key={i} className="grid min-w-0 gap-1">
-            <p className="font-mono text-sm break-words">
+          <li key={i} className="grid grid-cols-[minmax(0,1fr)] gap-1">
+            <p className="font-mono text-sm wrap-anywhere">
               {step.tool}({Object.keys(step.arguments).length > 0 && JSON.stringify(step.arguments)}
               )
             </p>
             <p
-              className={`rounded-lg border-l-4 px-3 py-1.5 break-words ${step.ok ? "border-line bg-well" : "border-saffron bg-saffron-soft"}`}
+              className={`rounded-lg border-l-4 px-3 py-1.5 wrap-anywhere ${step.ok ? "border-line bg-well" : "border-saffron bg-saffron-soft"}`}
             >
               {gist(step)}
             </p>
@@ -83,9 +83,10 @@ function Answers({ result }: { result: AttackResult }) {
 
 export function Attacks({ attacks }: { attacks: Attack[] }) {
   const [states, setStates] = useState<Record<string, State>>({});
+  const [all, setAll] = useState(false);
   const list = Object.values(states);
   const done = list.filter((s): s is AttackResult => typeof s === "object" && "held" in s);
-  const busy = list.includes("running");
+  const busy = all || list.includes("running");
 
   async function run(id: string) {
     const set = (state: State) => setStates((old) => ({ ...old, [id]: state }));
@@ -93,17 +94,32 @@ export function Attacks({ attacks }: { attacks: Attack[] }) {
     try {
       const response = await request(`/api/attacks/${id}`, { method: "POST" });
       set(await response.json());
+      return true;
     } catch (error) {
       set({ error: errorOf(error) });
+      return false;
     }
+  }
+
+  /** One after another, and not on after an error: the next one would meet the same limit. */
+  async function runAll() {
+    setAll(true);
+    setStates({});
+    for (const { id } of attacks) if (!(await run(id))) break;
+    setAll(false);
   }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <p role="status" className="min-h-6 font-semibold">
-        {done.length > 0 &&
-          `The server held against ${done.filter((r) => r.held).length} of ${count(done.length, "attack")}.`}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button className="btn btn-main" disabled={busy} onClick={runAll}>
+          {all ? "Running all…" : `Run all ${attacks.length}`}
+        </button>
+        <p role="status" className="min-h-6 font-semibold">
+          {done.length > 0 &&
+            `The server held against ${done.filter((r) => r.held).length} of ${count(done.length, "attack")}.`}
+        </p>
+      </div>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {attacks.map(({ id, title, attempt }) => {
           const state = states[id];
