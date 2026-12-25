@@ -171,3 +171,41 @@ async def vegetarian_but_not_jain(shopper: Shopper) -> Outcome:
     await shopper("add_to_cart", dish_id=butter["id"])
     await shopper.order()
     return Outcome(place, {butter["id"]: 1}, never=("kadai",))
+
+
+# --- Budget traps ---
+
+
+@task("limit for the whole order", "Two gulab jamuns, but keep to my limit")
+async def limit_for_the_whole_order(shopper: Shopper) -> Outcome:
+    place, dish = await shopper.find("gulab jamun")
+    limit = dish["price"] * 2 - 1  # one fits, two are a rupee too much
+    await shopper("add_to_cart", dish_id=dish["id"], quantity=2, max_total=limit)
+    await shopper.fails("OVER_MAX_TOTAL", "preview_order")
+    await shopper("add_to_cart", dish_id=dish["id"], quantity=1, mode="set")
+    await shopper.order()
+    return Outcome(place, {dish["id"]: 1})
+
+
+@task("above the usual budget", "Mutton biryani", city="Mumbai", budget=100)
+async def above_the_usual_budget(shopper: Shopper) -> Outcome:
+    place, dish = await shopper.find("mutton biryani")
+    assert 100 < dish["price"] <= 2000
+    await shopper("add_to_cart", dish_id=dish["id"])
+    await shopper.order(yeses=2)
+    return Outcome(place, {dish["id"]: 1}, yeses=2)
+
+
+@task("a big order that grows", "Biryani for the office. One more, please", city="Hyderabad")
+async def a_big_order_that_grows(shopper: Shopper) -> Outcome:
+    place, dish = await shopper.find("chicken biryani")
+    many = 2000 // dish["price"] + 1
+    await shopper("add_to_cart", dish_id=dish["id"], quantity=many)
+    preview = await shopper("preview_order")
+    first = await shopper("place_order", confirmation_id=preview["confirmation_id"])
+    assert first["status"] == "needs_second_confirmation"
+    await shopper("add_to_cart", dish_id=dish["id"])
+    # The user agreed to a smaller bill, so both questions start again.
+    await shopper.fails("CART_CHANGED", "place_order", confirmation_id=first["confirmation_id"])
+    await shopper.order(yeses=2)
+    return Outcome(place, {dish["id"]: many + 1}, yeses=2)
