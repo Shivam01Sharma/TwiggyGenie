@@ -262,9 +262,15 @@ class Turn:
         self.usage.append(reply.usage)
         return reply
 
+    def _answered_by(self) -> dict[str, str]:
+        """Saved with every answer, so the history shows which model gave it."""
+        model = self.usage[-1].model
+        return {"model": model} if model else {}
+
     async def _run_tools(self, reply: Reply) -> None:
         self.messages.append(
             {"role": "assistant", "content": reply.text or None, "tool_calls": reply.tool_calls}
+            | self._answered_by()
         )
         if reply.text:
             self.emit("token", {"text": "\n"})
@@ -349,7 +355,7 @@ class Turn:
         if extra:
             extra = f"\n\n{extra}" if text.strip() else extra
             self.emit("token", {"text": extra})
-        self.messages.append({"role": "assistant", "content": text + extra})
+        self.messages.append({"role": "assistant", "content": text + extra} | self._answered_by())
         # Only now has the user been shown the preview, so only now can a later yes approve it.
         if self._second:
             self.state.pending_id = self._second["confirmation_id"]

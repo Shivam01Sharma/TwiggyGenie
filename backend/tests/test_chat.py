@@ -52,7 +52,8 @@ def call(tool, **arguments):
 class FakeLLM:
     """Each step is a text, a list of calls, or a function of the messages returning either."""
 
-    def __init__(self):
+    def __init__(self, model="fake-model"):
+        self.model = model
         self.steps = []
         self.seen = []
 
@@ -65,9 +66,9 @@ class FakeLLM:
         if isinstance(step, str):
             for word in re.findall(r"\S+\s*", step):
                 yield word
-            yield Reply(step, [], Usage(10, 5, 1))
+            yield Reply(step, [], Usage(10, 5, 1, self.model))
         else:
-            yield Reply("", step, Usage(10, 5, 1))
+            yield Reply("", step, Usage(10, 5, 1, self.model))
 
 
 @pytest.fixture
@@ -175,7 +176,14 @@ async def test_order_and_events(talk):
         "prompt_tokens": 10,
         "completion_tokens": 5,
         "latency_ms": 1,
+        "model": "fake-model",
     }
+    with get_sessionmaker()() as db:
+        query = select(Message.content).where(
+            Message.conversation_id == chat.conversation, Message.role == "assistant"
+        )
+        answers = [json.loads(content) for content in db.scalars(query)]
+    assert len(answers) == 3 and {a["model"] for a in answers} == {"fake-model"}
     assert await chat.orders() == []
     events = await chat("haan kar do", place_last, "Order placed!")
     assert named(events, "order_status")[0]["total"] == dish.price
@@ -670,6 +678,16 @@ async def test_provider_streams_and_merges_tool_calls():
     assert reply.tool_calls[0]["function"]["arguments"] == "{}"
     assert reply.tool_calls[0]["extra_content"] == {"sig": "s"}
     assert (reply.usage.prompt_tokens, reply.usage.completion_tokens) == (7, 3)
+
+
+async def test_the_model_is_recorded_but_never_sent_back():
+    def handler(request):
+        assert json.loads(request.content)["messages"] == [{"role": "assistant", "content": "Hi"}]
+        return sse_chunks({"content": "ok"})
+
+    history = [{"role": "assistant", "content": "Hi", "model": "some-model"}]
+    pieces = [p async for p in provider(handler).stream(history, [])]
+    assert pieces[-1].usage.model == "some-model"
 
 
 async def test_provider_backs_off_then_succeeds_or_gives_up(monkeypatch):

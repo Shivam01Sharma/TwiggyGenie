@@ -107,4 +107,5 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 - **Ask vs act:** ask ONE question when there is no dish, cuisine or constraint to search on ("something nice"), or a reference has no target ("make it two" with an empty cart). Otherwise act using the profile and state assumptions.
 - Never claim an order, price or status that did not come from a tool result.
 - SSE `error` codes: LLM_BUSY (the provider's rate limit, worth retrying), LLM_ERROR, INTERNAL_ERROR.
+- Every saved answer, and every entry of `llm_calls` in the `done` event, names the model that gave it.
 - SSE events: `token`, `tool_call`, `tool_result`, `cart`, `preview`, `order_status`, `error`, `done`.

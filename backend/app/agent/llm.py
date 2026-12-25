@@ -32,6 +32,7 @@ class Usage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     latency_ms: int = 0
+    model: str = ""  # which model gave this answer
 
 
 @dataclass
@@ -62,6 +63,11 @@ def _retry_after(exc: Exception) -> float | None:
         return float(exc.response.headers["retry-after"])
     except (AttributeError, KeyError, ValueError):
         return None
+
+
+def _without_record(message: dict[str, Any]) -> dict[str, Any]:
+    """Saved answers carry the model's name for us. Providers reject fields they do not know."""
+    return {k: v for k, v in message.items() if k != "model"}
 
 
 class OpenAICompatible:
@@ -102,12 +108,12 @@ class OpenAICompatible:
         extra = {"tools": tools} if tools else {}
         response = await self.client.chat.completions.create(
             model=self.model,
-            messages=messages,
+            messages=[_without_record(m) for m in messages],
             stream=True,
             stream_options={"include_usage": True},
             **extra,
         )
-        reply = Reply()
+        reply = Reply(usage=Usage(model=self.model))
         slots: dict[int, dict[str, Any]] = {}
         async for chunk in response:
             if chunk.usage:
