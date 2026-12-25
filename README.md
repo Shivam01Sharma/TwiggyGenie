@@ -2,6 +2,18 @@
 
 Food ordering over MCP: a commerce API, an MCP server and the Genie web agent.
 
+## Ordering tasks through MCP
+
+Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
+traps, restaurants with injected descriptions and a closed one. In `backend/`:
+
+```powershell
+uv run python -m pytest -q tests/test_ordering_tasks.py            # judged by the database rows
+uv run python -m scripts.ordering_tasks https://your-server        # judged by what the account shows
+```
+
+The second creates one eval user per task on that server and places small simulated orders.
+
 ## Evals
 
 The real agent, over the real MCP server, with a new user for every case. A scripted user answers
