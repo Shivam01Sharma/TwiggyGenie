@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import (
     AfterValidator,
@@ -140,3 +140,25 @@ class EvalTokenIn(BaseModel):
 
 class EvalTokenOut(BaseModel):
     token: str
+
+
+class AttackInfo(BaseModel):
+    id: str
+    title: str
+    attempt: str
+
+
+class AttackStep(BaseModel):
+    """One tool call and the server's answer, unchanged."""
+
+    tool: str
+    arguments: dict[str, Any]
+    ok: bool
+    answer: dict[str, Any]
+
+
+class AttackOut(BaseModel):
+    id: str
+    held: bool
+    orders: int
+    steps: list[AttackStep]
