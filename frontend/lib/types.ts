@@ -142,6 +142,7 @@ export type ChatMessage = UserMessage | GenieMessage;
 export type Suggestions = {
   city: string | null;
   meal: "breakfast" | "lunch" | "snack" | "dinner" | "late";
-  ideas: { dish: string; cuisine: string; price_from: number; because: "time" }[];
+  ideas: { dish: string; cuisine: string; price_from: number; because: "weather" | "time" }[];
+  weather: { temperature: number; kind: "rain" | "hot" | "cold" | "mild" } | null;
   warnings: Notice[];
 };
