@@ -3,13 +3,34 @@
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.schemas import Allergens, Budget, City, Clean
 
 SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200), Clean]
 Id = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64), Clean]
 Spice = Annotated[int, Field(ge=0, le=5)]
+MAX_RESULTS = 50
+
+
+def _cap_results(value: object) -> object:
+    """Asking for too many results is harmless, so give the most we allow instead of failing."""
+    return min(value, MAX_RESULTS) if isinstance(value, int) else value
+
+
+def _lower(value: object) -> object:
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+Limit = Annotated[int, Field(ge=1, le=MAX_RESULTS), BeforeValidator(_cap_results)]
+Mode = Annotated[Literal["add", "set"], BeforeValidator(_lower)]
 
 
 class StrictIn(BaseModel):
@@ -38,7 +59,7 @@ class SearchIn(StrictIn):
         default=None, description="Only the user's own delivery city works. Better left out"
     )
     include_closed: bool = False
-    limit: int = Field(default=10, ge=1, le=50)
+    limit: Limit = 10
 
     @model_validator(mode="after")
     def _spice_range(self) -> Self:
@@ -78,7 +99,7 @@ class CartAddIn(StrictIn):
         default=None, description="Optional check that the dish is from this restaurant"
     )
     quantity: int = Field(default=1, ge=0, le=50, description="0 with mode=set removes the item")
-    mode: Literal["add", "set"] = "add"
+    mode: Mode = "add"
     replace_cart: bool = Field(
         default=False, description="Drop another restaurant's items first. Ask the user before"
     )

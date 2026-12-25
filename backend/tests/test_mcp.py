@@ -121,6 +121,18 @@ async def test_search_accepts_only_the_users_own_city(live_server):
         await agent.fails("INVALID_INPUT", "search_restaurants", city="Atlantis")
 
 
+async def test_harmless_differences_in_values_are_accepted(live_server):
+    async with new_user(live_server) as agent:
+        many = await agent("search_restaurants", limit=1000)
+        assert many == await agent("search_restaurants", limit=50)
+        await agent.fails("INVALID_INPUT", "search_restaurants", limit=0)
+        dish = await agent.dish("R007")
+        await agent("add_to_cart", dish_id=dish["id"])
+        cart = await agent("add_to_cart", dish_id=dish["id"], quantity=2, mode="SET")
+        assert cart["items"][0]["quantity"] == 2
+        await agent.fails("INVALID_INPUT", "add_to_cart", dish_id=dish["id"], mode="replace")
+
+
 async def test_add_to_cart_checks_the_restaurant_when_given(live_server):
     async with new_user(live_server) as agent:
         dish = await agent.dish("R007")
