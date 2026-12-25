@@ -15,6 +15,8 @@ import grade  # noqa: E402
 import report  # noqa: E402
 import run  # noqa: E402
 
+from app.services import eval_results  # noqa: E402
+
 RESTAURANTS, DISHES = grade.dataset()
 HOME = {"address": "City Centre, Hyderabad", "lat": 17.385, "lng": 78.4867}
 INTENTS = {c["id"]: c for c in run.load_cases("intents")}
@@ -203,14 +205,14 @@ def test_scripted_answers_are_never_a_yes():
 
 
 def test_metrics_and_readme(tmp_path):
-    assert report.percentile([4, 1, 3, 2], 0.5) == 2
-    assert report.percentile(list(range(1, 101)), 0.95) == 95
+    assert eval_results.percentile([4, 1, 3, 2], 0.5) == 2
+    assert eval_results.percentile(list(range(1, 101)), 0.95) == 95
     record = ordered(pick("Hyderabad", name="chicken biryani", below=900), 2)
     record["turns"][0]["llm"] = [{"prompt_tokens": 1_000_000, "completion_tokens": 100_000}]
     done = {"id": 22, "repeat": 1, "case": BIRYANI, "grade": grade.grade(BIRYANI, record)} | record
     price = json.loads((EVALS / "prices.json").read_text())["gemini-3.5-flash-lite"]
-    assert report.metrics([done], price)["usd"] == pytest.approx(0.55)
-    assert report.metrics([done], None)["usd"] is None
+    assert eval_results.metrics([done], price)["usd"] == pytest.approx(0.55)
+    assert eval_results.metrics([done], None)["usd"] is None
     readme = tmp_path / "README.md"
     start, end = "<!-- evals:final:start -->", "<!-- evals:final:end -->"
     readme.write_text(f"a\n{start}\nold\n{end}\nb\n", encoding="utf-8")
