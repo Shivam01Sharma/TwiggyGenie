@@ -39,8 +39,8 @@ class ChatIn(StrictIn):
 
 
 class Caller:
-    def __init__(self, user_id: str, token: str):
-        self.user_id, self.token = user_id, token
+    def __init__(self, user_id: str, token: str, is_guest: bool):
+        self.user_id, self.token, self.is_guest = user_id, token, is_guest
 
 
 def stream_auth(
@@ -49,7 +49,8 @@ def stream_auth(
     """Like deps.Auth, but gives the database connection back before the stream starts."""
     token = credentials.credentials if credentials else None
     with get_sessionmaker()() as db:
-        return Caller(authenticate(db, token).user.id, token or "")
+        user = authenticate(db, token).user
+        return Caller(user.id, token or "", user.is_guest)
 
 
 StreamAuth = Annotated[Caller, Depends(stream_auth)]
@@ -93,7 +94,7 @@ def _open(user_id: str, conversation_id: str | None) -> str:
 async def chat(
     body: ChatIn, request: Request, caller: StreamAuth, llm: Annotated[LLM, Depends(get_llm)]
 ) -> StreamingResponse:
-    check_rate(caller.user_id)
+    check_rate(caller.user_id, caller.is_guest)
     conversation_id = await run_sync(_open, caller.user_id, body.conversation_id)
     # This server's own port, from the socket and never from a header: the token goes there.
     url = f"http://127.0.0.1:{request.scope['server'][1]}/mcp"

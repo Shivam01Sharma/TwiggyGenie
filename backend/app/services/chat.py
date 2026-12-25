@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 TURN_SECONDS = 150
 # Eval tokens are free to create, so the total is limited too: every message costs LLM tokens.
 chat_by_user = RateLimiter(limit=20, window=60)
+chat_by_guest = RateLimiter(limit=8, window=60)
 chat_total = RateLimiter(limit=120, window=60)
 
 Event = tuple[str, dict[str, Any]]
@@ -30,8 +31,9 @@ _busy: set[str] = set()  # conversations with a turn in progress, in this proces
 _tasks: set[asyncio.Task] = set()
 
 
-def check_rate(user_id: str) -> None:
-    wait = chat_by_user.hit(user_id) or chat_total.hit("all")
+def check_rate(user_id: str, is_guest: bool) -> None:
+    own = chat_by_guest if is_guest else chat_by_user
+    wait = own.hit(user_id) or chat_total.hit("all")
     if wait:
         raise AppError(
             "RATE_LIMITED",

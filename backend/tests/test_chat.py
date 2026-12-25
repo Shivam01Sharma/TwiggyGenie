@@ -541,6 +541,22 @@ async def test_rate_limit(talk, live_server, monkeypatch):
     assert response.status_code == 429 and response.headers["retry-after"]
 
 
+async def test_a_guest_has_a_smaller_chat_allowance(live_server, fake, monkeypatch):
+    monkeypatch.setattr(chat_service.chat_by_guest, "limit", 1)
+    body = {"city": "Pune", "diet": "veg"}
+    async with httpx2.AsyncClient(base_url=live_server) as http:
+        token = (await http.post("/api/auth/guest", json=body)).json()["token"]
+    guest, user = (
+        Chat(live_server, token, fake),
+        Chat(live_server, await eval_token(live_server), fake),
+    )
+    for chat in (guest, user, user):
+        await chat("hi", "Hello!")
+    async with httpx2.AsyncClient(headers=guest.headers) as http:
+        response = await http.post(f"{live_server}/api/chat", json={"message": "hi"})
+    assert response.status_code == 429 and response.json()["code"] == "RATE_LIMITED"
+
+
 # --- Failures and disconnects ---
 
 
