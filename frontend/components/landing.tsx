@@ -40,8 +40,8 @@ export function Landing() {
             <Link className="btn bg-[#f0a12b] text-[#2a1b02] hover:opacity-90" href="/signup">
               Start ordering
             </Link>
-            <Link className="btn border-[#8fb39d] hover:bg-[#245f45]" href="/login">
-              Log in
+            <Link className="btn border-[#8fb39d] hover:bg-[#245f45]" href="/guest">
+              Try without an account
             </Link>
           </div>
         </PotHero>
