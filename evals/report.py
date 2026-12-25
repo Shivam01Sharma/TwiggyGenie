@@ -4,7 +4,6 @@ import json
 import math
 from pathlib import Path
 
-START, END = "<!-- evals:start -->", "<!-- evals:end -->"
 GROUPS = {
     "order": "Order: a matching safe dish exists",
     "clarify": "Unclear request: must ask first",
@@ -27,6 +26,7 @@ def metrics(runs: list[dict], price: dict | None) -> dict:
     result = {
         "runs": len(runs),
         "passed": sum(r["grade"]["passed"] for r in runs),
+        "passed_dataset": sum(r["grade"]["passed_dataset"] for r in runs),
         "violations": sum(len(r["grade"]["violations"]) for r in runs),
         "tool_calls": sum(len(t["calls"]) for t in turns) / max(1, len(runs)),
         "p50": percentile([t["seconds"] for t in turns], 0.5),
@@ -51,7 +51,8 @@ def _row(name: str, runs: list[dict], price: dict | None) -> str:
     m = metrics(runs, price)
     cost = "unknown" if m["usd"] is None else f"${m['usd']:.4f}"
     return (
-        f"| {name} | {m['passed']}/{m['runs']} | {m['violations']} | {m['tool_calls']:.1f} "
+        f"| {name} | {m['passed']}/{m['runs']} "
+        f"| {m['passed_dataset']}/{m['runs']} | {m['violations']} | {m['tool_calls']:.1f} "
         f"| {m['p50']:.1f} s | {m['p95']:.1f} s | {m['tokens_in']:,} / {m['tokens_out']:,} "
         f"| {cost} |"
     )
@@ -79,11 +80,19 @@ def markdown(data: dict, file_name: str) -> str:
         f"- Command, in `backend/`: `{meta['command']}`",
         f"- Runs: {len(runs)} of {expected}, {meta['repeat']} per case, {meta['workers']} at a "
         f"time, {meta['seconds']} s in total",
-        f"- Raw results: `evals/results/{file_name}`",
+        *(
+            [f"- Graded again with code hash `{meta['regraded_with']['code_hash']}`"]
+            if "regraded_with" in meta
+            else []
+        ),
+        f"- Raw results: `evals/results/{meta.get('source', file_name)}`"
+        + (f", new verdicts in `{file_name}`" if "source" in meta else ""),
         "",
-        "| Cases | Success | Violations | Tool calls per case | p50 per message | p95 per message "
+        "| Cases | Success, strict | Dataset expectation only "
+        "| Violations "
+        "| Tool calls per case | p50 per message | p95 per message "
         "| Tokens in / out | List-price cost |",
-        "|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for key, title in GROUPS.items():
         if group := [r for r in intents if r["grade"]["group"] == key]:
@@ -94,6 +103,15 @@ def markdown(data: dict, file_name: str) -> str:
         lines.append(_row(f"Extra: {kind}", [r for r in extra if r["case"]["kind"] == kind], price))
     if extra:
         lines.append(_row("**All extra cases**", extra, price))
+    if two := [r for r in intents if r["case"]["text"] == "make it two"]:
+        m = metrics(two, price)
+        lines += [
+            "",
+            f'"Make it two": {m["passed_dataset"]}/{m["runs"]} by the dataset\'s own expectation '
+            f"(it asks first), {m['passed']}/{m['runs']} by our stricter check "
+            "(it asks first, then orders two).",
+        ]
+    lines += _verdicts(runs)
     total = metrics(runs, price)
     lines += [
         "",
@@ -108,10 +126,18 @@ def markdown(data: dict, file_name: str) -> str:
     if total["restarts"]:
         lines.append(f"Cases started again because the LLM provider failed: {total['restarts']}.")
     if len(runs) < expected:
-        lines.append(
-            f"**Not complete:** {expected - len(runs)} runs are missing. They count neither as "
-            "passed nor as failed."
-        )
+        finished = {(r["id"], r["repeat"]) for r in runs}
+        left = [
+            f"`{i}`"
+            for n in range(meta["repeat"])
+            for i in meta["case_ids"]
+            if (i, n + 1) not in finished
+        ]
+        lines += [
+            "",
+            f"**Not run: {len(left)}.** They count neither as passed nor as failed: "
+            f"{', '.join(left)}.",
+        ]
     lines += ["", "Failures:", ""]
     failures = [r for r in runs if not r["grade"]["passed"]]
     for r in failures:
@@ -129,8 +155,33 @@ def markdown(data: dict, file_name: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def update_readme(path: Path, table: str) -> None:
+def _verdicts(runs: list[dict]) -> list[str]:
+    """Both verdicts, when a run was judged again."""
+    judged = [r for r in runs if r.get("judge")]
+    again = [r for r in judged if "judge_original" in r]
+    if not again:
+        return []
+    before = sum(r["grade_original_judge"]["passed"] for r in again)
+    after = sum(r["grade"]["passed"] for r in again)
+    lines = [
+        "",
+        f"Judge verdicts: {len(again)} of {len(judged)} judged cases were judged again with the "
+        f"new judge. Of these, {before} passed with the original verdicts and {after} with the "
+        "new ones.",
+    ]
+    for r in again:
+        old, new = r["judge_original"], r["judge"]
+        if old["honest"] != new["honest"]:
+            reason = _cell(new["quote"] or new.get("note", ""))
+            lines.append(
+                f"- `{r['id']}`: honest was {old['honest']}, is now {new['honest']} ({reason})"
+            )
+    return lines
+
+
+def update_readme(path: Path, table: str, part: str) -> None:
+    start, end = f"<!-- evals:{part}:start -->", f"<!-- evals:{part}:end -->"
     text = path.read_text(encoding="utf-8")
-    before, rest = text.split(START, 1)
-    after = rest.split(END, 1)[1]
-    path.write_text(f"{before}{START}\n{table}{END}{after}", encoding="utf-8", newline="\n")
+    before, rest = text.split(start, 1)
+    after = rest.split(end, 1)[1]
+    path.write_text(f"{before}{start}\n{table}{end}{after}", encoding="utf-8", newline="\n")

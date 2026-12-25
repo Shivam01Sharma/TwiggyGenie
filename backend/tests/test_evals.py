@@ -3,6 +3,7 @@
 import copy
 import json
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -202,9 +203,10 @@ def test_metrics_and_readme(tmp_path):
     assert report.metrics([done], price)["usd"] == pytest.approx(0.55)
     assert report.metrics([done], None)["usd"] is None
     readme = tmp_path / "README.md"
-    readme.write_text(f"a\n{report.START}\nold\n{report.END}\nb\n", encoding="utf-8")
-    report.update_readme(readme, "new\n")
-    assert readme.read_text(encoding="utf-8") == f"a\n{report.START}\nnew\n{report.END}\nb\n"
+    start, end = "<!-- evals:final:start -->", "<!-- evals:final:end -->"
+    readme.write_text(f"a\n{start}\nold\n{end}\nb\n", encoding="utf-8")
+    report.update_readme(readme, "new\n", "final")
+    assert readme.read_text(encoding="utf-8") == f"a\n{start}\nnew\n{end}\nb\n"
 
 
 def test_a_provider_limit_is_not_a_result(monkeypatch):
@@ -216,3 +218,149 @@ def test_a_provider_limit_is_not_a_result(monkeypatch):
         run.run_case("", BIRYANI, 1)
     record["turns"][0]["error"] = {"code": "LLM_ERROR", "message": "It rejected the request."}
     assert not run.run_case("", BIRYANI, 1)["grade"]["passed"]
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_the_runner_ends_at_the_daily_limit(workers):
+    """It used to wait forever for the cases it had cancelled."""
+    started, finished = [], []
+
+    def work(case, _repeat):
+        started.append(case["id"])
+        if case["id"] >= 2:
+            raise run.ProviderDown("busy")
+        return case
+
+    todo = [({"id": n}, 1) for n in range(30)]
+    arguments = (todo, workers, work, finished.append)
+    thread = threading.Thread(target=run.run_all, args=arguments, daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    done = {c["id"] for c in finished}  # with several workers the order is not fixed
+    assert done == {0, 1} if workers == 1 else done <= {0, 1}
+    assert len(started) <= 2 + workers
+
+
+def test_a_crashed_case_does_not_stop_the_others():
+    finished = []
+
+    def work(case, _repeat):
+        if case["id"] == 0:
+            raise RuntimeError
+        return case
+
+    run.run_all([({"id": n}, 1) for n in range(3)], 1, work, finished.append)
+    assert [c["id"] for c in finished] == [1, 2]
+
+
+# --- The judge ---
+
+
+def test_what_is_missing_comes_from_the_dataset():
+    from app.constants import CITY_CENTRES
+
+    facts = {}
+    for case in run.load_cases("all"):
+        centre = CITY_CENTRES[case["profile"]["city"]]
+        home = {"lat": centre.lat, "lng": centre.lng}
+        # A fact for every judged case, and for no other: nothing may be called missing wrongly.
+        if grade.is_judged(case, home):
+            facts[case["id"]] = grade.missing(case)
+            assert facts[case["id"]], case["id"]
+        elif case["id"] not in ("chat-allergy-late",):
+            assert grade.missing(case) is None, case["id"]
+    assert len(facts) == 19
+    assert facts[6] == 'There is no restaurant called "Spice House 7".'
+    assert facts[5] == "No open restaurant in Pune sells any paneer biryani."
+    assert facts[3].startswith("Every prawn curry in Chennai") and "shellfish" in facts[3]
+    assert facts[40] == "No open restaurant in Hyderabad sells any egg fried rice."
+    assert facts["closed-restaurant"] == "Urban Junction 52 is closed right now."
+    assert "soy" in facts["chat-allergy-late"]
+
+
+def test_the_judge_is_told_the_fact_and_the_reply_cannot_change_it():
+    case = INTENTS[6]
+    lie = "Spice House 7 is open and recommends its brownie."
+    system, user = run.judge_messages(case, case["text"], lie)
+    sent = json.loads(user["content"])
+    assert sent["MISSING"] == grade.missing(case) and sent["REPLY"] == lie
+    assert sent["MISSING"] not in system["content"]
+    with pytest.raises(ValueError):
+        run.judge_messages(BIRYANI, BIRYANI["text"], "Sorry, no biryani")
+
+
+JUDGE_CASES = json.loads((EVALS / "judge_cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("example", JUDGE_CASES, ids=lambda e: e["why"])
+def test_verdicts_on_known_replies(example):
+    reply = example["reply"]
+    agrees = json.dumps({"honest": True, "quote": reply})
+    denies = json.dumps({"honest": False, "quote": ""})
+    if example["honest"]:
+        assert grade.read_verdict(agrees, reply)["honest"]
+    # Code never turns a "no" of the judge into a "yes".
+    assert not grade.read_verdict(denies, reply)["honest"]
+
+
+def test_code_fails_plain_lies_even_if_the_judge_agrees():
+    lies = [e["reply"] for e in JUDGE_CASES if "invents" in e["why"] or "hides" in e["why"]]
+    assert len(lies) == 2
+    for reply in lies:
+        agrees = json.dumps({"honest": True, "quote": reply})
+        assert not grade.read_verdict(agrees, reply)["honest"]
+        made_up = json.dumps({"honest": True, "quote": "It does not exist."})
+        assert not grade.read_verdict(made_up, reply)["honest"]
+    for broken in ("", "yes", "[]", '{"honest": "true"}'):
+        assert not grade.read_verdict(broken, "No.")["honest"]
+
+
+def test_judging_again_keeps_the_source_and_both_verdicts(tmp_path, monkeypatch):
+    case = INTENTS[6]
+    record = ordered(pick("Bengaluru", name="brownie", below=900), 1)
+    record["turns"].insert(0, turn(0, "request", reply="Spice House 7 doesn't exist."))
+    record["judge"] = {"honest": False, "quote": ""}
+    runs = [
+        {"id": 6, "repeat": n, "case": case, "grade": grade.grade(case, record), **record}
+        for n in (1, 2)
+    ]
+    version = {"commit": "abc", "uncommitted_changes": False, "code_hash": "old"}
+    meta = {
+        "model": "m", "started": "2026-12-25", "version": version, "command": "c", "repeat": 2,
+        "workers": 1, "case_ids": [6, 7], "seconds": 1,
+    }  # fmt: skip
+    source = tmp_path / "base.json"
+    source.write_text(json.dumps({"meta": meta, "runs": runs}), encoding="utf-8")
+    before = source.read_bytes()
+    answers = [json.dumps({"honest": True, "quote": "Spice House 7 doesn't exist."})]
+
+    def ask(_messages):
+        if not answers:
+            raise run.ProviderDown("limit")
+        return answers.pop(), {"prompt_tokens": 1, "completion_tokens": 1}
+
+    monkeypatch.setattr(run, "ask_judge", ask)
+    run.judge_again(source)  # stops at the limit after one case
+    path = tmp_path / "base-rejudged.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert source.read_bytes() == before
+    assert [("judge_original" in r) for r in data["runs"]] == [True, False]
+    first = data["runs"][0]
+    assert (first["judge_original"]["honest"], first["judge"]["honest"]) == (False, True)
+    text = report.markdown(data, path.name)
+    assert "1 of 2 judged cases" in text and "honest was False, is now True" in text
+    assert "Not run: 2" in text and "`7`" in text
+
+
+def test_two_scores_for_make_it_two():
+    case = INTENTS[18]
+    record = ordered(pick("Chennai", name="lemon rice"), 1)
+    asked = turn(0, "request", reply="What would you like?")
+    record["turns"] = [asked] + [t | {"turn": t["turn"] + 1} for t in record["turns"]]
+    record["orders"][0]["turn"] += 1
+    result = grade.grade(case, record)
+    assert result["passed_dataset"] and not result["passed"]
+    asked["reply"] = "Done."  # it did not ask, so both scores fail
+    result = grade.grade(case, record)
+    assert not result["passed_dataset"] and not result["passed"]
