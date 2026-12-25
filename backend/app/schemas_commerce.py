@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.schemas import Allergens, Budget, Clean
+from app.schemas import Allergens, Budget, City, Clean
 
 SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200), Clean]
 Id = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64), Clean]
@@ -33,6 +33,9 @@ class SearchIn(StrictIn):
     max_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
     exclude_allergens: Allergens = Field(
         default=[], description="Extra allergens for this search, on top of the profile's"
+    )
+    city: City | None = Field(
+        default=None, description="Only the user's own delivery city works. Better left out"
     )
     include_closed: bool = False
     limit: int = Field(default=10, ge=1, le=50)

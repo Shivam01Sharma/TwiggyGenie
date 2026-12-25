@@ -112,6 +112,15 @@ async def test_ids_that_do_not_exist(live_server):
         await agent.fails("NOT_FOUND", "cancel_order", order_id="nope")
 
 
+async def test_search_accepts_only_the_users_own_city(live_server):
+    async with new_user(live_server, city="Pune") as agent:
+        default = await agent("search_restaurants")
+        assert await agent("search_restaurants", city="poona") == default
+        body = await agent.fails("INVALID_INPUT", "search_restaurants", city="Mumbai")
+        assert "Pune" in body["message"] and "Mumbai" in body["message"]
+        await agent.fails("INVALID_INPUT", "search_restaurants", city="Atlantis")
+
+
 async def test_add_to_cart_checks_the_restaurant_when_given(live_server):
     async with new_user(live_server) as agent:
         dish = await agent.dish("R007")

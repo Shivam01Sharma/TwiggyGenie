@@ -80,6 +80,11 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     profile = get_profile(db, user_id)
     if profile.city is None or profile.lat is None or profile.lng is None:
         raise invalid("Your profile has no delivery city.", "Set your city in the profile first.")
+    if q.city and q.city != profile.city:
+        raise invalid(
+            f"This user's delivery city is {profile.city}, so {q.city} cannot be searched.",
+            f"Search without city, or ask the user to change it to {q.city} in their profile.",
+        )
     rules = effective_rules(profile, active_cart(db, user_id)).avoiding(q.exclude_allergens)
     in_city = Restaurant.city == profile.city
     restaurants = list(db.scalars(select(Restaurant).where(in_city)))
