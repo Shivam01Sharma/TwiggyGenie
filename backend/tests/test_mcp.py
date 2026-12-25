@@ -112,6 +112,17 @@ async def test_ids_that_do_not_exist(live_server):
         await agent.fails("NOT_FOUND", "cancel_order", order_id="nope")
 
 
+async def test_add_to_cart_checks_the_restaurant_when_given(live_server):
+    async with new_user(live_server) as agent:
+        dish = await agent.dish("R007")
+        wrong = {"dish_id": dish["id"], "restaurant_id": "R001"}
+        body = await agent.fails("INVALID_INPUT", "add_to_cart", **wrong)
+        assert "R007" in body["message"]
+        assert (await agent("view_cart"))["items"] == []
+        cart = await agent("add_to_cart", dish_id=dish["id"], restaurant_id="r007")
+        assert [i["dish_id"] for i in cart["items"]] == [dish["id"]]
+
+
 async def test_restaurant_conflict(live_server):
     async with new_user(live_server, city="Pune") as agent:
         first, other = await agent.dish("R023"), await agent.dish("R041")

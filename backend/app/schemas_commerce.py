@@ -71,6 +71,9 @@ class OrderIdIn(StrictIn):
 
 class CartAddIn(StrictIn):
     dish_id: Id = Field(description="Dish id from a search or menu, e.g. D0001")
+    restaurant_id: Id | None = Field(
+        default=None, description="Optional check that the dish is from this restaurant"
+    )
     quantity: int = Field(default=1, ge=0, le=50, description="0 with mode=set removes the item")
     mode: Literal["add", "set"] = "add"
     replace_cart: bool = Field(

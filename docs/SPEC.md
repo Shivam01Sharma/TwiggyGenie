@@ -80,7 +80,7 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 |---|---|---|
 | search_restaurants | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_minutes?, min_spice?, max_spice?, exclude_allergens?, include_closed?=false, limit?=10 | restaurants with is_open, eta, and up to 3 matching dishes that are safe for the user |
 | get_menu | restaurant_id, query?, only_safe?=false, min_spice?, max_spice? | dishes with allergens, `safe_for_you`, `blocked_reasons` |
-| add_to_cart | dish_id, quantity?=1, mode?="add"\|"set", replace_cart?, avoid_allergens?, max_total? | the cart |
+| add_to_cart | dish_id, restaurant_id? (must match the dish), quantity?=1, mode?="add"\|"set", replace_cart?, avoid_allergens?, max_total? | the cart |
 | view_cart | none | items (with veg_type, spice and allergens), total, eta, warnings, version |
 | preview_order | none | confirmation_id, expires_at, items, total, address, eta, warnings, requires_second_confirmation |
 | place_order | confirmation_id | order, or needs_second_confirmation |

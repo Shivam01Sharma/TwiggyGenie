@@ -208,6 +208,12 @@ def add_to_cart(db: Session, user_id: str, body: CartAddIn) -> CartOut:
     if body.quantity == 0 and body.mode == "add":
         raise invalid("quantity must be at least 1.", 'Use mode "set" with 0 to remove a dish.')
     dish = get_dish(db, body.dish_id)
+    if body.restaurant_id and body.restaurant_id.upper() != dish.restaurant_id:
+        raise invalid(
+            f"{dish.name} ({dish.id}) is sold by restaurant {dish.restaurant_id}, "
+            "not by the restaurant given.",
+            "Use a dish id from that restaurant's menu, or leave restaurant_id out.",
+        )
     cart = _get_or_create(db, user_id)
     _lock_and_bump(db, cart)
     limits_changed = _apply_limits(cart, body)
