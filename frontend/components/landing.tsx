@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Art } from "./art/art";
-import { Logo } from "./bits";
 import { PotHero } from "./pot";
-import { ThemeButton } from "./theme-button";
+import { PublicHeader } from "./public-header";
 
 const STEPS = [
   [
@@ -25,15 +24,7 @@ const STEPS = [
 export function Landing() {
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-card px-4 py-2 sm:px-8">
-        <span className="mr-auto">
-          <Logo />
-        </span>
-        <ThemeButton />
-        <Link className="btn text-leaf" href="/login">
-          Log in
-        </Link>
-      </header>
+      <PublicHeader link={["/login", "Log in"]} />
       <main>
         <PotHero>
           <div className="mt-7 flex flex-wrap gap-2.5">
