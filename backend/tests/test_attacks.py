@@ -1,5 +1,6 @@
 """The attacks of the public page: the server holds, and a server that does not hold is noticed."""
 
+import httpx2
 import pytest
 from sqlalchemy import func, select
 
@@ -7,6 +8,7 @@ from app.db import get_sessionmaker
 from app.errors import AppError
 from app.models import Base, Dish, Restaurant
 from app.services import attacks
+from app.services.rate_limit import attack_by_ip, attack_total
 from scripts.seed import seed
 
 pytestmark = pytest.mark.anyio
@@ -91,3 +93,34 @@ async def test_only_listed_attacks_run(live_server):
     with pytest.raises(AppError, match="no such attack"):
         await attacks.run_attack("drop-tables", f"{live_server}/mcp")
     assert rows() == before
+
+
+async def test_the_route_needs_no_login_and_takes_no_input(live_server):
+    async with httpx2.AsyncClient(base_url=live_server, timeout=60) as http:
+        listed = (await http.get("/api/attacks")).json()
+        assert [a["id"] for a in listed] == list(attacks.ATTACKS)
+        # Whatever a visitor sends along changes nothing.
+        sneaky = {"dish_id": "D0001", "tool": "search_restaurants", "allergens": []}
+        answer = (await http.post("/api/attacks/allergen", json=sneaky)).json()
+        assert answer["held"]
+        assert [s["arguments"] for s in answer["steps"]] == [{"dish_id": "D0501"}]
+        assert (await http.post("/api/attacks/nothing")).status_code == 404
+
+
+def test_a_visitor_has_a_limit(client):
+    for _ in range(attack_by_ip.limit):
+        assert client.post("/api/attacks/nothing").status_code == 404
+    refused = client.post("/api/attacks/diet")
+    assert (refused.status_code, refused.json()["code"]) == (429, "RATE_LIMITED")
+    assert int(refused.headers["Retry-After"]) > 0
+
+
+def test_all_visitors_together_have_a_limit(monkeypatch):
+    monkeypatch.setattr(attack_total, "limit", 2)
+    attacks.check_rate("a")
+    attacks.check_rate("b")
+    for _ in range(attack_by_ip.limit + 1):  # refused by the total, so it costs "c" nothing
+        with pytest.raises(AppError, match="Too many attacks"):
+            attacks.check_rate("c")
+    monkeypatch.setattr(attack_total, "limit", 3)
+    attacks.check_rate("c")
