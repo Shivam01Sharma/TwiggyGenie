@@ -17,15 +17,16 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app.agent.llm import LLM, LLMError, Reply, Usage
-from app.agent.prompt import system_prompt, tool_message
+from app.agent.prompt import NO_MATCH, system_prompt, tool_message
 from app.agent.understand import (
     is_clear_yes,
     mentions_number,
+    reply_language,
     stated_allergens,
     stated_max_total,
 )
 from app.services.conversations import ChatState
-from app.services.normalise import normalise_allergens
+from app.services.normalise import normalise_allergens, words
 
 logger = logging.getLogger(__name__)
 
@@ -87,8 +88,17 @@ def claims_order(text: str) -> bool:
     )
 
 
+def shows_preview(text: str, preview: dict[str, Any]) -> bool:
+    """The user must have read the total, the address and the ETA before a yes can count."""
+    return (
+        mentions_number(text, preview["total"])
+        and mentions_number(text, preview["eta_minutes"])
+        and preview["address"]["address_text"].casefold() in text.casefold()
+    )
+
+
 def preview_text(preview: dict[str, Any]) -> str:
-    """The preview in plain words, used when the model's reply leaves the total out."""
+    """The preview in plain words, used when the model's reply leaves something out."""
     items = ", ".join(
         f"{i['quantity']} x {i['name']} (₹{i['line_total']})" for i in preview["items"]
     )
@@ -130,6 +140,12 @@ class Turn:
         # A yes to "shall I raise the limit to ₹600?" also counts as stating 600.
         last = next((m for m in reversed(self.history) if m["role"] == "assistant"), None)
         self._limit_source = self.text + (f" {last['content']}" if last and said_yes else "")
+
+        self._may_switch = said_yes or self.state.switch_asked
+        self.state.switch_asked = False
+        self._home: str | None = None  # the cart's restaurant when the turn began
+        self._no_match = False  # a named dish or restaurant was not found in this turn
+        self._sold_by: dict[str, tuple[str, str]] = {}  # dish id -> restaurant id and name
 
         self._cart: dict[str, Any] | None = None
         self._preview: dict[str, Any] | None = None  # of this turn and still valid
@@ -182,7 +198,10 @@ class Turn:
         ]
         self._tool_names = {t.name for t in listed}
         await self._send("view_cart", {})
-        system = {"role": "system", "content": system_prompt(self._facts(), self._confirmation())}
+        if self._cart and self._cart["restaurant"]:
+            self._home = self._cart["restaurant"]["id"]
+        prompt = system_prompt(self._facts(), self._confirmation(), reply_language(self.text))
+        system = {"role": "system", "content": prompt}
 
         while True:
             exhausted = self._calls >= MAX_TOOL_CALLS
@@ -219,13 +238,10 @@ class Turn:
                 arguments = None
                 call["function"]["arguments"] = "{}"  # providers reject broken JSON in history
             result = await self._call(call["id"], name, arguments)
-            results.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call["id"],
-                    "content": tool_message(name, self._for_model(name, result)),
-                }
-            )
+            content = tool_message(name, self._for_model(name, result))
+            if name == "search_restaurants" and result.ok and not result.body["restaurants"]:
+                content += NO_MATCH
+            results.append({"role": "tool", "tool_call_id": call["id"], "content": content})
         self.messages += results
 
     def _finish(self, text: str) -> None:
@@ -237,7 +253,7 @@ class Turn:
                 f"Not ordered yet. The total is ₹{self._second['total']}, above ₹2000. "
                 "Reply yes once more to order."
             )
-        elif self._preview and not mentions_number(text, self._preview["total"]):
+        elif self._preview and not shows_preview(text, self._preview):
             notes.append(preview_text(self._preview))
         elif not text.strip():
             notes.append("Your order is placed." if self._order_placed else CUT_OFF)
@@ -328,10 +344,36 @@ class Turn:
             arguments["exclude_allergens"] = self._with_avoid(arguments.get("exclude_allergens"))
             arguments["limit"] = arguments.get("limit") or 5
         if name == "add_to_cart":
+            if self._leaves_restaurant(arguments):
+                self.state.switch_asked = True
+                return _refusal(
+                    "RESTAURANT_CONFLICT",
+                    "This dish is from another restaurant, and the user has not agreed to switch.",
+                    "Keep the cart as it was. Tell the user the option and ask whether to switch.",
+                )
+            if self._no_match and not self._may_switch and arguments.get("quantity") != 0:
+                in_cart = {i["dish_id"] for i in (self._cart or {}).get("items", [])}
+                if arguments.get("dish_id") not in in_cart:
+                    return _refusal(
+                        "NO_MATCH",
+                        "What the user named was not found, and they have not chosen this instead.",
+                        "Say there was no match, offer up to 3 real dishes and let them choose.",
+                    )
             self._avoid(normalise_allergens(_strings(arguments.get("avoid_allergens"))))
             arguments["avoid_allergens"] = self._with_avoid(None)
             self._limit(arguments)
         return None
+
+    def _leaves_restaurant(self, arguments: dict[str, Any]) -> bool:
+        """Dropping a filled cart needs the user's word, even if the model emptied it first."""
+        if self._home is None or self._may_switch or arguments.get("quantity") == 0:
+            return False
+        dish_id = str(arguments.get("dish_id", "")).strip().upper()
+        if dish_id not in self._sold_by:
+            return bool(arguments.get("replace_cart"))  # without it the server refuses
+        restaurant_id, name = self._sold_by[dish_id]
+        named = set(words(name)) <= set(words(self.text))
+        return restaurant_id != self._home and not named
 
     def _guard_place(self, arguments: dict[str, Any]) -> ToolResult | None:
         if self._approved and arguments.get("confirmation_id") == self._approved:
@@ -388,6 +430,13 @@ class Turn:
         body = result.structured_content
         if name in ("view_cart", "add_to_cart"):
             self._cart = body
+        found = body["restaurants"] if name == "search_restaurants" else []
+        if name == "search_restaurants" and arguments.get("query") and not found:
+            self._no_match = True
+        if name == "get_menu":
+            found = [{**body["restaurant"], "dishes": body["dishes"]}]
+        for place in found:
+            self._sold_by |= {d["id"]: (place["id"], place["name"]) for d in place["dishes"]}
         if name == "add_to_cart":
             self._preview = None  # whatever was previewed in this turn is now out of date
         return ToolResult(True, body)

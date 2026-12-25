@@ -25,16 +25,20 @@ _YES = (
 _YES_PHRASES = (
     "go ahead", "do it", "please do", "place it", "place order", "place the order",
     "place this order", "place my order", "order it", "order now", "order this", "order karo",
-    "order kar", "kar do", "kardo", "kar dijiye", "kar dena", "kar de", "krdo", "kr do",
-    "mangwa do", "manga do", "कर दो", "कर दीजिए",
+    "order kar do", "order kar", "kar do", "kardo", "kar dijiye", "kar dena", "kar de",
+    "krdo", "kr do", "mangwa do", "manga do", "de do", "कर दो", "कर दीजिए",
 )  # fmt: skip
 # Allowed next to a yes, but not a yes alone ("ok", "looks good", "theek hai" are ambiguous).
 _FILLER = (
-    "ok okay ji ha please pls plz the it this that my order now go ahead do place kar karo de "
+    "ok okay ji ha please pls plz the it this that my order now go ahead place kar karo de "
     "dijiye dena hai sab bhai yaar thanks thx looks good great perfect fine correct right theek "
     "thik all kr done जी ठीक है"
 ).split()
-_ALLOWED = {*_YES, *_FILLER, *" ".join(_YES_PHRASES).split()}
+_ALLOWED = {*_YES, *_FILLER}
+# Longest first, so "place the order" is not read as "place" plus something else.
+_PHRASE = re.compile(
+    rf"(?<!\S)(?:{'|'.join(sorted(map(re.escape, _YES_PHRASES), key=len, reverse=True))})(?!\S)"
+)
 _HARMLESS = re.compile(r"[.,!;:'\"\-–—()\s]|[👍👌🙏😊🙂😋✅❤️]")
 
 
@@ -42,13 +46,15 @@ def is_clear_yes(text: str) -> bool:
     """True only when every word belongs to a plain confirmation.
 
     An allow-list on purpose: any unknown word, digit, question mark or symbol ("yes but make it
-    two", "yes?") means the user said something more than yes.
+    two", "yes?") means the user said something more than yes. Phrases are removed first and the
+    rest is judged word by word: "do" is part of "kar do", but alone it is Hindi for "two".
     """
-    words = _HARMLESS.sub(" ", re.sub(r"\bthank you\b", " ", _fold(text))).split()
-    if not words or any(word not in _ALLOWED for word in words):
+    plain = " ".join(_HARMLESS.sub(" ", re.sub(r"\bthank you\b", " ", _fold(text))).split())
+    rest, phrases = _PHRASE.subn(" ", plain)
+    words = rest.split()
+    if any(word not in _ALLOWED for word in words):
         return False
-    joined = f" {' '.join(words)} "
-    return any(w in _YES for w in words) or any(f" {p} " in joined for p in _YES_PHRASES)
+    return phrases > 0 or any(word in _YES for word in words)
 
 
 # --- Allergies ---
@@ -129,6 +135,25 @@ def stated_allergens(text: str) -> list[str]:
                 for match in pattern.finditer(sentence):
                     found += [p.removeprefix("no ") for p in _JOIN.split(match[1])]
     return normalise_allergens(found)
+
+
+# --- Language ---
+
+# Everyday Hindi words in Latin letters that are not also English words.
+_HINDI = frozenset(
+    "hai hain haan nahi nahin mujhe mera meri mere kuch kya kaise kitna kitne kahan bhai yaar "
+    "chahiye mangwa mangwao manga kar karo kardo karna krdo dena dijiye wala wali acha accha theek "
+    "thik bhi aur ka ki ke ko se mein aaj abhi jaldi khana khane teekha tikha kam zyada bina sasta "
+    "ek teen chaar batao dikhao wapas ruko".split()
+)
+
+
+def reply_language(text: str) -> str:
+    if re.search(r"[\u0900-\u097f]", text):
+        return "Hindi in Devanagari script"
+    if _HINDI & set(re.findall(r"[a-z]+", _fold(text))):
+        return "Hinglish (Hindi in Latin letters)"
+    return "English, unless the message itself is in another language"
 
 
 # --- Spending limit ---

@@ -94,6 +94,7 @@ def items_out(state: CartState) -> list[CartItemOut]:
             price=dish.price,
             quantity=item.quantity,
             line_total=dish.price * item.quantity,
+            spice_level=dish.spice_level,
             allergens=dish_allergens(dish),
             blocked_reasons=[
                 ReasonOut(code=r.code, message=r.message) for r in check_dish(state.rules, dish)
@@ -113,8 +114,8 @@ def state_warnings(state: CartState) -> list[WarningOut]:
         warnings.append(
             WarningOut(
                 code="OVER_MAX_TOTAL",
-                message=f"The total ₹{state.total} is above your limit of "
-                f"₹{state.cart.max_total}, so it cannot be ordered.",
+                message=f"The items are in the cart, but the total ₹{state.total} is above your "
+                f"limit of ₹{state.cart.max_total}, so it cannot be ordered.",
             )
         )
     budget = state.profile.default_budget

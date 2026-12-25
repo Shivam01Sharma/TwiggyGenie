@@ -214,7 +214,7 @@ async def test_place_in_the_same_turn_as_the_preview(talk):
     assert await chat.orders() == []
 
 
-@pytest.mark.parametrize("text", ["yes but make it two", "wait", "how much?", "ok", "yes?"])
+@pytest.mark.parametrize("text", ["yes but make it two", "wait", "how much?", "ok", "do kar do"])
 async def test_place_without_a_clear_yes(talk, text):
     chat = await talk()
     await preview(chat, cheap_dish())
@@ -340,6 +340,45 @@ async def test_preview_is_always_shown(talk):
     steps = [call("add_to_cart", dish_id=dish.id)], [call("preview_order")]
     events = await chat("dosa", *steps, "Shall I go ahead?")
     assert f"Total ₹{dish.price}" in said(events) and "Reply yes" in said(events)
+
+
+async def test_partial_preview_and_no_match_hint(talk):
+    chat, dish = await talk(), cheap_dish()
+    steps = [call("add_to_cart", dish_id=dish.id)], [call("preview_order")]
+    events = await chat("dosa", *steps, f"Added for ₹{dish.price}. Say yes?")  # no address, no ETA
+    assert "City Centre, Bengaluru" in said(events) and "Reply yes" in said(events)
+    await chat("sushi", [call("search_restaurants", query="sushi")], "None.")
+    assert "Nothing was found" in chat.fake.seen[-1][0][-1]["content"]
+
+
+async def test_cart_is_not_moved_to_another_restaurant_unasked(talk):
+    chat, dish = await talk(), cheap_dish()
+    other = find_dish(Dish.name.like("Peanut Chikki%"), Dish.restaurant_id != dish.restaurant_id)
+    menu = [call("get_menu", restaurant_id=other.restaurant_id)]
+    remove = [call("add_to_cart", dish_id=dish.id, quantity=0, mode="set")]
+    switch = [call("add_to_cart", dish_id=other.id, replace_cart=True)]
+    await preview(chat, dish)
+    assert errors(await chat("something sweet", switch, "Hm")) == ["RESTAURANT_CONFLICT"]
+    await chat("no, keep it", "ok")
+    # Emptying the cart first is not a way around it.
+    events = await chat("something sweet", menu, remove, switch, "Shall I switch?")
+    assert errors(events) == ["RESTAURANT_CONFLICT"]
+    events = await chat("ok switch it", switch, "Switched")
+    assert errors(events) == [] and named(events, "cart")[0]["items"][0]["dish_id"] == other.id
+    # Naming the restaurant is asking for it.
+    with get_sessionmaker()() as db:
+        name = db.get(Restaurant, dish.restaurant_id).name
+    back = [call("add_to_cart", dish_id=dish.id, replace_cart=True)]
+    menu = [call("get_menu", restaurant_id=dish.restaurant_id)]
+    assert errors(await chat(f"a dosa from {name}", menu, back, "ok")) == []
+
+
+async def test_alternative_needs_the_users_choice(talk):
+    chat, dish = await talk(), cheap_dish()
+    search = [call("search_restaurants", query="Spice House 7")]
+    add = [call("add_to_cart", dish_id=dish.id)]
+    assert errors(await chat("order from Spice House 7", search, add, "Hm")) == ["NO_MATCH"]
+    assert errors(await chat("ok the dosa then", add, "Added")) == []
 
 
 async def test_history_facts_and_untrusted_data(talk):

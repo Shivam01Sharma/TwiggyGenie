@@ -26,6 +26,8 @@ class ChatState:
     # The confirmation id shown at the end of the latest turn, and whether it is the second one.
     pending_id: str | None = None
     pending_stage: int = 1
+    # The latest turn was stopped from leaving the cart's restaurant, so the user was asked.
+    switch_asked: bool = False
 
 
 def open_conversation(db: Session, user_id: str, conversation_id: str | None) -> str:

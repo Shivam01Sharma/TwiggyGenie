@@ -732,3 +732,21 @@ def test_history_is_newest_first(make):
     assert [o["id"] for o in user.get("/api/orders").json()] == ids[::-1]
     with get_sessionmaker()() as session:
         assert orders.track_order(session, user.user_id).id == ids[-1]
+
+
+def test_spice_words_and_menu_spice_filter(client):
+    api = Api(client)
+    assert api.search(query="spicy") == api.search(min_spice=3)
+    assert api.search(query="spicy paneer") == api.search(query="paneer", min_spice=3)
+    assert api.search(query="spicy", max_spice=1) == api.search(max_spice=1)  # the filter wins
+    menu = api.get("/api/restaurants/R019/menu", min_spice=1, max_spice=2).json()["dishes"]
+    expected = [
+        d["id"] for d in DISHES if d["restaurant_id"] == "R019" and 1 <= d["spice_level"] <= 2
+    ]
+    assert sorted(d["id"] for d in menu) == sorted(expected)
+
+
+def test_unknown_restaurant_gets_similar_names(client):
+    found = Api(client).search(query="Spice House 7")
+    assert found["total_matches"] == 0 and "Dosa Junction 7 (R007" in found["message"]
+    assert "similar" not in Api(client).search(query="sushi")["message"]

@@ -46,7 +46,7 @@
 
 **Unset diet:** a signed-up user may have no diet. Nothing is filtered by diet then, and every relevant response carries a DIET_NOT_SET warning.
 
-**Search:** `min_rating` is the restaurant's rating; every other filter applies to one and the same dish. Query words that are dish words must match the dish name.
+**Search:** `min_rating` is the restaurant's rating; every other filter applies to one and the same dish. Query words that are dish words must match the dish name. Spice words in the query are filters, not names: "spicy" means min_spice 3, "mild" or "less spicy" max_spice 2, unless spice filters are given. When no name matches, the message lists up to 3 open restaurants with a similar name.
 
 **Failed adds:** `avoid_allergens` and `max_total` sent with a blocked add are still saved, so a stated allergy is never lost.
 
@@ -78,7 +78,7 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 | Tool | Input (? = optional) | Output highlights |
 |---|---|---|
 | search_restaurants | query?, cuisine?, veg_only?, max_price?, min_rating?, max_eta_minutes?, min_spice?, max_spice?, exclude_allergens?, include_closed?=false, limit?=10 | restaurants with is_open, eta, and up to 3 matching dishes that are safe for the user |
-| get_menu | restaurant_id, query?, only_safe?=false | dishes with allergens, `safe_for_you`, `blocked_reasons` |
+| get_menu | restaurant_id, query?, only_safe?=false, min_spice?, max_spice? | dishes with allergens, `safe_for_you`, `blocked_reasons` |
 | add_to_cart | dish_id, quantity?=1, mode?="add"\|"set", replace_cart?, avoid_allergens?, max_total? | the cart |
 | view_cart | none | items, total, eta, warnings, version |
 | preview_order | none | confirmation_id, expires_at, items, total, address, eta, warnings, requires_second_confirmation |
@@ -98,6 +98,7 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 - **Only the latest turn's preview can be approved.** If the user says anything else in between, a new preview is needed, so a later "yes" to another question never places an old order. A preview from a turn that failed, or whose client had left, cannot be approved.
 - **Clear yes** is an allow-list: every word must belong to a plain confirmation. "ok", "looks good" and "theek hai" alone are ambiguous, so they mean no.
 - **Restrictions stated in chat** are also read by code from the user's text ("no peanuts", "moongphali se allergy", "under 300") and added to every search and add, whatever the model does. "Under ₹300" limits the whole order; "under 200 each" is only a dish price. Allergies last for the conversation, the limit until the order is placed. The model cannot raise a limit unless the user gave or approved that number.
+- **Consent to a different choice** is checked by code. Leaving the cart's restaurant is refused (RESTAURANT_CONFLICT) until the user has been asked, says yes, or names the restaurant. After a search for a named dish or restaurant finds nothing, adding something else in that turn is refused (agent-only code NO_MATCH), so alternatives are offered first.
 - **Usual orders** come from a service: the most repeated basket per restaurant from the user's own non-cancelled orders, with today's prices, safety and availability.
 - **Ask vs act:** ask ONE question when there is no dish, cuisine or constraint to search on ("something nice"), or a reference has no target ("make it two" with an empty cart). Otherwise act using the profile and state assumptions.
 - Never claim an order, price or status that did not come from a tool result.

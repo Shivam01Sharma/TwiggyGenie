@@ -82,6 +82,26 @@ STOPWORDS = frozenset(
 )
 
 
+_TASTE = re.compile(
+    r"\b(?P<less>(?:less|not|non|low|kam|no)[\s-]+(?:too\s+|very\s+)?)?"
+    r"(?:spicy|spiciest|teekha|teekhi|tikha|tikhi|masaledar)\b"
+    r"|\b(?P<mild>mild)\b"
+)
+SPICY, MILD = 3, 2  # "spicy" is level 3 and up, "mild" is level 2 and below
+
+
+def split_taste(text: str) -> tuple[str, int | None, int | None]:
+    """Take spice words out of a query: (rest, min_spice, max_spice). No dish is named "spicy"."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    match = _TASTE.search(folded)
+    if not match:
+        return text, None, None
+    rest = _TASTE.sub(" ", folded)
+    if match["less"] or match["mild"]:
+        return rest, None, MILD
+    return rest, SPICY, None
+
+
 def words(text: str) -> list[str]:
     """Lower-case words, plural "s" removed and filler words dropped, for matching names."""
     found = re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold().replace("_", " "))

@@ -20,7 +20,9 @@ class StrictIn(BaseModel):
 
 class SearchIn(StrictIn):
     query: SearchText | None = Field(
-        default=None, description="Dish, cuisine or restaurant name, e.g. 'paneer biryani'"
+        default=None,
+        description="Only a dish, cuisine or restaurant name, e.g. 'paneer biryani'. Leave it out "
+        "when none was named, and use the filters for spice, price and time",
     )
     cuisine: SearchText | None = None
     veg_only: bool = False
@@ -45,6 +47,10 @@ class SearchIn(StrictIn):
 class MenuIn(StrictIn):
     query: SearchText | None = Field(default=None, description="Show only dishes matching this")
     only_safe: bool = Field(default=False, description="Hide dishes the user cannot order")
+    min_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
+    max_spice: Spice | None = Field(
+        default=None, description="For something less spicy: the current dish's level minus 1"
+    )
 
 
 class GetMenuIn(MenuIn):
@@ -148,6 +154,7 @@ class CartItemOut(BaseModel):
     price: int
     quantity: int
     line_total: int
+    spice_level: int
     allergens: list[str]
     blocked_reasons: list[ReasonOut]
 

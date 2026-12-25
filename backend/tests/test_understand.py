@@ -3,7 +3,8 @@
 import pytest
 
 from app.agent.loop import claims_order
-from app.agent.understand import is_clear_yes, stated_allergens, stated_max_total
+from app.agent.understand import is_clear_yes, reply_language, stated_allergens, stated_max_total
+from app.services.normalise import split_taste
 
 
 @pytest.mark.parametrize(
@@ -12,6 +13,7 @@ from app.agent.understand import is_clear_yes, stated_allergens, stated_max_tota
         "yes", "Yes!", "YES please", "haan kar do", "haan", "ok place it", "ok, order it now",
         "go ahead", "confirm", "ji haan, order kar do", "Yes, place the order. Thank you!",
         "yes 👍", "kar do", "theek hai kar do", "हाँ कर दो", "sure, go ahead", "yes, looks good",
+        "yes please do", "yes, do it", "ok mangwa do", "haan bhai de do",
     ],
 )  # fmt: skip
 def test_clear_yes(text):
@@ -23,7 +25,7 @@ def test_clear_yes(text):
     [
         "yes but make it two", "no", "wait", "how much?", "yes?", "yes, 2 of them", "ok", "okay",
         "theek hai", "looks good", "hmm", "", "...", "👍", "yes 👎", "haan ruko",
-        "haan par do kar do",
+        "haan par do kar do", "do kar do", "haan do kar do", "do order kar do", "do mangwa do",
         "don't place it", "do not order it", "mat karo", "kar do cancel", "yes no", "not yes",
         "yes and add a dosa", "should I say yes", "place it tomorrow", "haan lekin kam spicy",
         "yes cancel it", "is it ok to order it", "yes to a different address", "ha ha", "nahi",
@@ -102,3 +104,34 @@ def test_claims_order():
         "Order abhi nahi kar diya hai",
     ):
         assert not claims_order(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("something nice", "English"),
+        ("track my order", "English"),
+        ("do you have dosa", "English"),
+        ("bhai ek chicken biryani mangwa do", "Hinglish"),
+        ("300 ke andar kuch spicy", "Hinglish"),
+        ("मुझे डोसा चाहिए", "Hindi"),
+    ],
+)
+def test_reply_language(text, language):
+    assert reply_language(text).startswith(language)
+
+
+@pytest.mark.parametrize(
+    ("query", "rest", "low", "high"),
+    [
+        ("spicy", "", 3, None),
+        ("Spicy Paneer", "paneer", 3, None),
+        ("less spicy noodles", "noodles", None, 2),
+        ("mild", "", None, 2),
+        ("masala dosa", "masala dosa", None, None),
+        ("Spice House 7", "Spice House 7", None, None),
+    ],
+)
+def test_split_taste(query, rest, low, high):
+    text, min_spice, max_spice = split_taste(query)
+    assert (text.strip(), min_spice, max_spice) == (rest, low, high)

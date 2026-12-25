@@ -19,9 +19,10 @@ from app.services.common import (
     travel_minutes,
 )
 from app.services.guardrails import check_dish
-from app.services.normalise import words
+from app.services.normalise import split_taste, words
 
 DISHES_PER_RESULT = 3
+SIMILAR_NAMES = 3
 
 
 def _text_matches(
@@ -61,6 +62,20 @@ def _passes(q: SearchIn, dish: Dish, travel: int) -> bool:
     )
 
 
+def _similar_names(tokens: set[str], restaurants: list[Restaurant]) -> list[str]:
+    """Open restaurants sharing the most words with a name that does not exist."""
+    shared = {
+        r.id: len(tokens & (set(words(r.name)) - set(words(r.cuisine))))
+        for r in restaurants
+        if r.is_open
+    }
+    close = [r for r in restaurants if shared.get(r.id)]
+    # A number tells two branches apart better than a common word such as "House".
+    numbers = {t for t in tokens if t.isdigit()}
+    close.sort(key=lambda r: (not numbers & set(words(r.name)), -shared[r.id], -r.rating, r.id))
+    return [f"{r.name} ({r.id}, {r.cuisine})" for r in close[:SIMILAR_NAMES]]
+
+
 def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     profile = get_profile(db, user_id)
     if profile.city is None or profile.lat is None or profile.lng is None:
@@ -72,7 +87,10 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     for dish in db.scalars(select(Dish).join(Restaurant).where(in_city).order_by(Dish.id)):
         menus[dish.restaurant_id].append(dish)
 
-    tokens = set(words(q.query or ""))
+    text, min_spice, max_spice = split_taste(q.query or "")
+    if q.min_spice is None and q.max_spice is None:  # explicit filters win over words
+        q = q.model_copy(update={"min_spice": min_spice, "max_spice": max_spice})
+    tokens = set(words(text))
     cuisine = set(words(q.cuisine or ""))
     vocabulary: set[str] = set()
     if tokens:  # from every city: "biryani" is a dish word even where nobody sells it
@@ -112,6 +130,8 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         message = f"{len(found)} restaurants in {profile.city} match."
     elif not text_matches:
         message = f"Nothing in {profile.city} matches that dish, restaurant or cuisine."
+        if similar := _similar_names(tokens, restaurants):
+            message += f" Open restaurants with a similar name: {', '.join(similar)}."
     else:
         message = f"No open restaurant in {profile.city} has a safe dish matching every filter."
     if blocked:
@@ -154,6 +174,12 @@ def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOu
         )
     return MenuOut(
         restaurant=restaurant_out(restaurant),
-        dishes=[d for d in dishes if d.safe_for_you or not q.only_safe],
+        dishes=[
+            d
+            for d in dishes
+            if (d.safe_for_you or not q.only_safe)
+            and (q.min_spice is None or d.spice_level >= q.min_spice)
+            and (q.max_spice is None or d.spice_level <= q.max_spice)
+        ],
         warnings=warnings,
     )
