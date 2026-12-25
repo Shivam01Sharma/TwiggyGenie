@@ -43,6 +43,7 @@ class Model:
     """Answers with its own name, or fails: before the first word, or after it."""
 
     def __init__(self, name, failure=None, words_first=False):
+        self.own = {name}
         self.name, self.failure, self.words_first = name, failure, words_first
         self.calls = 0
 
@@ -62,8 +63,8 @@ class Clock:
         return self.now
 
 
-async def answer(llm) -> str:
-    return [piece async for piece in llm.stream([], [])][-1].usage.model
+async def answer(llm, messages=()) -> str:
+    return [piece async for piece in llm.stream(list(messages), [])][-1].usage.model
 
 
 async def test_the_backup_is_not_used_while_the_main_model_works():
@@ -113,3 +114,32 @@ def test_which_client_the_settings_give(monkeypatch):
     assert isinstance(both, WithBackup) and both is get_llm()  # one object remembers the rest
     assert (both.main.model, both.main.attempts) == ("main", 1)
     assert (both.backup.model, both.backup.attempts) == ("backup-model", llm_module.ATTEMPTS)
+    assert (both.main.own, both.backup.own) == ({"main"}, {"backup-model"})
+    current = settings(**main, **BACKUP | {"llm_fallback_base_url": "https://m.example.com"})
+    assert get_llm().main.own == get_llm().backup.own == {"main", "backup-model"}
+
+
+async def test_a_turn_begun_by_the_backup_is_finished_by_it():
+    main, backup = Model("main"), Model("backup")
+    llm = WithBackup(main, backup)
+    begun = [
+        {"role": "user", "content": "a dosa"},
+        {"role": "assistant", "content": None, "tool_calls": [{}], "model": "backup"},
+        {"role": "tool", "tool_call_id": "a", "content": "{}"},
+    ]
+    assert await answer(llm, begun) == "backup"
+    assert await answer(llm, [*begun, {"role": "user", "content": "yes"}]) == "main"
+    main.own = {"main", "backup"}  # the same provider reads its own signatures
+    assert await answer(llm, begun) == "main"
+
+
+def test_provider_extras_only_go_back_to_their_own_provider():
+    call = {"id": "a", "type": "function", "function": {"name": "view_cart", "arguments": "{}"}}
+    saved = {"role": "assistant", "content": None, "model": "main"}
+    saved["tool_calls"] = [call | {"extra_content": {"sig": "s"}}]
+    sent = {"role": "assistant", "content": None}
+    own = llm_module._for_provider(saved, frozenset({"main"}))
+    assert own == sent | {"tool_calls": saved["tool_calls"]}
+    other = llm_module._for_provider(saved, frozenset({"backup"}))
+    assert other == sent | {"tool_calls": [call]}
+    assert "extra_content" in saved["tool_calls"][0]  # the history itself stays complete

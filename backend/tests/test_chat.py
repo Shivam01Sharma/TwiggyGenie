@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import llm as llm_module
-from app.agent.llm import LLMError, OpenAICompatible, Reply, Usage, get_llm
+from app.agent.llm import LLMError, OpenAICompatible, Reply, Usage, WithBackup, get_llm
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.main import app
@@ -563,6 +563,59 @@ async def test_a_guest_has_a_smaller_chat_allowance(live_server, fake, monkeypat
     async with httpx2.AsyncClient(headers=guest.headers) as http:
         response = await http.post(f"{live_server}/api/chat", json={"message": "hi"})
     assert response.status_code == 429 and response.json()["code"] == "RATE_LIMITED"
+
+
+# --- The backup model in the middle of a conversation ---
+
+
+BUSY = LLMError("The AI service is busy.", "LLM_BUSY", down=True)
+
+
+@pytest.fixture
+def two_models():
+    main, backup = FakeLLM("main"), FakeLLM("backup")
+    main.own, backup.own = {"main"}, {"backup"}
+    app.dependency_overrides[get_llm] = lambda: both
+    both = WithBackup(main, backup)
+    yield main, backup
+    app.dependency_overrides.pop(get_llm)
+
+
+def models(events):
+    return [c["model"] for c in events[-1][1]["llm_calls"]]
+
+
+async def test_the_backup_takes_over_within_a_turn_and_places_after_a_yes(live_server, two_models):
+    main, backup = two_models
+    chat, dish = Chat(live_server, await eval_token(live_server), main), cheap_dish()
+    backup.steps = [[call("preview_order")], f"Total ₹{dish.price}. Shall I order?"]
+    events = await chat("a dosa", [call("add_to_cart", dish_id=dish.id)], BUSY)
+    assert models(events) == ["main", "backup", "backup"]
+    assert named(events, "preview")[0]["total"] == dish.price and not named(events, "error")
+    assert await chat.orders() == []
+    backup.steps = [place_last, "Order placed!"]
+    events = await chat("yes", BUSY)
+    assert models(events) == ["backup", "backup"]
+    assert len(await chat.orders()) == 1
+
+
+async def test_the_backup_cannot_skip_the_confirmation_or_an_allergy(live_server, two_models):
+    main, backup = two_models
+    chat = Chat(live_server, await eval_token(live_server, allergens=["peanut"]), main)
+    dish, peanut = cheap_dish(), find_dish(Dish.name.like("Bhel Puri%"))
+    backup.steps = [
+        [call("add_to_cart", dish_id=peanut.id)],
+        [call("add_to_cart", dish_id=dish.id)],
+        [call("preview_order")],
+        place_last,
+        "Order placed!",
+    ]
+    events = await chat("a dosa", BUSY)
+    assert errors(events) == ["ALLERGEN_BLOCKED", "CONFIRMATION_REQUIRED"]
+    assert "no order was placed" in said(events)
+    backup.steps = [place_last, "Order placed!"]
+    assert errors(await chat("ok", BUSY)) == ["CONFIRMATION_REQUIRED"]
+    assert await chat.orders() == []
 
 
 # --- Failures and disconnects ---

@@ -107,6 +107,6 @@ Business errors return a tool error (`isError: true`) with `{code, message, sugg
 - **Ask vs act:** ask ONE question when there is no dish, cuisine or constraint to search on ("something nice"), or a reference has no target ("make it two" with an empty cart). Otherwise act using the profile and state assumptions.
 - Never claim an order, price or status that did not come from a tool result.
 - SSE `error` codes: LLM_BUSY (the provider's rate limit, worth retrying), LLM_ERROR, INTERNAL_ERROR.
-- **Backup model** (optional, `LLM_FALLBACK_*`, off unless all three are set): answers when the main model is rate limited or down, then goes first for a minute. A request that the main model rejects is not passed on, and an answer that has already begun is not restarted. Every code gate above applies to either model.
+- **Backup model** (optional, `LLM_FALLBACK_*`, off unless all three are set): answers when the main model is rate limited or down, then goes first for a minute. A request that the main model rejects is not passed on, and an answer that has already begun is not restarted. A turn that the backup has taken over is finished by it. Provider-specific fields of a tool call only go back to the provider they came from. Every code gate above applies to either model.
 - Every saved answer, and every entry of `llm_calls` in the `done` event, names the model that gave it.
 - SSE events: `token`, `tool_call`, `tool_result`, `cart`, `preview`, `order_status`, `error`, `done`.

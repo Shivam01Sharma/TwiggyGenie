@@ -71,16 +71,35 @@ def _retry_after(exc: Exception) -> float | None:
         return None
 
 
-def _without_record(message: dict[str, Any]) -> dict[str, Any]:
-    """Saved answers carry the model's name for us. Providers reject fields they do not know."""
-    return {k: v for k, v in message.items() if k != "model"}
+_CALL_FIELDS = ("id", "type", "function")
+
+
+def _for_provider(message: dict[str, Any], own: frozenset[str]) -> dict[str, Any]:
+    """A saved message as a provider accepts it.
+
+    Without the model's name, which is our own record. Extra fields of a tool call (Gemini's
+    signatures) only go back to the provider they came from: others may refuse them.
+    """
+    clean = {k: v for k, v in message.items() if k != "model"}
+    if clean.get("tool_calls") and message.get("model") not in own:
+        clean["tool_calls"] = [
+            {k: call[k] for k in _CALL_FIELDS if k in call} for call in clean["tool_calls"]
+        ]
+    return clean
 
 
 class OpenAICompatible:
     def __init__(
-        self, base_url: str, api_key: str, model: str, timeout: float, attempts: int = ATTEMPTS
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        timeout: float,
+        attempts: int = ATTEMPTS,
+        siblings: frozenset[str] = frozenset(),
     ):
         self.model = model
+        self.own = siblings | {model}  # models of this same provider
         self.attempts = attempts
         # Retries are ours, so that waits are bounded and logged.
         self.client = AsyncOpenAI(
@@ -118,7 +137,7 @@ class OpenAICompatible:
         extra = {"tools": tools} if tools else {}
         response = await self.client.chat.completions.create(
             model=self.model,
-            messages=[_without_record(m) for m in messages],
+            messages=[_for_provider(m, self.own) for m in messages],
             stream=True,
             stream_options={"include_usage": True},
             **extra,
@@ -171,18 +190,35 @@ class WithBackup:
     Only the text generator changes. The agent's gates run on whatever either model asks for.
     """
 
-    def __init__(self, main: LLM, backup: LLM, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        main: OpenAICompatible,
+        backup: OpenAICompatible,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.main, self.backup, self.clock = main, backup, clock
         self._main_rests_until = 0.0
 
-    def _order(self) -> list[LLM]:
+    def _backup_began_this_turn(self, messages: list[dict[str, Any]]) -> bool:
+        for message in reversed(messages):
+            if message["role"] == "user":
+                return False
+            if message["role"] == "assistant":
+                return message.get("model") not in self.main.own
+        return False
+
+    def _order(self, messages: list[dict[str, Any]]) -> list[LLM]:
+        # Gemini refuses tool calls of the current turn that lack its own signature, so a turn
+        # that the backup has taken over is also finished by it.
+        if self._backup_began_this_turn(messages):
+            return [self.backup]
         if self.clock() < self._main_rests_until:  # do not wait for the same failure every time
             return [self.backup, self.main]
         return [self.main, self.backup]
 
     async def stream(self, messages, tools):
         failure: LLMError | None = None
-        for llm in self._order():
+        for llm in self._order(messages):
             started = False
             try:
                 async for piece in llm.stream(messages, tools):
@@ -210,8 +246,11 @@ def _client(base_url: str, api_key: str, model: str, timeout: float) -> OpenAICo
 @lru_cache
 def _with_backup(main: tuple[str, str, str], backup: tuple[str, str, str], timeout: float):
     # One attempt on the main model: with a backup ready, waiting and retrying only costs time.
+    same_provider = main[0].rstrip("/") == backup[0].rstrip("/")
+    siblings = frozenset({main[2], backup[2]} if same_provider else ())
     return WithBackup(
-        OpenAICompatible(*main, timeout, attempts=1), OpenAICompatible(*backup, timeout)
+        OpenAICompatible(*main, timeout, attempts=1, siblings=siblings),
+        OpenAICompatible(*backup, timeout, siblings=siblings),
     )
 
 
