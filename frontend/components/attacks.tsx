@@ -133,7 +133,7 @@ export function Attacks({ attacks }: { attacks: Attack[] }) {
                 <button
                   className="btn btn-quiet shrink-0"
                   disabled={busy}
-                  aria-label={`Run: ${title}`}
+                  aria-label={`${state ? "Run again" : "Run"}: ${title}`}
                   onClick={() => run(id)}
                 >
                   {state === "running" && <Bowl busy className="w-6" />}
