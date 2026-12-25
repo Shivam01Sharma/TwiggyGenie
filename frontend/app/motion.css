@@ -87,6 +87,16 @@
     opacity: 0;
   }
 }
+.voice-bar {
+  animation: voice-bar 0.7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes voice-bar {
+  from {
+    transform: scaleY(0.35);
+  }
+}
 .bowl-busy .bowl-pot {
   transform-origin: 16px 25px;
   animation: rock 0.45s ease-in-out infinite alternate;

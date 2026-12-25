@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useCanListen } from "@/lib/speech";
 import { useStored } from "@/lib/stored";
+import { Bowl } from "./bits";
 
 /** Starts and stops listening. What was heard goes into the message box, never straight to Genie. */
 export function MicButton({ listening, onClick }: { listening: boolean; onClick: () => void }) {
@@ -117,14 +118,50 @@ export function MuteButton({ aloud, onClick }: { aloud: boolean; onClick: () => 
   );
 }
 
+export type VoiceState = "listening" | "thinking" | "speaking";
+const STATES: Record<VoiceState, string> = {
+  listening: "Listening. Speak now",
+  thinking: "Thinking. The answer will be spoken",
+  speaking: "Genie is speaking",
+};
+
 /** What the voice is doing now. */
-export function VoiceStatus({ onStop }: { onStop: () => void }) {
+export function VoiceStatus({ state, onStop }: { state: VoiceState; onStop: () => void }) {
+  const talking = state !== "thinking";
   return (
     <div className="flex min-h-11 items-center gap-3 rounded-xl bg-leaf-soft py-1 pr-1.5 pl-3">
-      <p className="mr-auto min-w-0">Genie is speaking</p>
-      <button type="button" className="btn btn-quiet min-h-9 shrink-0 py-1" onClick={onStop}>
-        Stop speaking
-      </button>
+      {talking ? (
+        <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-leaf" aria-hidden="true">
+          {[3, 8, 13, 18].map((x, i) => (
+            <rect
+              key={x}
+              className="voice-bar"
+              style={{ animationDelay: `${i * -170}ms` }}
+              x={x}
+              y={i % 3 ? 4 : 7}
+              width="3"
+              height={i % 3 ? 16 : 10}
+              rx="1.500"
+              fill="currentColor"
+            />
+          ))}
+        </svg>
+      ) : (
+        <Bowl busy className="w-6 shrink-0" />
+      )}
+      <div className="mr-auto min-w-0 leading-tight">
+        <p className="font-semibold">{STATES[state]}</p>
+        {state === "listening" && (
+          <p className="text-sm text-soft">
+            Your browser may send the sound to its own speech service.
+          </p>
+        )}
+      </div>
+      {talking && (
+        <button type="button" className="btn btn-quiet min-h-9 shrink-0 py-1" onClick={onStop}>
+          {state === "listening" ? "Stop" : "Stop speaking"}
+        </button>
+      )}
     </div>
   );
 }

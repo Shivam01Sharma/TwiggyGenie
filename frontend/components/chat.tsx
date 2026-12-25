@@ -146,6 +146,8 @@ export function Chat({ name }: { name: string | null }) {
     } else sheet.current?.showModal();
   }
 
+  const thinking = aloud && streaming;
+  const voice = listening ? "listening" : thinking ? "thinking" : speaking ? "speaking" : null;
   const last = messages.at(-1);
   const spoken =
     last?.role === "genie" ? (last.status === "streaming" ? "Genie is answering" : last.text) : "";
@@ -239,7 +241,7 @@ export function Chat({ name }: { name: string | null }) {
         <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
           <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
             <CartBar onOpen={() => sheet.current?.showModal()} />
-            {speaking && <VoiceStatus onStop={hush} />}
+            {voice && <VoiceStatus state={voice} onStop={listening ? stopListening : hush} />}
             <VoiceNote text={dictation.problem} />
             <form
               className="flex items-end gap-2"
@@ -286,7 +288,7 @@ export function Chat({ name }: { name: string | null }) {
                 </button>
               )}
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {canListen && (
                 <LanguageChoice
                   value={language}
@@ -307,8 +309,9 @@ export function Chat({ name }: { name: string | null }) {
               )}
               {messages.length > 0 && (
                 <button
-                  className="min-h-8 text-base text-soft underline underline-offset-4"
+                  className="ml-auto min-h-8 text-base text-soft underline underline-offset-4"
                   onClick={() => {
+                    hush();
                     newChat();
                     input.current?.focus();
                   }}
