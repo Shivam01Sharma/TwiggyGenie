@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { useCanListen } from "@/lib/speech";
 import { useStored } from "@/lib/stored";
 
@@ -79,5 +80,39 @@ export function VoiceNote({ text }: { text: string | null }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Answers are read aloud from the first use of the microphone, unless the user has muted them. */
+export function useReadAloud() {
+  const [saved, save] = useStored("genie-read-aloud");
+  const set = useCallback((on: boolean) => save(on ? "on" : "off"), [save]);
+  return { aloud: saved === "on", neverSet: saved === null, set };
+}
+
+export function MuteButton({ aloud, onClick }: { aloud: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-base text-soft hover:text-ink"
+      onClick={onClick}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4Z" fill="currentColor" />
+        <path
+          d={aloud ? "M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5m0-5l-5 5"}
+        />
+      </svg>
+      {aloud ? "Mute replies" : "Read replies aloud"}
+    </button>
   );
 }

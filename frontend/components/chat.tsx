@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
-import { useCanListen, useDictation, useSpeaker } from "@/lib/speech";
+import { useCanListen, useCanSpeak, useDictation, useSpeaker } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
 import { Art } from "./art/art";
 import { CartBar, CartPanel } from "./cart-panel";
@@ -11,7 +11,14 @@ import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
-import { LanguageChoice, MicButton, useVoiceLanguage, VoiceNote } from "./voice";
+import {
+  LanguageChoice,
+  MicButton,
+  MuteButton,
+  useReadAloud,
+  useVoiceLanguage,
+  VoiceNote,
+} from "./voice";
 
 const STARTERS = [
   "Something spicy under ₹300",
@@ -61,7 +68,8 @@ export function Chat({ name }: { name: string | null }) {
   const dictation = useDictation(onHeard, onHeardAll);
   const { listening, start: listen, stop: stopListening } = dictation;
   const { speak, hush } = useSpeaker();
-  const [aloud, setAloud] = useState(false); // from the first use of the microphone
+  const canSpeak = useCanSpeak();
+  const { aloud, neverSet, set: setAloud } = useReadAloud();
   const { language, setLanguage } = useVoiceLanguage();
   const canListen = useCanListen();
   const scroller = useRef<HTMLDivElement>(null);
@@ -243,7 +251,7 @@ export function Chat({ name }: { name: string | null }) {
                 onClick={() => {
                   if (listening) return stopListening();
                   hush(); // or the microphone would hear Genie
-                  setAloud(true);
+                  if (neverSet) setAloud(true);
                   typed.current = draft;
                   listen(language);
                 }}
@@ -283,6 +291,15 @@ export function Chat({ name }: { name: string | null }) {
                   onChange={(next) => {
                     stopListening();
                     setLanguage(next);
+                  }}
+                />
+              )}
+              {canSpeak && (
+                <MuteButton
+                  aloud={aloud}
+                  onClick={() => {
+                    hush();
+                    setAloud(!aloud);
                   }}
                 />
               )}

@@ -32,6 +32,14 @@ export function useCanListen(): boolean {
   );
 }
 
+export function useCanSpeak(): boolean {
+  return useSyncExternalStore(
+    never,
+    () => "speechSynthesis" in window,
+    () => true,
+  );
+}
+
 const TYPE_INSTEAD = "You can type your message instead.";
 const UNSUPPORTED =
   "This browser cannot turn speech into text. Chrome, Edge and Safari can. " +
