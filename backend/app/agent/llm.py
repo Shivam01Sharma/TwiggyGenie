@@ -4,7 +4,7 @@ import asyncio
 import logging
 import random
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Protocol
@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 ATTEMPTS = 4
 MAX_WAIT = 20.0
+MAIN_REST_SECONDS = 60.0  # how long the backup answers first after the main model failed
 
 
 @dataclass
@@ -44,11 +45,16 @@ class Reply:
 
 
 class LLMError(Exception):
-    """The provider failed. The message is safe to show. LLM_BUSY means its rate limit was hit."""
+    """The provider failed. The message is safe to show. LLM_BUSY means its rate limit was hit.
 
-    def __init__(self, message: str, code: str = "LLM_ERROR"):
+    `down` is true for a rate limit, no connection or a server error, and false when the provider
+    rejected the request itself.
+    """
+
+    def __init__(self, message: str, code: str = "LLM_ERROR", down: bool = False):
         super().__init__(message)
         self.code = code
+        self.down = down
 
 
 class LLM(Protocol):
@@ -71,15 +77,18 @@ def _without_record(message: dict[str, Any]) -> dict[str, Any]:
 
 
 class OpenAICompatible:
-    def __init__(self, base_url: str, api_key: str, model: str, timeout: float):
+    def __init__(
+        self, base_url: str, api_key: str, model: str, timeout: float, attempts: int = ATTEMPTS
+    ):
         self.model = model
+        self.attempts = attempts
         # Retries are ours, so that waits are bounded and logged.
         self.client = AsyncOpenAI(
             base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0
         )
 
     async def stream(self, messages, tools):
-        for attempt in range(1, ATTEMPTS + 1):
+        for attempt in range(1, self.attempts + 1):
             started = False
             try:
                 async for piece in self._once(messages, tools):
@@ -90,12 +99,13 @@ class OpenAICompatible:
                 wait = _retry_after(exc) or 2 ** (attempt - 1) + random.random()
                 logger.warning("llm attempt %d failed (%s)", attempt, type(exc).__name__)
                 # Text already streamed cannot be taken back, so only a clean start is retried.
-                if started or attempt == ATTEMPTS or wait > MAX_WAIT:
+                if started or attempt == self.attempts or wait > MAX_WAIT:
                     busy = isinstance(exc, RateLimitError)
                     if busy:
                         message = "The AI service is busy. Try again in a minute."
-                        raise LLMError(message, "LLM_BUSY") from None
-                    raise LLMError("The AI service is not responding. Try again.") from None
+                        raise LLMError(message, "LLM_BUSY", down=True) from None
+                    message = "The AI service is not responding. Try again."
+                    raise LLMError(message, down=True) from None
             except OpenAIError as exc:
                 # The status only: error bodies can repeat the prompt.
                 status = exc.status_code if isinstance(exc, APIStatusError) else "-"
@@ -155,9 +165,54 @@ class OpenAICompatible:
             slot["function"]["arguments"] += part.function.arguments or ""
 
 
+class WithBackup:
+    """The main model, and a second one for when the first is rate limited or down.
+
+    Only the text generator changes. The agent's gates run on whatever either model asks for.
+    """
+
+    def __init__(self, main: LLM, backup: LLM, clock: Callable[[], float] = time.monotonic):
+        self.main, self.backup, self.clock = main, backup, clock
+        self._main_rests_until = 0.0
+
+    def _order(self) -> list[LLM]:
+        if self.clock() < self._main_rests_until:  # do not wait for the same failure every time
+            return [self.backup, self.main]
+        return [self.main, self.backup]
+
+    async def stream(self, messages, tools):
+        failure: LLMError | None = None
+        for llm in self._order():
+            started = False
+            try:
+                async for piece in llm.stream(messages, tools):
+                    started = True
+                    yield piece
+                return
+            except LLMError as exc:
+                if llm is self.main and exc.down:
+                    self._main_rests_until = self.clock() + MAIN_REST_SECONDS
+                # Text already streamed cannot be taken back, and a request that the main model
+                # rejects is a mistake of ours, which another model must not hide.
+                if started or (llm is self.main and not exc.down):
+                    raise
+                if failure is None or llm is self.main:
+                    failure = exc  # the main model's failure is the one worth reporting
+                logger.warning("%s model failed", "main" if llm is self.main else "backup")
+        raise failure
+
+
 @lru_cache
 def _client(base_url: str, api_key: str, model: str, timeout: float) -> OpenAICompatible:
     return OpenAICompatible(base_url, api_key, model, timeout)
+
+
+@lru_cache
+def _with_backup(main: tuple[str, str, str], backup: tuple[str, str, str], timeout: float):
+    # One attempt on the main model: with a backup ready, waiting and retrying only costs time.
+    return WithBackup(
+        OpenAICompatible(*main, timeout, attempts=1), OpenAICompatible(*backup, timeout)
+    )
 
 
 def get_llm() -> LLM:
@@ -170,4 +225,12 @@ def get_llm() -> LLM:
             "Set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL.",
             503,
         )
-    return _client(settings.llm_base_url, key, settings.llm_model, settings.llm_timeout_seconds)
+    main = (settings.llm_base_url, key, settings.llm_model)
+    if not settings.has_fallback:
+        return _client(*main, settings.llm_timeout_seconds)
+    backup = (
+        settings.llm_fallback_base_url,
+        settings.llm_fallback_api_key.get_secret_value(),
+        settings.llm_fallback_model,
+    )
+    return _with_backup(main, backup, settings.llm_timeout_seconds)
