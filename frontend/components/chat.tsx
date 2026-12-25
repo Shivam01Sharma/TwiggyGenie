@@ -11,7 +11,7 @@ import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
-import { LanguageChoice, MicButton, useVoiceLanguage } from "./voice";
+import { LanguageChoice, MicButton, useVoiceLanguage, VoiceNote } from "./voice";
 
 const STARTERS = [
   "Something spicy under ₹300",
@@ -58,7 +58,8 @@ export function Chat({ name }: { name: string | null }) {
     // Not on a phone, where it would open the keyboard over the conversation.
     if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
   }, []);
-  const { listening, start: listen, stop: stopListening } = useDictation(onHeard, onHeardAll);
+  const dictation = useDictation(onHeard, onHeardAll);
+  const { listening, start: listen, stop: stopListening } = dictation;
   const { language, setLanguage } = useVoiceLanguage();
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -214,6 +215,7 @@ export function Chat({ name }: { name: string | null }) {
         <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
           <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
             <CartBar onOpen={() => sheet.current?.showModal()} />
+            <VoiceNote text={dictation.problem} />
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {

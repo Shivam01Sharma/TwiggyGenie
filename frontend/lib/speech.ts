@@ -7,6 +7,7 @@ type Recognition = {
   lang: string;
   interimResults: boolean;
   onresult: ((event: { results: SpeechRecognitionResultList }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   abort: () => void;
@@ -20,12 +21,23 @@ function recognitionClass(): RecognitionClass | undefined {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
 
+const TYPE_INSTEAD = "You can type your message instead.";
+const PROBLEMS: Record<string, string> = {
+  "not-allowed": `The microphone is blocked. Allow it for this site in your browser. ${TYPE_INSTEAD}`,
+  "service-not-allowed": `This browser does not allow speech input here. ${TYPE_INSTEAD}`,
+  "audio-capture": `No microphone was found. ${TYPE_INSTEAD}`,
+  "no-speech": "Nothing was heard. Press the microphone and try again.",
+  "language-not-supported": "This browser cannot listen in that language. Try the other one.",
+  network: `The browser's speech service cannot be reached. ${TYPE_INSTEAD}`,
+};
+
 /**
  * Speech to text. `onText` gets everything heard since the start, again and again as it grows.
  * `onDone` is called when the speaker has finished, not when listening was stopped by `stop`.
  */
 export function useDictation(onText: (text: string) => void, onDone: () => void) {
   const [listening, setListening] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<Recognition | null>(null);
 
   const stop = useCallback(() => {
@@ -33,6 +45,7 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
     current.current = null; // results that still arrive are ignored
     recognition?.abort();
     setListening(false);
+    setProblem(null);
   }, []);
 
   const start = useCallback(
@@ -46,6 +59,10 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
       recognition.onresult = ({ results }) => {
         if (current.current !== recognition) return;
         onText(Array.from(results, (result) => result[0].transcript.trim()).join(" "));
+      };
+      recognition.onerror = ({ error }) => {
+        if (current.current !== recognition) return;
+        setProblem(PROBLEMS[error] ?? `Speech input stopped working. ${TYPE_INSTEAD}`);
       };
       recognition.onend = () => {
         if (current.current !== recognition) return;
@@ -61,5 +78,5 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
   );
 
   useEffect(() => stop, [stop]);
-  return { listening, start, stop };
+  return { listening, problem, start, stop };
 }

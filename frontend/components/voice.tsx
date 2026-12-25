@@ -64,3 +64,16 @@ export function LanguageChoice({
     </label>
   );
 }
+
+/** Why the voice did not work, next to the message box, which always does. */
+export function VoiceNote({ text }: { text: string | null }) {
+  return (
+    <div role="alert" className="empty:hidden">
+      {text && (
+        <p className="rounded-lg border-l-4 border-saffron bg-saffron-soft px-3 py-1.5 text-base">
+          {text}
+        </p>
+      )}
+    </div>
+  );
+}
