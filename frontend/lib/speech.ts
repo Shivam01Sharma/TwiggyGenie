@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // TypeScript has no type for this part of the Web Speech API yet. Only what is used here.
 type Recognition = {
@@ -21,7 +21,21 @@ function recognitionClass(): RecognitionClass | undefined {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
 
+const never = () => () => {};
+
+/** Taken as supported while the server renders, so that nothing flashes in most browsers. */
+export function useCanListen(): boolean {
+  return useSyncExternalStore(
+    never,
+    () => recognitionClass() !== undefined,
+    () => true,
+  );
+}
+
 const TYPE_INSTEAD = "You can type your message instead.";
+const UNSUPPORTED =
+  "This browser cannot turn speech into text. Chrome, Edge and Safari can. " +
+  "Everything also works by typing.";
 const PROBLEMS: Record<string, string> = {
   "not-allowed": `The microphone is blocked. Allow it for this site in your browser. ${TYPE_INSTEAD}`,
   "service-not-allowed": `This browser does not allow speech input here. ${TYPE_INSTEAD}`,
@@ -51,7 +65,7 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
   const start = useCallback(
     (language: string) => {
       const Recognizer = recognitionClass();
-      if (!Recognizer) return;
+      if (!Recognizer) return setProblem(UNSUPPORTED);
       stop();
       const recognition = new Recognizer();
       recognition.lang = language;

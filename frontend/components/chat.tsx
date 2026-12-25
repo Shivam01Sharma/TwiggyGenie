@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
-import { useDictation } from "@/lib/speech";
+import { useCanListen, useDictation } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
 import { Art } from "./art/art";
 import { CartBar, CartPanel } from "./cart-panel";
@@ -61,6 +61,7 @@ export function Chat({ name }: { name: string | null }) {
   const dictation = useDictation(onHeard, onHeardAll);
   const { listening, start: listen, stop: stopListening } = dictation;
   const { language, setLanguage } = useVoiceLanguage();
+  const canListen = useCanListen();
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const goal = useRef(0); // where following the answer has last put the view
@@ -260,13 +261,15 @@ export function Chat({ name }: { name: string | null }) {
               )}
             </form>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <LanguageChoice
-                value={language}
-                onChange={(next) => {
-                  stopListening();
-                  setLanguage(next);
-                }}
-              />
+              {canListen && (
+                <LanguageChoice
+                  value={language}
+                  onChange={(next) => {
+                    stopListening();
+                    setLanguage(next);
+                  }}
+                />
+              )}
               {messages.length > 0 && (
                 <button
                   className="min-h-8 text-base text-soft underline underline-offset-4"
