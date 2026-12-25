@@ -16,6 +16,7 @@ export type Me = {
   id: string;
   email: string | null;
   is_eval: boolean;
+  is_guest: boolean;
   profile: Profile;
   unverified_allergens: string[];
 };

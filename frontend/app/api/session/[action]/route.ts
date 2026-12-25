@@ -8,7 +8,7 @@ import {
   visitorHeaders,
 } from "@/lib/server";
 
-/** Signs in, up or out. The token goes into an httpOnly cookie and never into the response. */
+/** Signs in, up or out, or starts a guest visit. The token goes into an httpOnly cookie and never into the response. */
 export async function POST(request: Request, ctx: RouteContext<"/api/session/[action]">) {
   const { action } = await ctx.params;
   if (isForeign(request)) return Response.json(FORBIDDEN, { status: 403 });
@@ -25,7 +25,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[ac
     }
     return Response.json({ ok: true });
   }
-  if (action !== "login" && action !== "signup") {
+  if (!["login", "signup", "guest"].includes(action)) {
     return Response.json({ code: "NOT_FOUND", message: "Not found." }, { status: 404 });
   }
 
