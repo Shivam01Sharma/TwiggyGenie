@@ -71,7 +71,7 @@ export function Landing() {
                 A dish that breaks your diet or allergies can&apos;t be added, whatever anyone
                 types.
               </li>
-              <li>Above ₹2,000, Genie asks you twice.</li>
+              <li>Above ₹2,000 or your usual budget, Genie asks you twice.</li>
             </ul>
           </div>
         </section>

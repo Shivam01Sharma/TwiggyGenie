@@ -54,9 +54,15 @@ export type FirstPreview = {
   address: Address;
   eta_minutes: number;
   requires_second_confirmation: boolean;
+  second_confirmation_reason: string | null;
   warnings: Notice[];
 };
-export type SecondPreview = { stage: 2; expires_at: string; total: number };
+export type SecondPreview = {
+  stage: 2;
+  expires_at: string;
+  total: number;
+  second_confirmation_reason: string | null;
+};
 export type Preview = FirstPreview | SecondPreview;
 
 export type OrderStatus =

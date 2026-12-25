@@ -55,7 +55,7 @@ export function PreviewCard({
     outcome === "waiting"
       ? "Sent to the kitchen, waiting for its answer…"
       : outcome === "asked-again"
-        ? "Large order: one more check below."
+        ? "One more check below."
         : !latest
           ? "This bill is closed."
           : chat.previewStale
@@ -76,9 +76,11 @@ export function PreviewCard({
           >
             <header>
               <h2 className="text-2xl">
-                {second ? `Large order: ${rupees(preview.total)}` : preview.restaurant.name}
+                {second ? `Please check again: ${rupees(preview.total)}` : preview.restaurant.name}
               </h2>
-              {second && !placed && <p>Nothing is ordered yet. Please check it once more.</p>}
+              {second && !placed && (
+                <p>Nothing is ordered yet. {preview.second_confirmation_reason}</p>
+              )}
             </header>
             {details && <Lines bill={details} second={second} />}
             {placed ? (
@@ -110,7 +112,7 @@ export function PreviewCard({
                 <p className={`text-base ${second ? "" : "text-soft"}`}>
                   Valid for {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
                   {!second && preview.requires_second_confirmation
-                    ? ". Genie will ask once more, because this is a large order."
+                    ? `. Genie will ask once more. ${preview.second_confirmation_reason ?? ""}`
                     : ""}
                 </p>
               </>
