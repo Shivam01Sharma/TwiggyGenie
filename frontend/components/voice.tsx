@@ -116,3 +116,15 @@ export function MuteButton({ aloud, onClick }: { aloud: boolean; onClick: () => 
     </button>
   );
 }
+
+/** What the voice is doing now. */
+export function VoiceStatus({ onStop }: { onStop: () => void }) {
+  return (
+    <div className="flex min-h-11 items-center gap-3 rounded-xl bg-leaf-soft py-1 pr-1.5 pl-3">
+      <p className="mr-auto min-w-0">Genie is speaking</p>
+      <button type="button" className="btn btn-quiet min-h-9 shrink-0 py-1" onClick={onStop}>
+        Stop speaking
+      </button>
+    </div>
+  );
+}

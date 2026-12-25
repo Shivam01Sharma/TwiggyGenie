@@ -18,6 +18,7 @@ import {
   useReadAloud,
   useVoiceLanguage,
   VoiceNote,
+  VoiceStatus,
 } from "./voice";
 
 const STARTERS = [
@@ -67,7 +68,7 @@ export function Chat({ name }: { name: string | null }) {
   }, []);
   const dictation = useDictation(onHeard, onHeardAll);
   const { listening, start: listen, stop: stopListening } = dictation;
-  const { speak, hush } = useSpeaker();
+  const { speaking, speak, hush } = useSpeaker();
   const canSpeak = useCanSpeak();
   const { aloud, neverSet, set: setAloud } = useReadAloud();
   const { language, setLanguage } = useVoiceLanguage();
@@ -238,6 +239,7 @@ export function Chat({ name }: { name: string | null }) {
         <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
           <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
             <CartBar onOpen={() => sheet.current?.showModal()} />
+            {speaking && <VoiceStatus onStop={hush} />}
             <VoiceNote text={dictation.problem} />
             <form
               className="flex items-end gap-2"
