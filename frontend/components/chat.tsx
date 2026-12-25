@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
 import { useDictation } from "@/lib/speech";
@@ -21,6 +21,7 @@ const STARTERS = [
 ];
 
 const STAMP_MS = 1500;
+const MAX_LENGTH = 2000;
 
 const isConfirm = (m?: ChatMessage) => m?.role === "user" && m.text === CONFIRM;
 
@@ -46,7 +47,18 @@ export function Chat({ name }: { name: string | null }) {
   const { chat, streaming, orders, send, stop, newChat } = useGenie();
   const { messages } = chat;
   const [draft, setDraft] = useState("");
-  const { listening, start: listen, stop: stopListening } = useDictation(setDraft);
+  const typed = useRef(""); // what was in the box before the microphone was pressed
+  const onHeard = useCallback(
+    (heard: string) =>
+      setDraft([typed.current.trim(), heard].filter(Boolean).join(" ").slice(0, MAX_LENGTH)),
+    [],
+  );
+  // The words are only a draft: the reader corrects them here and sends them with Enter or Send.
+  const onHeardAll = useCallback(() => {
+    // Not on a phone, where it would open the keyboard over the conversation.
+    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+  }, []);
+  const { listening, start: listen, stop: stopListening } = useDictation(onHeard, onHeardAll);
   const { language, setLanguage } = useVoiceLanguage();
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -211,7 +223,11 @@ export function Chat({ name }: { name: string | null }) {
             >
               <MicButton
                 listening={listening}
-                onClick={() => (listening ? stopListening() : listen(language))}
+                onClick={() => {
+                  if (listening) return stopListening();
+                  typed.current = draft;
+                  listen(language);
+                }}
               />
               <textarea
                 ref={input}
@@ -219,9 +235,12 @@ export function Chat({ name }: { name: string | null }) {
                 aria-label="Message to Genie"
                 placeholder="Tell Genie what you want"
                 rows={1}
-                maxLength={2000}
+                maxLength={MAX_LENGTH}
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  stopListening(); // the correction wins over words that are still being heard
+                  setDraft(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
                   e.preventDefault();

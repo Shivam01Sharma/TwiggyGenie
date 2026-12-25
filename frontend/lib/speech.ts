@@ -20,8 +20,11 @@ function recognitionClass(): RecognitionClass | undefined {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
 
-/** Speech to text. `onText` gets everything heard since the start, again and again as it grows. */
-export function useDictation(onText: (text: string) => void) {
+/**
+ * Speech to text. `onText` gets everything heard since the start, again and again as it grows.
+ * `onDone` is called when the speaker has finished, not when listening was stopped by `stop`.
+ */
+export function useDictation(onText: (text: string) => void, onDone: () => void) {
   const [listening, setListening] = useState(false);
   const current = useRef<Recognition | null>(null);
 
@@ -48,12 +51,13 @@ export function useDictation(onText: (text: string) => void) {
         if (current.current !== recognition) return;
         current.current = null;
         setListening(false);
+        onDone();
       };
       current.current = recognition;
       recognition.start();
       setListening(true);
     },
-    [onText, stop],
+    [onText, onDone, stop],
   );
 
   useEffect(() => stop, [stop]);
