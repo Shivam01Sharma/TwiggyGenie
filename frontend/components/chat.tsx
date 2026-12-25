@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
-import { useCanListen, useDictation } from "@/lib/speech";
+import { useCanListen, useDictation, useSpeaker } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
 import { Art } from "./art/art";
 import { CartBar, CartPanel } from "./cart-panel";
@@ -60,6 +60,8 @@ export function Chat({ name }: { name: string | null }) {
   }, []);
   const dictation = useDictation(onHeard, onHeardAll);
   const { listening, start: listen, stop: stopListening } = dictation;
+  const { speak, hush } = useSpeaker();
+  const [aloud, setAloud] = useState(false); // from the first use of the microphone
   const { language, setLanguage } = useVoiceLanguage();
   const canListen = useCanListen();
   const scroller = useRef<HTMLDivElement>(null);
@@ -107,6 +109,18 @@ export function Chat({ name }: { name: string | null }) {
       scroller.current?.focus({ preventScroll: true });
     }
   }, [streaming]);
+
+  // Read an answer aloud when it is complete. One that was loaded or stopped stays silent.
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    const ended = wasStreaming.current && !streaming;
+    wasStreaming.current = streaming;
+    if (streaming) hush();
+    const reply = messages.at(-1);
+    if (!ended || !aloud || reply?.role !== "genie") return;
+    if (reply.status === "done") speak(reply.text);
+    if (reply.error) speak(`${reply.error.message} ${reply.error.suggestion ?? ""}`);
+  }, [streaming, messages, aloud, speak, hush]);
 
   function submit() {
     if (!draft.trim() || streaming) return;
@@ -228,6 +242,8 @@ export function Chat({ name }: { name: string | null }) {
                 listening={listening}
                 onClick={() => {
                   if (listening) return stopListening();
+                  hush(); // or the microphone would hear Genie
+                  setAloud(true);
                   typed.current = draft;
                   listen(language);
                 }}

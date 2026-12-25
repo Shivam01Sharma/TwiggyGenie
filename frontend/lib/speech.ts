@@ -94,3 +94,47 @@ export function useDictation(onText: (text: string) => void, onDone: () => void)
   useEffect(() => stop, [stop]);
   return { listening, problem, start, stop };
 }
+
+const HINDI = /[\u0900-\u097f]/;
+
+/** Text to speech, sentence by sentence: some browsers go silent in the middle of a long text. */
+export function useSpeaker() {
+  const [speaking, setSpeaking] = useState(false);
+  // Also keeps the sentences alive: Chrome forgets the "end" event of one that nobody holds.
+  const queue = useRef<SpeechSynthesisUtterance[]>([]);
+
+  const hush = useCallback(() => {
+    if (!queue.current.length) return;
+    queue.current = [];
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, []);
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!("speechSynthesis" in window)) return;
+      hush();
+      const sentences = text
+        .split(/(?<=[.!?।])\s+|\n+/)
+        .filter((part) => /[\p{L}\p{N}]/u.test(part));
+      queue.current = sentences.map((sentence) => {
+        const utterance = new SpeechSynthesisUtterance(sentence);
+        utterance.lang = HINDI.test(sentence) ? "hi-IN" : "en-IN";
+        const finished = () => {
+          if (!queue.current.includes(utterance)) return; // it was stopped
+          queue.current = queue.current.filter((other) => other !== utterance);
+          if (!queue.current.length) setSpeaking(false);
+        };
+        utterance.onstart = () => queue.current.includes(utterance) && setSpeaking(true);
+        utterance.onend = finished;
+        utterance.onerror = finished;
+        return utterance;
+      });
+      for (const utterance of queue.current) window.speechSynthesis.speak(utterance);
+    },
+    [hush],
+  );
+
+  useEffect(() => hush, [hush]);
+  return { speaking, speak, hush };
+}
