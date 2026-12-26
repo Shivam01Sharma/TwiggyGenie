@@ -91,7 +91,7 @@ def _passes(q: ExploreIn, kitchen: Kitchen, dish: Dish) -> bool:
     )
 
 
-def _load(db: Session, user_id: str, q: ExploreIn) -> City:
+def load_city(db: Session, user_id: str, q: ExploreIn) -> City:
     if None not in (q.min_spice, q.max_spice) and q.min_spice > q.max_spice:
         raise invalid("min_spice is above max_spice.", "Swap the two, or leave one out.")
     profile = get_profile(db, user_id)
@@ -155,7 +155,7 @@ def _shared(city: City, restaurants: int, dishes: int) -> dict:
 
 def explore_restaurants(db: Session, user_id: str, q: ExploreIn) -> ExploreRestaurantsOut:
     """All matching restaurants. Those that cannot serve this user now come last."""
-    city = _load(db, user_id, q)
+    city = load_city(db, user_id, q)
     kitchens, dishes = _listed(city, q)
     found = []
     for kitchen in kitchens:
@@ -181,7 +181,7 @@ def explore_restaurants(db: Session, user_id: str, q: ExploreIn) -> ExploreResta
 
 def explore_dishes(db: Session, user_id: str, q: ExploreDishesIn) -> ExploreDishesOut:
     """One page of all matching dishes. Those that cannot be ordered now come last."""
-    city = _load(db, user_id, q)
+    city = load_city(db, user_id, q)
     kitchens, dishes = _listed(city, q)
     first = {
         "rating": lambda k, d: (-d.rating, d.price),

@@ -21,6 +21,7 @@ from app.routes.connections import router as connections_router
 from app.routes.evals import router as evals_router
 from app.routes.explore import router as explore_router
 from app.routes.groups import router as groups_router
+from app.routes.personal import router as personal_router
 from app.services.ticker import Ticker
 
 MAX_BODY_BYTES = 256 * 1024
@@ -46,6 +47,7 @@ app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
 app.include_router(auth_router)
 app.include_router(commerce_router)
 app.include_router(explore_router)
+app.include_router(personal_router)
 app.include_router(chat_router)
 app.include_router(attacks_router)
 app.include_router(evals_router)
