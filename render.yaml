@@ -1,10 +1,10 @@
 # Render Blueprint. Railway needs no file: it builds the Dockerfile (set the region to Singapore).
 services:
   - type: web
-    name: twiggy-genie-api
+    name: twiggy-genie-sg
     runtime: docker
     region: singapore # same region as Neon
-    plan: starter # the free plan sleeps after 15 idle minutes
+    plan: free # sleeps after 15 idle minutes, so an uptime monitor must request /openapi.json every 5 minutes
     # Not /healthz: it queries the database, so constant checks would keep Neon awake.
     healthCheckPath: /openapi.json
     envVars:
