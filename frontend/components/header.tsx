@@ -6,7 +6,8 @@ import { Logo } from "./bits";
 import { ThemeButton } from "./theme-button";
 
 const LINKS = [
-  ["/", "Chat"],
+  ["/", "Home"],
+  ["/genie", "Genie"],
   ["/group", "Together"],
   ["/orders", "Orders"],
   ["/profile", "Profile"],

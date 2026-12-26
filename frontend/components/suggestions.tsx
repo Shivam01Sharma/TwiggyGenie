@@ -36,13 +36,17 @@ export function Suggestions({ onPick }: { onPick: (message: string) => void }) {
     };
   }, []);
 
-  if (!found?.ideas.length) return null;
+  return found && <Ideas found={found} onPick={onPick} />;
+}
+
+export function Ideas({ found, onPick }: { found: Found; onPick: (message: string) => void }) {
+  if (!found.ideas.length) return null;
   return (
     <section aria-labelledby="ideas" className="grid gap-3">
       <div>
-        <h3 id="ideas" className="text-2xl">
+        <h2 id="ideas" className="heading">
           {MEALS[found.meal]} in {found.city}
-        </h3>
+        </h2>
         <p className="text-soft">
           {found.weather &&
             `It is ${found.weather.temperature}°C ${WEATHER[found.weather.kind][0]}`.trimEnd() +

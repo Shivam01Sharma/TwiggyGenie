@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { ConnectedApps, ConnectLink } from "@/components/connect-link";
 import { TokenManager } from "@/components/token-manager";
 import { Art } from "@/components/art/art";
-import { linkAddress, MCP_URL, requireMe } from "@/lib/server";
+import { linkAddress, MCP_URL, requireReady } from "@/lib/server";
 
 export const metadata: Metadata = { title: "Connect" };
 
 export default async function Connect() {
-  await requireMe();
+  await requireReady();
   const link = await linkAddress();
   return (
     <main className="w-full grow px-4 py-8 sm:px-8">

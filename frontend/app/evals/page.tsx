@@ -11,7 +11,7 @@ export default async function EvalsPage() {
   const { final, baseline } = await getPublic<Evals>("evals");
   return (
     <>
-      <PublicHeader link={["/", "Open Genie"]} />
+      <PublicHeader link={["/genie", "Open Genie"]} />
       <main>
         <PageBand art="ticket" title="How well does Genie do?">
           We send Genie the 40 requests of the dataset, and some of our own, each as a new user.

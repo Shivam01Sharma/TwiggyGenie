@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { GroupStart, PastGroups } from "@/components/group-start";
 import { PageHead } from "@/components/page";
-import { getMine, requireMe } from "@/lib/server";
+import { getMine, requireReady } from "@/lib/server";
 import type { GroupSummary } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Order together" };
 
 export default async function StartGroup() {
-  const me = await requireMe();
+  const me = await requireReady();
   const groups = (await getMine<GroupSummary[]>("groups")) ?? [];
   const open = groups.find((g) => g.status === "open");
   if (open) redirect(`/group/${open.id}`);

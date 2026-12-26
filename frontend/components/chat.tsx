@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
@@ -23,7 +22,7 @@ import {
   VoiceStatus,
 } from "./voice";
 
-const STARTERS = [
+export const STARTERS = [
   "Something spicy under ₹300",
   "Dinner that arrives within 35 minutes",
   "Kuch halka veg khana dikhao",
@@ -212,9 +211,6 @@ export function Chat({ name }: { name: string | null }) {
                 ))}
               </ul>
               <Suggestions onPick={send} />
-              <Link className="btn btn-quiet justify-self-start md:hidden" href="/group">
-                Order together with friends
-              </Link>
             </div>
           ) : (
             <ol className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">

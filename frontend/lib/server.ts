@@ -89,6 +89,13 @@ export async function requireMe(): Promise<Me> {
 export const needsSetup = ({ profile }: Me) =>
   !profile.city || !profile.address_text || !profile.diet;
 
+/** For the pages of the app: a signed-in user who has finished the setup. */
+export async function requireReady(): Promise<Me> {
+  const me = await requireMe();
+  if (needsSetup(me)) redirect("/onboarding");
+  return me;
+}
+
 /** The signed-in user's own data for a page, or null when there is no such thing. */
 export async function getMine<T>(path: string): Promise<T | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;

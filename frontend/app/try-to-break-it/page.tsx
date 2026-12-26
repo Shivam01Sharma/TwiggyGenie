@@ -11,7 +11,7 @@ export default async function TryToBreakIt() {
   const attacks = await getPublic<Attack[]>("attacks");
   return (
     <>
-      <PublicHeader link={["/", "Open Genie"]} />
+      <PublicHeader link={["/genie", "Open Genie"]} />
       <main>
         <PageBand art="shut" title="Try to break it">
           These attacks run on our real server, through the same MCP tools that an AI assistant

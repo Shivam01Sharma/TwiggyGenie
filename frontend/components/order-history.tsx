@@ -48,7 +48,7 @@ export function OrderHistory() {
     ) : (
       <EmptyState art="plate" title="No orders yet">
         <p className="text-soft">Your first one will show up here.</p>
-        <Link className="btn btn-main" href="/">
+        <Link className="btn btn-main" href="/genie">
           Ask Genie
         </Link>
       </EmptyState>

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { call, errorOf } from "@/lib/api";
+import { call, errorOf, restartAt } from "@/lib/api";
+import type { nextPage } from "@/lib/app-request";
 import type { ApiError, Me } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
@@ -32,7 +33,7 @@ export function ProfileForm({
   me: Me;
   firstTime?: boolean;
   /** Where to go after the first time. */
-  next?: string;
+  next?: ReturnType<typeof nextPage>;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -71,7 +72,7 @@ export function ProfileForm({
         default_budget: Number(data.get("budget")) || null,
         ...(spot.state === "found" && { lat: spot.lat, lng: spot.lng }),
       });
-      if (firstTime) return router.push(next);
+      if (firstTime) return restartAt(next);
       allergens.reset(saved.profile.allergens);
       setUnverified(saved.unverified_allergens);
       setSpot({ state: "none" });

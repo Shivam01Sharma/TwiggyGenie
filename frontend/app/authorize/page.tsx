@@ -14,7 +14,7 @@ function Stopped({ title, children }: { title: string; children: React.ReactNode
   return (
     <StatusPage art={<Art name="shut" className="w-44" />} title={title}>
       <p className="text-soft">{children}</p>
-      <Link className="btn btn-main self-start" href="/">
+      <Link className="btn btn-main self-start" href="/genie">
         Go to Genie
       </Link>
     </StatusPage>

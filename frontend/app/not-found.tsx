@@ -10,7 +10,7 @@ export default function NotFound() {
     <StatusPage art={<Art name="plate" className="w-44" />} title="This page is not on the menu">
       <p className="text-soft">The address may be mistyped, or the page has moved.</p>
       <Link className="btn btn-main self-start" href="/">
-        Back to Genie
+        Back to the start
       </Link>
     </StatusPage>
   );

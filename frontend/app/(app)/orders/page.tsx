@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderHistory } from "@/components/order-history";
 import { PageHead } from "@/components/page";
-import { requireMe } from "@/lib/server";
+import { requireReady } from "@/lib/server";
 
 export const metadata: Metadata = { title: "Orders" };
 
 export default async function Orders() {
-  await requireMe();
+  await requireReady();
   return (
     <main className="wrap page">
       <PageHead
