@@ -113,7 +113,7 @@ export function Attacks({ attacks }: { attacks: Attack[] }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button className="btn btn-main" disabled={busy} onClick={runAll}>
-          {all ? "Running all…" : `Run all ${attacks.length}`}
+          {all ? "Running all…" : `Run all ${attacks.length} attacks`}
         </button>
         <p role="status" className="min-h-6 font-semibold">
           {done.length > 0 &&
