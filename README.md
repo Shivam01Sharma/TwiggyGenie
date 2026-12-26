@@ -25,6 +25,8 @@ The second creates one eval user per task on that server and places small simula
 - **Voice:** speak in English or Hindi and hear the answers, where the browser supports it. What was heard
   is a draft to correct and send, and a spoken yes meets the same confirmation check as a typed one. Test
   it with [docs/voice-checklist.md](docs/voice-checklist.md)
+- **Forgotten password:** signup shows a one-time recovery code, and `/reset` takes it to set a new password.
+  No email is sent. A logged-in user can make a new code in the profile
 - **Ideas:** dishes for the hour in India and the weather (Open-Meteo), within the user's diet and allergies
 - **`/try-to-break-it`:** seven fixed attacks on the running server, each with a new test user, and the
   server's own answers. No login, and rate limited
