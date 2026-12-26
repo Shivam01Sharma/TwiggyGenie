@@ -175,23 +175,23 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
           {tokens?.map((token) => {
             const name = token.label === "session" ? "Logged-in browser" : token.label;
             return (
-            <li
-              key={token.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"
-            >
-              <span className="min-w-0">
-                <span className="block font-semibold wrap-anywhere">{name}</span>
-                <span className="text-base text-soft">Expires {day(token.expires_at)}</span>
-              </span>
-              <button
-                className="btn btn-alert"
-                disabled={busy}
-                aria-label={`Revoke ${name}`}
-                onClick={() => run(() => call(`tokens/${token.id}`, "DELETE"))}
+              <li
+                key={token.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"
               >
-                Revoke
-              </button>
-            </li>
+                <span className="min-w-0">
+                  <span className="block font-semibold wrap-anywhere">{name}</span>
+                  <span className="text-base text-soft">Expires {day(token.expires_at)}</span>
+                </span>
+                <button
+                  className="btn btn-alert"
+                  disabled={busy}
+                  aria-label={`Revoke ${name}`}
+                  onClick={() => run(() => call(`tokens/${token.id}`, "DELETE"))}
+                >
+                  Revoke
+                </button>
+              </li>
             );
           })}
         </ul>

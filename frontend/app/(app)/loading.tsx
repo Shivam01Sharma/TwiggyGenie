@@ -8,9 +8,7 @@ export default function Loading() {
       <p role="status" className="font-display text-2xl font-semibold">
         One moment…
       </p>
-      <p className="later text-soft">
-        The server is waking up. This can take about a minute.
-      </p>
+      <p className="later text-soft">The server is waking up. This can take about a minute.</p>
     </main>
   );
 }
