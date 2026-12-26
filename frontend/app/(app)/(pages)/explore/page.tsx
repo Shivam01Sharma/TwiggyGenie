@@ -75,7 +75,7 @@ export default async function Explore({ searchParams }: PageProps<"/explore">) {
           </p>
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-10">
             {restaurants.map((r) => (
-              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <li key={r.id} className="reveal grid grid-cols-[minmax(0,1fr)] gap-3">
                 <div>
                   <h2 className="heading wrap-anywhere">{r.name}</h2>
                   <p className="text-soft">

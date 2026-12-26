@@ -124,7 +124,7 @@ export function Attacks({ attacks }: { attacks: Attack[] }) {
         {attacks.map(({ id, title, attempt }) => {
           const state = states[id];
           return (
-            <li key={id} className="card grid min-w-0 gap-3">
+            <li key={id} className="reveal card grid min-w-0 gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 grow basis-72">
                   <h2 className="text-2xl">{title}</h2>

@@ -56,7 +56,7 @@ export function Landing() {
           className="wrap grid gap-7 py-14 md:grid-cols-3"
         >
           {STEPS.map(([art, title, text]) => (
-            <div key={art}>
+            <div key={art} className="reveal">
               {/* The ticket is narrower than the other drawings: line it up with the text. */}
               <Art name={art} className={`mb-2.5 w-36 ${art === "ticket" ? "-ml-7" : "-ml-2"}`} />
               <h2 className="heading mb-1.5">{title}</h2>
@@ -65,7 +65,7 @@ export function Landing() {
           ))}
         </section>
         <section className="bg-[#f0a12b] text-[#2a1b02]">
-          <div className="wrap grid items-center gap-8 py-14 md:grid-cols-[1fr_1.4fr]">
+          <div className="reveal wrap grid items-center gap-8 py-14 md:grid-cols-[1fr_1.4fr]">
             <h2 className="text-[clamp(1.9rem,4vw,2.9rem)] leading-tight">
               Your allergies are checked three times.
             </h2>
@@ -87,7 +87,7 @@ export function Landing() {
           className="wrap grid gap-5 pt-14 md:grid-cols-2"
         >
           {PROOF.map(([href, title, text, action]) => (
-            <div key={href} className="card flex flex-col items-start gap-2">
+            <div key={href} className="reveal card flex flex-col items-start gap-2">
               <h2 className="heading">{title}</h2>
               <p className="mb-3 text-soft">{text}</p>
               <Link className="btn btn-quiet mt-auto" href={href}>
@@ -96,7 +96,7 @@ export function Landing() {
             </div>
           ))}
         </section>
-        <section className="wrap py-14 text-center">
+        <section className="reveal wrap py-14 text-center">
           <h2 className="heading">Use Genie from your own assistant</h2>
           <p className="mx-auto mt-2.5 mb-5 max-w-[36em] text-soft">
             Connect an MCP client with your personal token and get the same eight ordering tools,

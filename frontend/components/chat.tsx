@@ -154,7 +154,7 @@ export function Chat({ name }: { name: string | null }) {
 
   return (
     <div data-fill className="grid min-h-0 w-full grow lg:grid-cols-[minmax(0,1fr)_23.5rem]">
-      <main className="flex min-h-0 flex-col">
+      <main className="page-in flex min-h-0 flex-col">
         <h1 className="sr-only">Chat with Genie</h1>
         <p className="sr-only" aria-live="polite">
           {spoken}

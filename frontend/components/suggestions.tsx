@@ -42,7 +42,7 @@ export function Suggestions({ onPick }: { onPick: (message: string) => void }) {
 export function Ideas({ found, onPick }: { found: Found; onPick: (message: string) => void }) {
   if (!found.ideas.length) return null;
   return (
-    <section aria-labelledby="ideas" className="grid gap-3">
+    <section aria-labelledby="ideas" className="reveal grid gap-3">
       <div>
         <h2 id="ideas" className="heading">
           {MEALS[found.meal]} in {found.city}

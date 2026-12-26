@@ -62,7 +62,7 @@ export function OrderHistory() {
             <OrderCard order={order} />
           </li>
         ) : (
-          <li key={order.id} className="min-w-0">
+          <li key={order.id} className="reveal min-w-0">
             <PastOrder order={order} />
           </li>
         ),
