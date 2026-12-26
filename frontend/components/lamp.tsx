@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, errorOf, pageError } from "@/lib/api";
 import { dishArt } from "@/lib/art";
 import { allergenName, rupees, withCommas } from "@/lib/format";
 import { foundDish } from "@/lib/found";
+import { calm, skipMotion } from "@/lib/motion";
 import type { ApiError, Wish } from "@/lib/types";
 import { Art, DishArt } from "./art/art";
 import { Problem, Spice, VegMark } from "./bits";
@@ -17,6 +18,10 @@ import { useAdd } from "./use-add";
 const RUB_PX = 240; // this much rubbing wakes the genie
 const MOST = 1000;
 const LEAST = 100;
+// Out of the spout: where each puff drifts to, its size, and when it leaves.
+const PUFFS = [
+  [-4, 9, 0], [10, 12, 70], [-12, 13, 140], [16, 15, 210], [2, 17, 280], [24, 14, 350],
+] as const;
 
 /** Rub or press the lamp for one safe dish. The server chooses it; nothing is ordered. */
 export function Lamp({ usualBudget }: { usualBudget: number | null }) {
@@ -24,8 +29,22 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
   const [wish, setWish] = useState<Wish | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [smoke, setSmoke] = useState(0); // counts up, so that every wish has fresh smoke
   const seen = useRef<string[]>([]);
+  const granted = useRef<HTMLDivElement>(null);
   const rub = useRef({ way: 0, x: 0, y: 0, done: false });
+
+  // On a phone the dish appears below the lamp, so it is brought into view.
+  useEffect(() => {
+    if (!smoke) return;
+    const still = calm();
+    const timer = setTimeout(
+      () =>
+        granted.current?.scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" }),
+      still ? 0 : 700, // the smoke first
+    );
+    return () => clearTimeout(timer);
+  }, [smoke]);
 
   async function ask() {
     if (busy) return;
@@ -38,6 +57,7 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
       if (found.started_over) seen.current = [];
       if (found.dish) seen.current = [...seen.current, found.dish.id].slice(-60);
       setWish(found);
+      if (found.dish) setSmoke((n) => n + 1);
     } catch (caught) {
       setError(pageError(errorOf(caught)));
     } finally {
@@ -49,6 +69,10 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
     <section
       aria-labelledby="lamp-title"
       className="card grid grid-cols-[minmax(0,1fr)] items-center gap-6 md:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10"
+      onPointerDown={(e) => skipMotion(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") skipMotion(e.currentTarget);
+      }}
     >
       <div className="grid gap-3">
         <h2 id="lamp-title" className="heading">
@@ -78,7 +102,8 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
             rub.current.done = false;
           }}
         >
-          <Art name="lamp" className="w-44" />
+          <Art name="lamp" className={`w-44 ${busy ? "lamp-busy" : ""}`} />
+          {smoke > 0 && <Smoke key={smoke} />}
         </button>
         <RangeField
           label="Budget"
@@ -90,7 +115,7 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
           onChange={setBudget}
         />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div ref={granted} className="grid scroll-mb-40 grid-cols-[minmax(0,1fr)] gap-3">
         <div role="status" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           {wish?.dish ? (
             <Granted key={wish.dish.id} wish={wish} dish={wish.dish} />
@@ -110,6 +135,27 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
   );
 }
 
+function Smoke() {
+  return (
+    <svg
+      viewBox="-64 -60 128 120"
+      className="pointer-events-none absolute bottom-3 w-44 overflow-visible"
+      aria-hidden="true"
+    >
+      {PUFFS.map(([drift, size, wait]) => (
+        <circle
+          key={wait}
+          className="lamp-puff"
+          cx="-62"
+          cy="-22"
+          r={size}
+          style={{ "--drift": `${drift + 40}px`, animationDelay: `${wait}ms` } as React.CSSProperties}
+        />
+      ))}
+    </svg>
+  );
+}
+
 function NothingFits({ wish }: { wish: Wish }) {
   return (
     <p className="max-w-prose text-lg">
@@ -123,7 +169,7 @@ function NothingFits({ wish }: { wish: Wish }) {
 function Granted({ wish, dish }: { wish: Wish; dish: NonNullable<Wish["dish"]> }) {
   const { restaurant } = dish;
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <div className="wish-in flex flex-col gap-4 sm:flex-row sm:items-start">
       <div
         data-wish-picture
         className="dish-pic grid h-32 shrink-0 place-items-center overflow-hidden rounded-2xl sm:size-40"

@@ -5,6 +5,17 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 /** The visitor asked their system for less movement. */
 export const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Jumps to the end of every short animation inside, for whoever does not want to wait. */
+export function skipMotion(inside: Element): void {
+  for (const animation of inside.getAnimations({ subtree: true })) {
+    const { endTime } = animation.effect?.getComputedTiming() ?? {};
+    // Endless ones have no end, and those tied to scrolling are not ours to finish.
+    if (animation.timeline === document.timeline && Number.isFinite(Number(endTime))) {
+      animation.finish();
+    }
+  }
+}
+
 export function useOnScreen(ref: RefObject<Element | null>): boolean {
   const [seen, setSeen] = useState(false);
   useEffect(() => {

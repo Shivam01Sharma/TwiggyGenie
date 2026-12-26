@@ -325,6 +325,41 @@
   }
 }
 
+/* --- The lamp: it rocks while it works, then smoke rises and the dish comes out of it --- */
+.lamp-busy {
+  transform-origin: 50% 90%;
+  animation: rock 0.16s ease-in-out infinite alternate;
+}
+.lamp-puff {
+  fill: var(--saffron);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lamp-puff 1.3s ease-out;
+}
+@keyframes lamp-puff {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    transform: translate(var(--drift), -78px) scale(1.6);
+    opacity: 0;
+  }
+}
+.wish-in {
+  animation: wish-in 0.5s 0.25s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+@keyframes wish-in {
+  from {
+    transform: translateY(26px) scale(0.92);
+    opacity: 0;
+  }
+}
+
 /* --- Dish cards --- */
 .deal {
   animation: deal 0.62s ease-out backwards;
