@@ -10,7 +10,7 @@ import { Notices } from "./bits";
 const MEALS: Record<Found["meal"], string> = {
   breakfast: "Breakfast ideas",
   lunch: "Lunch ideas",
-  snack: "Snacks for now",
+  snack: "Snack ideas",
   dinner: "Dinner ideas",
   late: "Late-night ideas",
 };
