@@ -7,8 +7,7 @@ import { Allergens, Notices, Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
 import { CountingTotal } from "./motion";
 import { PREVIEW } from "./preview-card";
-
-const MAX_QUANTITY = 50; // the API's own range; it checks again
+import { Stepper } from "./stepper";
 
 export function CartPanel({ onReview }: { onReview?: () => void }) {
   const { cart, cartBusy, cartError, streaming, setQuantity } = useGenie();
@@ -64,30 +63,13 @@ export function CartPanel({ onReview }: { onReview?: () => void }) {
             </div>
             <div className="col-span-2 mt-2 grid gap-2">
               <Notices list={item.blocked_reasons} />
-              <div
-                className="flex items-center gap-1"
-                role="group"
-                aria-label={`Quantity of ${item.name}`}
-              >
-                <button
-                  className="btn btn-quiet w-11 px-0 text-xl"
-                  disabled={locked}
-                  aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}
-                  onClick={() => setQuantity(item.dish_id, item.quantity - 1)}
-                >
-                  −
-                </button>
-                <span className="w-10 text-center font-semibold tabular-nums" aria-live="polite">
-                  {item.quantity}
-                </span>
-                <button
-                  className="btn btn-quiet w-11 px-0 text-xl"
-                  disabled={locked || item.quantity >= MAX_QUANTITY}
-                  aria-label={`One more ${item.name}`}
-                  onClick={() => setQuantity(item.dish_id, item.quantity + 1)}
-                >
-                  +
-                </button>
+              <div className="flex items-center">
+                <Stepper
+                  name={item.name}
+                  quantity={item.quantity}
+                  busy={locked}
+                  onSet={(next) => setQuantity(item.dish_id, next)}
+                />
                 <button
                   className="btn ml-auto text-soft underline underline-offset-4"
                   disabled={locked}

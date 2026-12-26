@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { dishArt } from "@/lib/art";
 import { allergenName, count, rupees } from "@/lib/format";
 import type { GroupMember, Menu, MenuDish } from "@/lib/types";
 import { inWords } from "@/lib/use-group";
 import { DishArt } from "./art/art";
 import { Bowl, Spice, VegMark } from "./bits";
-
-const MAX_QUANTITY = 50; // the API's own range; it checks again
+import { AddOrStep } from "./stepper";
 
 /**
  * The restaurant's menu for one person. What they may not have is listed below with the reason;
@@ -122,20 +121,6 @@ function Card({
   shut: boolean;
   onSet: (dish: MenuDish, quantity: number) => void;
 }) {
-  // Add turns into − and +. Keep keyboard users on the dish.
-  const buttons = useRef<HTMLDivElement>(null);
-  const pressed = useRef(false);
-  useEffect(() => {
-    if (!pressed.current || busy) return;
-    pressed.current = false;
-    if (document.activeElement === document.body) {
-      buttons.current?.querySelector<HTMLElement>("button:last-child")?.focus();
-    }
-  }, [quantity, busy]);
-  const set = (next: number) => {
-    pressed.current = true;
-    onSet(dish, next);
-  };
   return (
     <li
       className={`dish flex overflow-hidden rounded-[18px] border bg-card ${quantity ? "border-leaf" : "border-line"}`}
@@ -157,42 +142,17 @@ function Card({
         <p className="text-base leading-snug text-soft">
           {dish.allergens.map(allergenName).join(", ") || "No listed allergens"}
         </p>
-        <div ref={buttons} className="mt-auto flex items-center justify-between gap-2 pt-1">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <span className="font-display text-[1.4rem] font-semibold tabular-nums">
             {rupees(dish.price)}
           </span>
-          {quantity ? (
-            <div className="flex items-center" role="group" aria-label={`Quantity of ${dish.name}`}>
-              <button
-                className="btn btn-quiet w-11 px-0 text-xl"
-                aria-label={quantity === 1 ? `Remove ${dish.name}` : `One less ${dish.name}`}
-                disabled={busy}
-                onClick={() => set(quantity - 1)}
-              >
-                −
-              </button>
-              <span className="w-8 text-center font-semibold tabular-nums" aria-live="polite">
-                {quantity}
-              </span>
-              <button
-                className="btn btn-quiet w-11 px-0 text-xl"
-                aria-label={`One more ${dish.name}`}
-                disabled={busy || shut || quantity >= MAX_QUANTITY}
-                onClick={() => set(quantity + 1)}
-              >
-                +
-              </button>
-            </div>
-          ) : (
-            <button
-              className="btn btn-main"
-              aria-label={`Add ${dish.name}`}
-              disabled={busy || shut}
-              onClick={() => set(1)}
-            >
-              Add
-            </button>
-          )}
+          <AddOrStep
+            name={dish.name}
+            quantity={quantity}
+            busy={busy}
+            shut={shut}
+            onSet={(next) => onSet(dish, next)}
+          />
         </div>
       </div>
     </li>
