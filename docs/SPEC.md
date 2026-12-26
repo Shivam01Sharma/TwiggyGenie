@@ -24,6 +24,8 @@
 - `orders`, `order_items`: price and address snapshots, status, placed_at, cancelled_at, `confirmation_id` UNIQUE
 - `order_events`: order_id, status, at
 - `conversations`, `messages`: Genie history, per user
+- `favourites`: id, user_id, dish_id or restaurant_id (exactly one; unique per user), created_at, seen_open and reopened_at (restaurants only)
+- `notification_reads`: user_id, notification_id, read_at. Notifications themselves are never stored
 - `group_orders`: id, host_id, restaurant_id, cart_id (unique), order_id (unique, null until ordered), token_hash (SHA-256 of the link's secret), status(open|ordered|closed), version (+1 on every change to dishes or to somebody's rules), link_expires_at, link_revoked_at, created_at. One open group per host
 - `group_members`: id, group_id, name, is_host, diet, allergens[], token_hash (null for the host), joined_at. The host's diet and allergens stay empty here: they are read from the profile every time
 - `group_items`: group_id, member_id (this is who added it), dish_id, quantity. Unique (member_id, dish_id)
@@ -77,6 +79,14 @@
 - **Privacy:** friends see names, dishes, shares and the total. They never see the address, the order id, the ETA, the budget, or why somebody else's dish is blocked. Names typed by friends never reach Genie or MCP
 - Group orders do not count as the host's "usual"
 
+**Deals:** the menus have no discounts, so none is claimed. The usual price of a dish is the median of all prices in the city for exactly that name, size included, closed restaurants too, rounded down. It needs at least 3 prices. A deal costs at least ₹10 and 10% less. Only dishes that pass the user's rules, from open restaurants, are listed. A saving is information: no price, total or bill changes.
+
+**Favourites:** at most 200 per user, private to that user. A favourite is only a bookmark: diet, allergies, opening and the city are checked at every look and again by the cart.
+
+**Notifications:** worked out from real data, for 7 days. An order has one entry with its latest status, which is unread again when the status changes. A favourite restaurant gives an entry when it was seen closed and is open now; this is noticed when the list is read. Favourites that are simply open are listed without being counted.
+
+**Order again:** puts the dishes of an own order into the cart with today's prices and rules, and names changed prices and dishes that were left out as unsafe. It never orders: the bill and the yes are still needed. A cart that holds something is only emptied with `replace_cart=true` (else CART_NOT_EMPTY). A closed restaurant, another city or no safe dish at all leaves the cart as it was.
+
 ## 4. HTTP API
 - `POST /api/auth/signup|login|logout`, `GET /api/me`, `PUT /api/profile`, `POST|GET|DELETE /api/tokens`
 - `POST /api/eval/token` body `{"diet","allergens","city","budget"}` → `{"token":"..."}`. Always a fresh user. No auth. Only diet is required. Defaults when a field is left out or null: city Bengaluru (home of R001 and D0001), no allergens, no usual budget. Common names are accepted (vegetarian, non-vegetarian, vegan, Bangalore, Bombay, Madras); any other diet or city → 422. An unknown allergen is kept and shown in `unverified_allergens` of `GET /api/me`. An unknown field that looks like one of the four ("allergies", "town") → 422 naming the right one; other extra fields are ignored
@@ -89,6 +99,12 @@
 - `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
 - `GET /api/explore/restaurants` and `GET /api/explore/dishes` list everything in the user's own city for looking around by hand, also what cannot be ordered: closed restaurants have `is_open` false, and dishes that break a rule carry `safe_for_you` false and `blocked_reasons`. Filters: `query` (words match from their first letters), `cuisine`, `veg_only`, `max_price`, `min_rating` (of the restaurant or the dish, whichever is listed), `max_eta_minutes`, `min_spice`, `max_spice`, `open_now`; `sort` rating (default), time or price. What cannot be ordered now comes last. Dishes come in pages (`page`, `limit` 24, at most 60). Both answers carry `counts` of the two lists. Not an MCP tool
 - `GET /api/suggestions` → up to 3 dish ideas for an empty chat, from the time in India and the Open-Meteo weather in the user's city (kept for 30 minutes; if it fails or takes over 2 seconds, `weather` is null and the time alone decides). Every idea is on the menu of an open restaurant in the user's city and passes the same diet and allergy rules as a search
+- `GET /api/home` → everything of the home page: `meal`, `weather`, `picks` for this hour and weather, `usual` (delivered at least twice) and `again` (other delivered orders) checked for today, `deals`, `restaurants`, `favourite_dishes`, `favourite_restaurants`. Group orders are left out of `usual` and `again`
+- `GET /api/deals?budget=` → `deals` (biggest saving first), `top_rated` (up to ₹200), `fast` (within 30 minutes), `best_value` (deals within the budget rated 4 or higher, biggest share saved first), and `how` in words. Every dish has `usual_price`, `saving` and `prices_compared`. A dish name appears once per list. The budget is the one asked for, else the usual budget, else ₹300
+- `GET /api/favourites`, `GET /api/favourites/ids`, `PUT|DELETE /api/favourites/{dishes|restaurants}/{id}` (both safe to repeat)
+- `GET /api/notifications` → `{unread, notifications, open_now}`; `POST /api/notifications/read` `{ids}`, null for all. Ids that are not in the user's own list are ignored
+- `POST /api/orders/{id}/reorder` `{replace_cart?}` → `{cart, price_changes, left_out}`
+- The five above are for the web app. They are not MCP tools
 - `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
 - Unknown input fields (an address, an override) are rejected with INVALID_INPUT. Business errors are 409, NOT_FOUND 404
 - Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, VEGAN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes
