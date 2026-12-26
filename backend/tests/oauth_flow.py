@@ -89,7 +89,7 @@ def connect(client, session, app=None):
 
 
 def mcp_status(client, token):
-    """200 or 401. Needs the client inside `with`, because /mcp starts with the app."""
+    """200 or 401. Needs the `running` client, because /mcp starts with the app."""
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     headers = {**bearer(token), "Accept": "application/json"}
     return client.post("/mcp", json=body, headers=headers).status_code

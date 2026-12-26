@@ -4,12 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from app.config import get_settings
 from app.db import utcnow
-from app.main import app
 from app.models import OAuthGrant, OAuthRequest, OAuthToken
 from app.services.auth import hash_token
 from tests.oauth_flow import (
@@ -41,12 +39,6 @@ def oauth_on(monkeypatch):
     yield
     monkeypatch.undo()
     get_settings.cache_clear()
-
-
-@pytest.fixture(scope="module")
-def running():
-    with TestClient(app) as client:
-        yield client
 
 
 def new_code(client, app_id, session=None, **changes):

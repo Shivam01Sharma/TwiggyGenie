@@ -17,6 +17,7 @@ if PG_SCHEMA:
 else:
     os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp.name).as_posix()}/test.db"
 
+import httpx  # noqa: E402
 import pytest  # noqa: E402
 import uvicorn  # noqa: E402
 from alembic import command  # noqa: E402
@@ -94,6 +95,13 @@ def live_server(database):
     yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
     server.should_exit = True
     thread.join(timeout=15)
+
+
+@pytest.fixture
+def running(live_server):
+    """A client for tests that need /mcp. Starting the app a second time would stop it for both."""
+    with httpx.Client(base_url=live_server, timeout=60) as http:
+        yield http
 
 
 @pytest.fixture(autouse=True)

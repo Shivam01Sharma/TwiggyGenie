@@ -4,13 +4,11 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from app.config import Settings, get_settings
 from app.db import utcnow
-from app.main import app
 from app.models import OAuthClient, OAuthGrant, OAuthRequest, OAuthToken
 from tests.oauth_flow import (
     API,
@@ -170,13 +168,6 @@ def test_unused_apps_are_forgotten(client, db):
     db.commit()
     register(client)
     assert db.get(OAuthClient, ids[0]) is None and db.get(OAuthClient, ids[1])
-
-
-@pytest.fixture(scope="module")
-def running():
-    """The app with /mcp started."""
-    with TestClient(app) as client:
-        yield client
 
 
 def test_from_the_address_to_a_tool_list(running, db):
