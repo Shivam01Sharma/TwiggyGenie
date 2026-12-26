@@ -43,14 +43,18 @@ export function Bowl({ busy = false, className = "" }: { busy?: boolean; classNa
 export function StatusPage({
   art,
   title,
+  className = "",
   children,
 }: {
   art: React.ReactNode;
   title: string;
+  className?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
+    <main
+      className={`mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6 ${className}`}
+    >
       <Logo />
       <div className="my-2">{art}</div>
       <h1 className="text-4xl">{title}</h1>

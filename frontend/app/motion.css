@@ -344,6 +344,10 @@
   transform: none;
 }
 
+/* A waiting page that a fast answer never shows. Only a delay, so reduced motion keeps it. */
+.soon {
+  animation: later 0.2s 0.5s backwards;
+}
 /* A line that only appears when waiting takes long. */
 .later {
   animation: later 0.4s 4s backwards;
@@ -364,5 +368,12 @@
   }
   .wisp {
     opacity: 0.5;
+  }
+  .soon,
+  .later {
+    animation: later 1ms 0.5s backwards !important;
+  }
+  .later {
+    animation-delay: 4s !important;
   }
 }
