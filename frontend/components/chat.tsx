@@ -290,7 +290,7 @@ export function Chat({ name }: { name: string | null }) {
                 </button>
               )}
             </form>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="-mb-1 flex flex-wrap items-center gap-x-4">
               {canListen && (
                 <LanguageChoice
                   value={language}
@@ -311,14 +311,14 @@ export function Chat({ name }: { name: string | null }) {
               )}
               {messages.length > 0 && (
                 <button
-                  className="ml-auto min-h-8 text-base text-soft underline underline-offset-4"
+                  className="ml-auto min-h-11 text-base text-soft underline underline-offset-4"
                   onClick={() => {
                     hush();
                     newChat();
                     input.current?.focus();
                   }}
                 >
-                  Start a new chat
+                  New chat
                 </button>
               )}
             </div>

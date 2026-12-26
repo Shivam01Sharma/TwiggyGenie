@@ -55,9 +55,9 @@ export function LanguageChoice({
 }) {
   return (
     <label className="flex items-center gap-1.5 text-base text-soft">
-      I speak
+      <span className="max-sm:sr-only">I speak</span>
       <select
-        className="min-h-9 rounded-lg border border-field bg-card px-2 text-ink"
+        className="min-h-11 rounded-lg border border-field bg-card px-2 text-ink"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -95,7 +95,7 @@ export function MuteButton({ aloud, onClick }: { aloud: boolean; onClick: () => 
   return (
     <button
       type="button"
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1 text-base text-soft hover:text-ink"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-base text-soft hover:text-ink"
       onClick={onClick}
     >
       <svg
@@ -113,7 +113,8 @@ export function MuteButton({ aloud, onClick }: { aloud: boolean; onClick: () => 
           d={aloud ? "M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" : "M16 9.500l5 5m0-5l-5 5"}
         />
       </svg>
-      {aloud ? "Mute replies" : "Read replies aloud"}
+      {aloud ? "Mute" : "Read aloud"}
+      <span className="sr-only"> replies</span>
     </button>
   );
 }
@@ -158,7 +159,7 @@ export function VoiceStatus({ state, onStop }: { state: VoiceState; onStop: () =
         )}
       </div>
       {talking && (
-        <button type="button" className="btn btn-quiet min-h-9 shrink-0 py-1" onClick={onStop}>
+        <button type="button" className="btn btn-quiet shrink-0" onClick={onStop}>
           {state === "listening" ? "Stop" : "Stop speaking"}
         </button>
       )}
