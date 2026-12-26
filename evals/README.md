@@ -8,6 +8,7 @@ In `backend/`, with the `LLM_*` settings in `.env`:
 ```powershell
 uv run python ../evals/run.py                       # the 40 dataset intents
 uv run python ../evals/run.py --suite all --readme final   # with our own cases, into the README
+uv run python ../evals/run.py --suite new           # ten chats Genie had never seen (new_chats.json)
 uv run python ../evals/run.py --ids 1 8 above-2000  # selected cases
 uv run python ../evals/run.py --limit 5 --repeat 3 --model <model>
 uv run python ../evals/run.py --resume <results file>

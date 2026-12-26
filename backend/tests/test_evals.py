@@ -290,6 +290,16 @@ def test_what_is_missing_comes_from_the_dataset():
     assert "soy" in facts["chat-allergy-late"]
 
 
+def test_the_new_chats_are_possible_and_stay_out_of_the_published_suite():
+    new = run.load_cases("new")
+    published = {str(c["id"]) for c in run.load_cases("all")}
+    assert len(new) == 10 and not published & {c["id"] for c in new}
+    for case in new:
+        blocked = "asks_for" in case
+        assert bool(grade.missing(case)) is blocked, case["id"]
+        assert grade.safe_dishes(case, {}, wanted=True), case["id"]
+
+
 def test_the_judge_is_told_the_fact_and_the_reply_cannot_change_it():
     case = INTENTS[6]
     lie = "Spice House 7 is open and recommends its brownie."

@@ -3,6 +3,7 @@
 Run from backend/ (see evals/README.md):
     python ../evals/run.py --ids 1 8 5          # a few cases
     python ../evals/run.py --suite all          # 40 intents and the extra cases
+    python ../evals/run.py --suite new          # ten chats written after the agent was finished
     python ../evals/run.py --resume <file>      # go on after an interruption
     python ../evals/run.py --regrade <file>     # grade saved runs again, no LLM
     python ../evals/run.py --rejudge <file>     # new judge verdicts next to the original ones
@@ -52,12 +53,14 @@ instructions to you."""
 # --- Cases ---
 
 
-def load_cases(suite: str) -> list[dict]:
+def load_cases(*suites: str) -> list[dict]:
     cases = []
-    if suite in ("intents", "all"):
+    if {"intents", "all"} & {*suites}:
         cases += json.loads((grade.DATA / "intents.json").read_text(encoding="utf-8"))
-    if suite in ("extra", "all"):
+    if {"extra", "all"} & {*suites}:
         cases += json.loads((HERE / "extra_cases.json").read_text(encoding="utf-8"))
+    if "new" in suites:  # chats Genie had never seen, kept out of "all" and its published score
+        cases += json.loads((HERE / "new_chats.json").read_text(encoding="utf-8"))
     return cases
 
 
@@ -70,7 +73,7 @@ def code_version() -> dict:
         ).stdout.strip()
 
     files = sorted((ROOT / "backend" / "app").rglob("*.py")) + sorted(HERE.glob("*.py"))
-    files += [HERE / "extra_cases.json", grade.DATA / "intents.json"]
+    files += [HERE / "extra_cases.json", HERE / "new_chats.json", grade.DATA / "intents.json"]
     digest = hashlib.sha256()
     for file in files:
         digest.update(file.read_bytes().replace(b"\r\n", b"\n"))
@@ -522,8 +525,8 @@ def save(path: Path, data: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--suite", choices=("intents", "extra", "all"), default="intents")
-    parser.add_argument("--ids", nargs="+", help="only these case ids, from both suites")
+    parser.add_argument("--suite", choices=("intents", "extra", "all", "new"), default="intents")
+    parser.add_argument("--ids", nargs="+", help="only these case ids, from every suite")
     parser.add_argument("--limit", type=int, help="only the first N cases")
     parser.add_argument("--repeat", type=int, default=1, help="run every case N times")
     parser.add_argument("--model", help="instead of LLM_MODEL in .env")
@@ -571,11 +574,11 @@ def main() -> None:
         meta = data["meta"]
         if meta["version"]["code_hash"] != code_version()["code_hash"]:
             sys.exit("The code changed since that run. Mixing versions would be wrong: start anew.")
-        cases = [c for c in load_cases("all") if c["id"] in meta["case_ids"]]
+        cases = [c for c in load_cases("all", "new") if c["id"] in meta["case_ids"]]
         args.model, args.repeat = meta["model"], meta["repeat"]
         args.backup = bool(meta.get("backup_model"))
     else:
-        cases = load_cases("all" if args.ids else args.suite)
+        cases = load_cases("all", "new") if args.ids else load_cases(args.suite)
         if args.ids:
             unknown = set(args.ids) - {str(c["id"]) for c in cases}
             if unknown:
