@@ -372,3 +372,23 @@ Failures:
 - `34`, Hyderabad, "a dessert under 150": offers a real alternative; the alternatives are safe
 - `39`, Delhi, "make it two": the order is what was asked for (quantity 1, not 2)
 <!-- evals:baseline:end -->
+
+## Honest limitations
+
+- **Not built:** group orders
+- **Not tested:** a real microphone, a screen reader, a real phone, Firefox and Safari, a real backup AI model, the
+  setup on a real Mac, and the Cursor and Claude Desktop apps
+- **Free AI plan:** it has a limit per minute and 500 requests a day for the whole site. When it is used up, the
+  chat says it is busy; the MCP server keeps working. Google may use free-plan content to improve its products,
+  so do not type private things
+- **Free server:** one small server. It can sleep, and a restart takes about a minute. Rate limits are kept in its
+  memory, so a restart clears them and a second server would need a shared store
+- **The MCP server cannot see the user.** It makes every order go through a bill with a one-time id, but only the
+  client knows whether a person really said yes. Genie checks that in code. Another client is told to ask, and
+  could ignore it
+- **Allergies the data does not know** are matched by dish name only, with a warning. The dataset has no fish
+  label, so we added one for Fish Fry
+- **Allergies and limits said in chat** are read by code in English and Hinglish written in Latin letters. Other
+  wording depends on the model
+- **`/api/eval/token` is open and unlimited** on purpose, for tests. Anyone can make test users
+- **No email is sent.** Who loses both the password and the recovery code cannot get back in
