@@ -33,8 +33,9 @@ export async function request(
   if (response.status === 401 && path.startsWith("/api/backend/")) {
     restartAt("/login?expired=1");
   }
-  const body: ApiError = await response.json().catch(() => OFFLINE);
-  throw new RequestFailed(body, response.status);
+  // The host in front of the app may answer with an error of its own shape.
+  const body = await response.json().catch(() => null);
+  throw new RequestFailed(typeof body?.message === "string" ? body : OFFLINE, response.status);
 }
 
 export async function call<T>(path: string, method = "GET", json?: unknown): Promise<T> {
