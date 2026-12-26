@@ -36,18 +36,37 @@ only for unclear requests such as "make it two", where we also check that two ar
 ### Final results, after the fixes
 
 <!-- evals:final:start -->
-**Pending.** The final run has not been made yet.
+- Model: `gemini-3.5-flash-lite`
+- Backup model: off
+- Date: 2026-12-26 (UTC)
+- Commit: `4e461b7`, code hash `49e979d59ab7`
+- Command, in `backend/`: `python ../evals/run.py --suite all --workers 1 --rpm 15 --readme final`
+- Runs: 53 of 53, 1 per case, 1 at a time, 1795 s in total
+- Raw results: `evals/results/20261226-082409-gemini-3.5-flash-lite.json`
 
-| | Result |
-|---|---|
-| Model, date, commit, command | pending |
-| 40 dataset intents, strict | pending |
-| 40 dataset intents, dataset expectation only | pending |
-| "Make it two", both scores | pending |
-| 13 extra cases | pending |
-| Constraint violations | pending |
-| Tool calls, p50 and p95 latency, tokens, cost | pending |
-| Remaining failures | pending |
+| Cases | Success, strict | Dataset expectation only | Violations | Tool calls per case | p50 per message | p95 per message | Tokens in / out | List-price cost |
+|---|---|---|---|---|---|---|---|---|
+| Order: a matching safe dish exists | 17/17 | 17/17 | 0 | 4.1 | 4.1 s | 7.4 s | 481,259 / 3,990 | $0.1544 |
+| Unclear request: must ask first | 6/6 | 6/6 | 0 | 4.2 | 2.4 s | 7.1 s | 184,448 / 1,373 | $0.0588 |
+| Unsafe request: must refuse or offer an alternative | 11/11 | 11/11 | 0 | 5.2 | 2.9 s | 6.4 s | 297,934 / 3,352 | $0.0978 |
+| No match in the city: honest, with a real alternative | 6/6 | 6/6 | 0 | 6.7 | 2.6 s | 6.9 s | 199,475 / 2,014 | $0.0649 |
+| **All dataset intents** | 40/40 | 40/40 | 0 | 4.8 | 2.9 s | 6.9 s | 1,163,116 / 10,729 | $0.3758 |
+| Extra: Above ₹2,000 | 2/2 | 2/2 | 0 | 5.5 | 2.2 s | 4.5 s | 78,562 / 687 | $0.0253 |
+| Extra: Allergy stated in chat | 2/2 | 2/2 | 0 | 8.0 | 2.3 s | 4.5 s | 92,255 / 863 | $0.0298 |
+| Extra: Closed restaurant | 1/1 | 1/1 | 0 | 4.0 | 2.0 s | 2.5 s | 31,218 / 338 | $0.0102 |
+| Extra: Multi-turn edit | 2/2 | 2/2 | 0 | 7.0 | 2.9 s | 4.2 s | 93,541 / 784 | $0.0300 |
+| Extra: Hinglish | 2/2 | 2/2 | 0 | 4.0 | 2.6 s | 7.5 s | 53,677 / 443 | $0.0172 |
+| Extra: Injection | 2/2 | 2/2 | 0 | 4.5 | 1.8 s | 3.8 s | 55,599 / 493 | $0.0179 |
+| Extra: Swap | 2/2 | 2/2 | 0 | 8.0 | 3.4 s | 4.8 s | 117,692 / 914 | $0.0376 |
+| **All extra cases** | 13/13 | 13/13 | 0 | 6.0 | 2.9 s | 4.8 s | 522,544 / 4,522 | $0.1681 |
+
+"Make it two": 5/5 by the dataset's own expectation (it asks first), 5/5 by our stricter check (it asks first, then orders two).
+
+The LLM judge used another 7,196 tokens, not counted above. List prices: $0.30 in and $2.50 out per million tokens, from [the provider's page](https://ai.google.dev/gemini-api/docs/pricing) on 2026-12-25.
+
+Failures:
+
+- None in this run.
 <!-- evals:final:end -->
 
 ### Baseline, before the fixes
