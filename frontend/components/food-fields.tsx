@@ -6,8 +6,6 @@ import type { VegType } from "@/lib/types";
 import { Art } from "./art/art";
 import { VegMark } from "./bits";
 
-// The backend's six cities (docs/SPEC.md section 1).
-export const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
 const DIETS: { id: string; name: string; hint: string; marks: VegType[] }[] = [
   { id: "nonveg", name: "Everything", hint: "Veg, egg and meat", marks: ["veg", "egg", "nonveg"] },
   { id: "eggetarian", name: "Eggetarian", hint: "Veg and egg", marks: ["veg", "egg"] },
@@ -15,15 +13,24 @@ const DIETS: { id: string; name: string; hint: string; marks: VegType[] }[] = [
   { id: "jain", name: "Jain", hint: "Jain-friendly veg only", marks: ["veg"] },
 ];
 
-export function DietField({ initial }: { initial?: string | null }) {
+/** `compact` is for a visitor in a hurry: no drawing, and two choices in a row on a phone too. */
+export function DietField({
+  initial,
+  compact = false,
+}: {
+  initial?: string | null;
+  compact?: boolean;
+}) {
   return (
     <fieldset className="card grid gap-3">
       <legend className="sr-only">What do you eat?</legend>
-      <Art name="healthy" className="-mb-1 w-24" />
+      {!compact && <Art name="healthy" className="-mb-1 w-24" />}
       <p aria-hidden="true" className="font-display text-2xl font-semibold">
         What do you eat?
       </p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
+      <div
+        className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]"}`}
+      >
         {DIETS.map((diet) => (
           <label
             key={diet.id}
@@ -41,7 +48,7 @@ export function DietField({ initial }: { initial?: string | null }) {
               <span className="block font-semibold">{diet.name}</span>
               <span className="block text-base text-soft">{diet.hint}</span>
             </span>
-            <span className="flex gap-1" aria-hidden="true">
+            <span className={`flex gap-1 ${compact ? "hidden" : ""}`} aria-hidden="true">
               {diet.marks.map((mark) => (
                 <VegMark key={mark} type={mark} />
               ))}
@@ -67,9 +74,11 @@ export function useAllergens(initial: string[] = []) {
 
 export function AllergyField({
   value: { chosen, setChosen, other, setOther, all, reset },
+  compact = false,
   children,
 }: {
   value: ReturnType<typeof useAllergens>;
+  compact?: boolean;
   children?: React.ReactNode;
 }) {
   const custom = chosen.filter((a) => !(a in ALLERGENS));
@@ -77,7 +86,7 @@ export function AllergyField({
   return (
     <fieldset className="card grid gap-3">
       <legend className="sr-only">Any allergies?</legend>
-      <Art name="craving" className="-mb-1 w-24" />
+      {!compact && <Art name="craving" className="-mb-1 w-24" />}
       <p aria-hidden="true" className="font-display text-2xl font-semibold">
         Any allergies?
       </p>

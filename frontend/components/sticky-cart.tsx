@@ -15,7 +15,7 @@ export function StickyCart() {
       data-cart
       role="region"
       aria-label="Your cart"
-      className="cart-dock sticky z-10 mx-auto grid w-full max-w-xl gap-1.5 rounded-2xl border border-leaf bg-card p-1.5"
+      className="cart-dock sticky z-10 mx-auto grid w-full grid-cols-[minmax(0,1fr)] max-w-xl gap-1.5 rounded-2xl border border-leaf bg-card p-1.5"
     >
       <Problem error={cartError && pageError(cartError)} />
       <div className="flex items-center gap-2">

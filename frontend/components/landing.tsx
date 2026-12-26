@@ -42,11 +42,11 @@ export function Landing() {
       <PublicHeader link={["/login", "Log in"]} />
       <main>
         <PotHero>
-          <div className="mt-7 flex flex-wrap gap-2.5">
-            <Link className="btn bg-[#f0a12b] text-[#2a1b02] hover:opacity-90" href="/signup">
+          <div className="flex flex-wrap gap-2.5">
+            <Link className="btn bg-[#f0a12b] text-[#2a1b02] hover:opacity-90 max-sm:grow" href="/signup">
               Start ordering
             </Link>
-            <Link className="btn border-[#8fb39d] hover:bg-[#245f45]" href="/guest">
+            <Link className="btn border-[#8fb39d] hover:bg-[#245f45] max-sm:grow" href="/guest">
               Try without an account
             </Link>
           </div>

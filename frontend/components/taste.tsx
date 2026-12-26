@@ -27,7 +27,7 @@ export function TasteStory({ story }: { story: Taste }) {
 function Beginning() {
   return (
     <div className="card flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-      <Art name="chilli" className="w-28 shrink-0" />
+      <Art name="craving" className="-my-3 w-28 shrink-0" />
       <div className="grid justify-items-start gap-3">
         <p className="font-display text-2xl font-semibold">It starts with your first order</p>
         <p className="max-w-prose text-soft">

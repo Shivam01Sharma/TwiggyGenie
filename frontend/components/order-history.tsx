@@ -96,7 +96,7 @@ function PastOrders({ orders }: { orders: Order[] }) {
         {places.length > 1 && (
           <select
             aria-label="Restaurant"
-            className="btn btn-quiet max-w-full min-w-0 px-3"
+            className="btn btn-quiet field-sizing-content max-w-full min-w-0 px-3"
             value={place}
             onChange={(e) => setPlace(e.target.value)}
           >

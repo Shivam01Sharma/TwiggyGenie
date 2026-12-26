@@ -27,7 +27,7 @@ export function Toasts() {
           )}
           <button
             type="button"
-            className="btn shrink-0 px-2.5"
+            className="btn w-11 shrink-0 px-0"
             aria-label="Close message"
             onClick={() => dropToast(id)}
           >

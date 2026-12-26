@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { call, errorOf } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import { say } from "@/lib/toast";
 import type { FavouriteIds } from "@/lib/types";
 import { Icon } from "./icons";
@@ -61,15 +62,16 @@ export function Heart({
   className?: string;
 }) {
   const hearts = useContext(Context);
+  const ids = useHydrated() ? hearts?.ids : null;
   if (!hearts) return null;
-  const on = hearts.ids?.[kind].includes(id) ?? false;
+  const on = ids?.[kind].includes(id) ?? false;
   return (
     <button
       type="button"
       className={`heart absolute z-1 grid size-11 place-items-center ${className}`}
       aria-label={`${name}, favourite`}
       aria-pressed={on}
-      disabled={!hearts.ids}
+      disabled={!ids}
       onClick={() => void hearts.toggle(kind, id, !on)}
     >
       <span className="grid size-9 place-items-center rounded-full bg-card">

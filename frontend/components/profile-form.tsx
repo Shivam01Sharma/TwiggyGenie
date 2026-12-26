@@ -7,7 +7,8 @@ import type { nextPage } from "@/lib/app-request";
 import type { ApiError, Me } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
-import { AllergyField, CITIES, DietField, useAllergens } from "./food-fields";
+import { CityField } from "./city-field";
+import { AllergyField, DietField, useAllergens } from "./food-fields";
 
 type Spot = {
   state: "none" | "finding" | "found" | "denied" | "failed";
@@ -90,27 +91,15 @@ export function ProfileForm({
       <section className="card grid gap-4">
         <Art name="house" className="-mb-2 w-24" />
         <h2 className="text-2xl">Where should the food go?</h2>
-        <label className="grid gap-1">
-          <span className="font-semibold">City</span>
-          <select
-            className="field"
-            required
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              // The old street belongs to the old city; the backend drops it for the same reason.
-              if (city) setAddress("");
-              setSpot({ state: "none" });
-            }}
-          >
-            <option value="" disabled>
-              Choose a city
-            </option>
-            {CITIES.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
+        <CityField
+          value={city}
+          onChange={(next) => {
+            setCity(next);
+            // The old street belongs to the old city; the backend drops it for the same reason.
+            if (city) setAddress("");
+            setSpot({ state: "none" });
+          }}
+        />
         <label className="grid gap-1">
           <span className="font-semibold">Delivery address</span>
           <textarea

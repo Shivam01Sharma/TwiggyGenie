@@ -660,10 +660,10 @@ li:nth-child(even) > .visa {
     animation-range: entry 0 entry 8rem;
   }
 }
+/* No fading: whatever stands at the lower edge of the screen has to be readable. */
 @keyframes reveal {
   from {
     transform: translateY(24px);
-    opacity: 0;
   }
 }
 .skeleton {

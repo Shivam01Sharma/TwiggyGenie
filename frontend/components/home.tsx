@@ -6,15 +6,21 @@ import type { OrderAgain } from "@/lib/types";
 import { Art } from "./art/art";
 import { STARTERS } from "./chat";
 import { useGenie } from "./genie-provider";
-import { OrderCard } from "./order-card";
+import { LiveOrders } from "./order-card";
 import { ReorderButton } from "./reorder";
 
-/** A wish typed here waits in the message box of the chat, where it can still be changed. */
+/**
+ * A wish goes straight to Genie, like the examples in the chat. While a bill waits for its yes the
+ * words only wait in the message box, so that nothing said here can answer that bill.
+ */
 export function AskGenie({ greeting }: { greeting: string }) {
   const router = useRouter();
-  const { prepare } = useGenie();
+  const { chat, streaming, prepare, send } = useGenie();
+  const last = chat.messages.at(-1);
+  const billWaits = last?.role === "genie" && last.preview != null;
   const open = (text: string) => {
-    prepare(text.trim());
+    if (streaming || billWaits) prepare(text.trim());
+    else send(text.trim());
     router.push("/genie");
   };
   return (
@@ -44,7 +50,7 @@ export function AskGenie({ greeting }: { greeting: string }) {
             <button className="btn btn-main min-h-12 shrink-0">Ask Genie</button>
           </span>
         </form>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex max-w-2xl flex-wrap gap-2">
           {STARTERS.map((text) => (
             <li key={text}>
               <button
@@ -70,11 +76,9 @@ export function UnderWay() {
   return (
     <section aria-labelledby="under-way" className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <h2 id="under-way" className="heading">
-        On its way
+        Orders under way
       </h2>
-      {active.map((order) => (
-        <OrderCard key={order.id} order={order} />
-      ))}
+      <LiveOrders orders={active} />
     </section>
   );
 }

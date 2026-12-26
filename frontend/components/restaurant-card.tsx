@@ -37,7 +37,7 @@ export function RestaurantCard({
       >
         <DishArt dish="" cuisine={r.cuisine} className="w-26 sm:w-38" />
         {!r.is_open && (
-          <span className="absolute top-2 left-2 rounded-lg bg-[#26332b] px-2 text-base font-semibold text-white">
+          <span className="absolute bottom-2 left-2 rounded-lg sm:top-2 sm:bottom-auto bg-[#26332b] px-2 text-base font-semibold text-white">
             Closed
           </span>
         )}
@@ -74,7 +74,7 @@ export function RestaurantCard({
         kind="restaurants"
         id={r.id}
         name={r.name}
-        className="bottom-1.5 left-1.5 sm:right-1.5 sm:bottom-auto sm:left-auto sm:top-1.5"
+        className="top-1 left-1 sm:top-1.5 sm:right-1.5 sm:left-auto"
       />
     </div>
   );

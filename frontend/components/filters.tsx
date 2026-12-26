@@ -27,7 +27,7 @@ export function Choice({
   return (
     <select
       aria-label={name}
-      className={`btn btn-quiet w-full min-w-0 px-3 sm:w-auto ${value ? ON : ""}`}
+      className={`btn btn-quiet field-sizing-content w-full min-w-0 px-3 sm:w-auto ${value ? ON : ""}`}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >

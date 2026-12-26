@@ -35,9 +35,7 @@ export function Snippet({ title, note, text }: { title: string; note?: string; t
       </div>
       {note && <p className="text-base text-soft">{note}</p>}
       <pre
-        tabIndex={0}
-        aria-label={title}
-        className="overflow-x-auto rounded-xl border border-line bg-well p-3 font-mono text-sm"
+        className="rounded-xl border border-line bg-well p-3 font-mono text-sm wrap-anywhere whitespace-pre-wrap"
       >
         {text}
       </pre>
@@ -104,7 +102,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
               name="label"
               required
               maxLength={100}
-              placeholder="For example Cursor on my laptop"
+              placeholder="Cursor on my laptop"
             />
           </label>
           <label className="grid gap-1">

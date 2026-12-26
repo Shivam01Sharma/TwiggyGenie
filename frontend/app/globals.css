@@ -59,6 +59,14 @@
     html:has(.bottom-menu) {
       scroll-padding-bottom: 7rem;
     }
+    html:has(.cart-dock) {
+      scroll-padding-bottom: 11.5rem;
+    }
+  }
+  @media (width >= 48rem) {
+    html:has(.cart-dock) {
+      scroll-padding-bottom: 6.5rem;
+    }
   }
   body {
     background: var(--page);
@@ -74,6 +82,13 @@
     font-weight: 600;
     line-height: 1.2;
     text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* A dish keeps its name together: "Fruit Custard" and then "(Special)". */
+  :is(article, .dish) :is(h2, h3) {
+    text-wrap: wrap;
   }
   button:not(:disabled),
   summary,
@@ -206,6 +221,16 @@
       bottom: max(1rem, env(safe-area-inset-bottom));
     }
   }
+  /* A link inside small text, with room for a finger above and below it. */
+  .touch {
+    position: relative;
+    z-index: 1;
+  }
+  .touch::after {
+    content: "";
+    position: absolute;
+    inset: -0.65rem -0.25rem;
+  }
   /* The picture of something that cannot be ordered now. */
   .shut-pic > svg {
     filter: grayscale(1);
@@ -292,6 +317,15 @@
 }
 .toast {
   pointer-events: auto;
+}
+/* On a small screen over the header and only the newest, so that the page stays free. */
+@media (max-width: 47.99rem) {
+  .toasts {
+    top: calc(0.25rem + env(safe-area-inset-top));
+  }
+  .toast:not(:last-child) {
+    display: none;
+  }
 }
 .heart[aria-pressed="true"] {
   color: var(--alert);

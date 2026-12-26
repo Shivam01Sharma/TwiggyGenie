@@ -83,7 +83,7 @@ export function DishCard({
             <>
               <Link
                 href={`/restaurant/${dish.restaurant.id}`}
-                className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-current"
+                className="touch underline decoration-line underline-offset-4 hover:text-ink hover:decoration-current"
               >
                 {dish.restaurant.name}
               </Link>
@@ -99,8 +99,10 @@ export function DishCard({
             : "No listed allergens"}
         </p>
         {note && <p className="text-base leading-snug font-semibold text-leaf">{note}</p>}
-        <PassportButton id={dish.id} name={dish.name} safe={!locked} />
-        <div className="mt-auto flex min-h-13 flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-1.5">
+        <div className="mt-auto grid">
+          <PassportButton id={dish.id} name={dish.name} safe={!locked} />
+        </div>
+        <div className="flex min-h-13 flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-1.5">
           <span className="font-display text-[1.4rem] leading-11 font-semibold tabular-nums">
             {rupees(dish.price)}
           </span>

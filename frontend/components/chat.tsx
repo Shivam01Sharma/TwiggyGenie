@@ -10,7 +10,7 @@ import { CART_ASIDE, openCart } from "./cart-button";
 import { CartBar, CartPanel } from "./cart-panel";
 import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
-import { OrderCard } from "./order-card";
+import { LiveOrders } from "./order-card";
 import { CONFIRM, type Outcome, PREVIEW } from "./preview-card";
 import { Suggestions } from "./suggestions";
 import {
@@ -95,6 +95,7 @@ export function Chat({ name }: { name: string | null }) {
     const last = messages.at(-1);
     const placed = (last?.role === "genie" && last.placedId) || "";
     const now = seen.current;
+    if (!last) return; // the welcome is read from its top
     if (messages.length !== now.count) atEnd.current = true;
     const live = now.count === messages.length;
     if (placed && placed !== now.placed && live) now.holdUntil = Date.now() + STAMP_MS;
@@ -161,7 +162,7 @@ export function Chat({ name }: { name: string | null }) {
   const active = Object.values(orders).filter((order) => !isFinal(order));
 
   return (
-    <div data-fill className="grid min-h-0 w-full grow lg:grid-cols-[minmax(0,1fr)_23.5rem]">
+    <div data-fill className="grid min-h-0 w-full grow lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:pr-[max(0px,50vw-37.5rem)]">
       <main className="page-in flex min-h-0 flex-col">
         <h1 className="sr-only">Chat with Genie</h1>
         <p className="sr-only" aria-live="polite">
@@ -182,10 +183,10 @@ export function Chat({ name }: { name: string | null }) {
             const end = box.scrollHeight - box.clientHeight;
             atEnd.current = box.scrollTop > Math.min(goal.current, end) - 80;
           }}
-          className="min-h-0 grow overflow-y-auto px-4 py-6 sm:px-8"
+          className="min-h-0 grow overflow-y-auto px-4 py-6 sm:px-8 lg:pl-[max(2rem,50vw-35.5rem)]"
         >
           {messages.length === 0 ? (
-            <div className="mx-auto grid max-w-3xl gap-6 pt-[4vh]">
+            <div className="mx-auto grid max-w-3xl gap-6 pt-[4vh] lg:mx-0">
               <div className="grid gap-2">
                 <Art name="stove" className="w-32" />
                 <h2 className="text-4xl sm:text-5xl">
@@ -195,9 +196,7 @@ export function Chat({ name }: { name: string | null }) {
                   Name a dish, a mood, a budget or a time. English and Hinglish both work.
                 </p>
               </div>
-              {active.map((order) => (
-                <OrderCard key={order.id} order={order} />
-              ))}
+              <LiveOrders orders={active} />
               <ul className="grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((text) => (
                   <li key={text}>
@@ -213,7 +212,7 @@ export function Chat({ name }: { name: string | null }) {
               <Suggestions onPick={send} />
             </div>
           ) : (
-            <ol className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
+            <ol className="mx-auto grid max-w-3xl lg:mx-0 grid-cols-[minmax(0,1fr)] gap-6">
               {messages.map((message, i) => (
                 <li key={message.id} className={message.role === "user" ? "justify-self-end" : ""}>
                   {message.role === "user" ? (
@@ -243,8 +242,8 @@ export function Chat({ name }: { name: string | null }) {
           )}
         </div>
 
-        <div className="border-t border-line bg-page px-4 pt-3 pb-5 sm:px-8 md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
+        <div className="border-t border-line bg-page px-4 pt-3 pb-5 sm:px-8 lg:pl-[max(2rem,50vw-35.5rem)] md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2 lg:mx-0">
             <CartBar onOpen={openCart} />
             {voice && <VoiceStatus state={voice} onStop={listening ? stopListening : hush} />}
             <VoiceNote text={dictation.problem} />
@@ -333,7 +332,7 @@ export function Chat({ name }: { name: string | null }) {
         id={CART_ASIDE}
         tabIndex={-1}
         aria-label="Cart"
-        className="hidden min-h-0 overflow-y-auto py-6 pr-6 pl-1 lg:block"
+        className="hidden min-h-0 overflow-y-auto py-6 pr-8 pl-1 lg:block"
       >
         <div data-cart className="rounded-[20px] border border-line bg-card p-5">
           <h2 className="mb-3 text-2xl">Your cart</h2>

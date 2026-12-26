@@ -20,6 +20,7 @@ import {
   saveChat,
 } from "@/lib/chat-state";
 import { isFinal, toolInputs, toolSummary } from "@/lib/format";
+import { useHydrated } from "@/lib/hydrated";
 import type {
   ApiError,
   Cart,
@@ -59,11 +60,14 @@ type Genie = {
 };
 export type AddResult = "added" | "conflict" | ApiError;
 const Context = createContext<Genie | null>(null);
+/** What the server knew when it made the HTML. */
+const AS_SENT = { chat: EMPTY, streaming: false, cart: null, cartError: null, orders: {} };
 
 export function useGenie(): Genie {
   const genie = useContext(Context);
+  const hydrated = useHydrated();
   if (!genie) throw new Error("useGenie needs GenieProvider");
-  return genie;
+  return hydrated ? genie : { ...genie, ...AS_SENT };
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

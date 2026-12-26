@@ -116,6 +116,12 @@ export function AuthForm({
           {signup ? "Log in" : "Create an account"}
         </Link>
       </p>
+      {/* An app can only be connected to an account. */}
+      {!app && (
+        <Link className="btn btn-quiet" href="/guest">
+          Try without an account
+        </Link>
+      )}
     </form>
   );
 }

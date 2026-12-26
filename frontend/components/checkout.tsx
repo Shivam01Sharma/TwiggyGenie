@@ -50,16 +50,24 @@ export function Checkout() {
   }, [placed, router]);
 
   if (!cart) {
-    return cartError ? <Problem error={cartError} /> : <CardSkeletons label="Loading your cart…" />;
+    return (
+      <>
+        <PageHead title="Your bill" />
+        {cartError ? <Problem error={cartError} /> : <CardSkeletons label="Loading your cart…" />}
+      </>
+    );
   }
   if (!ready && !placed) {
     return (
-      <EmptyState art="plate" title="Your cart is empty">
-        <p className="text-soft">Add a dish, and its bill will be here.</p>
-        <Link className="btn btn-main" href="/explore">
-          Look around
-        </Link>
-      </EmptyState>
+      <>
+        <PageHead title="Your bill" />
+        <EmptyState art="plate" title="Your cart is empty">
+          <p className="text-soft">Add a dish, and its bill will be here.</p>
+          <Link className="btn btn-main" href="/explore">
+            Find a dish
+          </Link>
+        </EmptyState>
+      </>
     );
   }
   return (

@@ -156,13 +156,17 @@ export function PotHero({ children }: { children: React.ReactNode }) {
       <div className="wrap grid items-center gap-6 pt-8 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-0">
         <div>
           <h1 className="text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.08]">
-            <span className="block">Make a wish.</span> Get it cooking.
+            <span className="block">Make a wish.</span> Make it happen.
           </h1>
           <p className="mt-4 mb-6 max-w-[30em] text-xl text-[#d6e4d6]">
-            Genie finds it, checks it against your diet and allergies, and orders only after you say
-            yes.
+            Genie orders food for you. Say what you feel like: it finds a dish in your city, checks
+            it against your diet and allergies, and orders only after you say yes.
           </p>
-          <div role="group" aria-label="Example requests" className="flex flex-wrap gap-2.5">
+          {children}
+          <p id="examples" className="mt-7 mb-2.5 font-semibold text-[#d6e4d6]">
+            Things you can ask
+          </p>
+          <div role="group" aria-labelledby="examples" className="flex flex-wrap gap-2.5">
             {EXAMPLES.map(([art, , , , ask], i) => (
               <button
                 key={art}
@@ -177,7 +181,6 @@ export function PotHero({ children }: { children: React.ReactNode }) {
               </button>
             ))}
           </div>
-          {children}
         </div>
         <div className="relative">
           <svg

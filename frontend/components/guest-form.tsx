@@ -6,10 +6,12 @@ import { errorOf, request, restartAt } from "@/lib/api";
 import { useSlow } from "@/lib/motion";
 import type { ApiError } from "@/lib/types";
 import { Bowl, Problem } from "./bits";
-import { AllergyField, CITIES, DietField, useAllergens } from "./food-fields";
+import { CityField } from "./city-field";
+import { AllergyField, DietField, useAllergens } from "./food-fields";
 
 export function GuestForm() {
   const allergens = useAllergens();
+  const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const slow = useSlow(busy, 4000);
@@ -22,7 +24,7 @@ export function GuestForm() {
     try {
       await request("/api/session/guest", {
         method: "POST",
-        json: { city: data.get("city"), diet: data.get("diet"), allergens: allergens.all },
+        json: { city, diet: data.get("diet"), allergens: allergens.all },
       });
       restartAt("/");
     } catch (caught) {
@@ -40,28 +42,13 @@ export function GuestForm() {
           again.
         </p>
       </div>
-      <label className="grid gap-1">
-        <span className="font-semibold">City</span>
-        <select
-          className="field"
-          name="city"
-          required
-          defaultValue=""
-          aria-describedby="guest-city-hint"
-        >
-          <option value="" disabled>
-            Choose a city
-          </option>
-          {CITIES.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <span id="guest-city-hint" className="text-base text-soft">
-          Orders go to the city centre until you add an address in your profile.
-        </span>
-      </label>
-      <DietField />
-      <AllergyField value={allergens} />
+      <CityField
+        value={city}
+        onChange={setCity}
+        hint="Orders go to the city centre until you add an address in your profile."
+      />
+      <DietField compact />
+      <AllergyField value={allergens} compact />
       <Problem error={error} />
       <button className="btn btn-main" disabled={busy}>
         {busy ? "Starting…" : "Start as a guest"}

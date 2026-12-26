@@ -70,7 +70,7 @@ export function WeatherCredit() {
   return (
     <p className="text-sm text-soft">
       Weather data by{" "}
-      <a className="underline underline-offset-4" href="https://open-meteo.com/">
+      <a className="touch underline underline-offset-4" href="https://open-meteo.com/">
         Open-Meteo.com
       </a>
     </p>

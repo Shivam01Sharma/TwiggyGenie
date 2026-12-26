@@ -14,7 +14,7 @@ const mukta = Mukta({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Twiggy Genie: make a wish, get it cooking", template: "%s · Twiggy Genie" },
+  title: { default: "Twiggy Genie: make a wish, make it happen", template: "%s · Twiggy Genie" },
   description:
     "Tell Genie what you feel like eating. It checks your diet and allergies, and orders only after you say yes.",
   openGraph: { siteName: "Twiggy Genie", type: "website", locale: "en_IN" },

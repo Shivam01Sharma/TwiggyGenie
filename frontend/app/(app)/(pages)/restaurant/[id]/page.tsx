@@ -47,11 +47,15 @@ export default async function RestaurantPage({ params }: PageProps<"/restaurant/
             >
               All restaurants
             </Link>
-            <DishArt dish="" cuisine={r.cuisine} className="w-36 sm:hidden" />
-            <h1 className="title wrap-anywhere">{r.name}</h1>
-            <p className="text-lg">
-              {r.cuisine} in {r.city} · <PriceBand band={r.price_band} />
-            </p>
+            <div className="flex w-full items-center justify-between gap-3">
+              <div className="grid min-w-0 gap-3">
+                <h1 className="title wrap-anywhere">{r.name}</h1>
+                <p className="text-lg">
+                  {r.cuisine} in {r.city} · <PriceBand band={r.price_band} />
+                </p>
+              </div>
+              <DishArt dish="" cuisine={r.cuisine} className="w-26 shrink-0 sm:hidden" />
+            </div>
             <ul className="flex flex-wrap gap-2 [&>li]:flex [&>li]:min-h-10 [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-xl [&>li]:bg-[#fffdf8] [&>li]:px-3">
               <li>
                 <Rating value={r.rating} />

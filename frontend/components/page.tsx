@@ -15,10 +15,15 @@ export function PageHead({
   return (
     <header className="grid justify-items-start gap-2">
       {/* Some drawings are narrower than their box: line them up with the title. */}
-      {art && <Art name={art} className={`w-32 ${art === "ticket" ? "-ml-6" : "-ml-1.5"}`} />}
+      {art && (
+        <Art
+          name={art}
+          className={`w-32 ${art === "ticket" ? "-ml-6" : art === "tickets" ? "" : "-ml-1.5"}`}
+        />
+      )}
       <h1 className="title wrap-anywhere">{title}</h1>
       {intro && <p className="max-w-prose text-soft">{intro}</p>}
-      {children}
+      {children && <div className="mt-2">{children}</div>}
     </header>
   );
 }
@@ -35,7 +40,8 @@ export function EmptyState({
 }) {
   return (
     <div className="card grid justify-items-center gap-3 py-10 text-center sm:py-12">
-      <Art name={art} className="w-32" />
+      {/* The plate only fills the lower half of its box. */}
+      <Art name={art} className={`w-32 ${art === "plate" ? "-mt-10" : ""}`} />
       <p className="heading">{title}</p>
       {children}
     </div>

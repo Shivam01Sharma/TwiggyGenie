@@ -14,9 +14,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   if (await getMe()) redirect("/");
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="sticky top-0 hidden h-dvh flex-col justify-between gap-6 overflow-hidden bg-[#1b4d37] p-12 text-[#fffdf8] lg:flex">
+      <aside className="hidden bg-[#1b4d37] text-[#fffdf8] lg:block">
+        <div className="sticky top-0 flex h-dvh flex-col justify-between gap-6 overflow-hidden p-12">
         <p className="font-display text-5xl leading-tight font-semibold">
-          <span className="block">Make a wish.</span> Get it cooking.
+          <span className="block">Make a wish.</span> Make it happen.
         </p>
         <Art name="stove" className="min-h-0 w-72 max-w-full shrink" />
         <ul className="grid gap-4">
@@ -31,15 +32,16 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           ))}
         </ul>
         <p className="max-w-md text-lg">
-          Genie finds it, checks it against your diet and allergies, and orders only after you say
-          yes.
+          Genie orders food for you. It finds a dish in your city, checks it against your diet and
+          allergies, and orders only after you say yes.
         </p>
+        </div>
       </aside>
       <main className="mx-auto flex w-full max-w-md flex-col justify-center gap-8 p-6">
         <Link href="/" className="w-fit rounded-lg">
           <Logo />
         </Link>
-        <Art name="stove" className="-mb-4 w-32 lg:hidden" />
+        <Art name="stove" className="-my-4 w-24 lg:hidden" />
         {children}
       </main>
     </div>

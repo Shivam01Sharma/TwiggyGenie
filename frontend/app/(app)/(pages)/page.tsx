@@ -184,7 +184,7 @@ function Again({
   if (!orders.length) return null;
   return (
     <Section id={id} title={title} more={more ? ["/orders", "All orders"] : undefined}>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
         {orders.map((order) => (
           <li key={order.order_id}>
             <AgainCard order={order} />

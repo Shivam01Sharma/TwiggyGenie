@@ -88,17 +88,17 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
         if (e.key === "Escape") skipMotion(e.currentTarget);
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="flex items-center gap-x-5 gap-y-3 sm:flex-wrap">
         <Art name="biryani" className="-my-2 w-20 shrink-0 max-sm:hidden" />
-        <div className="min-w-0 grow basis-56">
+        <div className="min-w-0 grow sm:basis-56">
           <h2 id="feast-title" className="heading">
             Feast planner
           </h2>
-          <p className="text-soft">One basket for the whole table, inside one budget.</p>
+          <p className="text-soft max-sm:hidden">One basket for the whole table, inside one budget.</p>
         </div>
         <button
           type="button"
-          className={`btn ${open ? "btn-quiet" : "btn-main"}`}
+          className={`btn shrink-0 ${open ? "btn-quiet" : "btn-main"}`}
           aria-expanded={open}
           aria-controls="feast-form"
           onClick={() => setOpen(!open)}
@@ -108,7 +108,7 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
       </div>
       <div id="feast-form" hidden={!open} className="feast-form grid grid-cols-[minmax(0,1fr)] gap-6">
         <form
-          className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 md:grid-cols-2"
+          className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-10 gap-y-4 md:grid-cols-3"
           onSubmit={(e) => {
             e.preventDefault();
             void plan(table);
@@ -139,17 +139,7 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
             max={table.people}
             onChange={(vegetarian) => change({ vegetarian })}
           />
-          {table.allergens.length > 0 && (
-            <RangeField
-              label="People with these allergies"
-              text={String(table.allergic)}
-              value={table.allergic}
-              min={1}
-              max={table.people}
-              onChange={(allergic) => change({ allergic })}
-            />
-          )}
-          <fieldset className="md:col-span-2">
+          <fieldset className="md:col-span-3">
             <legend className="mb-1.5 font-semibold">Allergies at the table</legend>
             <div className="flex flex-wrap gap-2">
               {Object.entries(ALLERGENS).map(([id, name]) => (
@@ -169,7 +159,20 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
               ))}
             </div>
           </fieldset>
-          <button className="btn btn-main min-h-12 justify-self-start" aria-disabled={busy}>
+          {table.allergens.length > 0 && (
+            <RangeField
+              label="People with these allergies"
+              text={String(table.allergic)}
+              value={table.allergic}
+              min={1}
+              max={table.people}
+              onChange={(allergic) => change({ allergic })}
+            />
+          )}
+          <button
+            className="btn btn-main min-h-12 justify-self-start md:col-start-1"
+            aria-disabled={busy}
+          >
             {busy ? "Reading the menus…" : `Feed ${table.people} people`}
           </button>
         </form>

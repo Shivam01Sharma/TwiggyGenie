@@ -69,7 +69,7 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
   return (
     <section
       aria-labelledby="lamp-title"
-      className="card grid grid-cols-[minmax(0,1fr)] items-center gap-6 md:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10"
+      className="card grid grid-cols-[minmax(0,1fr)] items-center gap-6 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)] lg:gap-10"
       onPointerDown={(e) => skipMotion(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === "Escape") skipMotion(e.currentTarget);
@@ -123,12 +123,25 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
           ) : wish ? (
             <NothingFits wish={wish} />
           ) : (
-            <p className="max-w-prose text-lg">
-              Rub it or press it. One dish appears that fits your diet, your allergies and your
-              budget, from a kitchen that is open now.
-            </p>
+            <>
+              <p className="font-display text-2xl font-semibold">One dish, chosen for you</p>
+              <p className="max-w-prose text-lg text-soft">
+                Rub the lamp or press it. The dish fits your diet, your allergies and your budget,
+                and its kitchen is open now.
+              </p>
+            </>
           )}
         </div>
+        {!wish && (
+          <button
+            type="button"
+            className="btn btn-main justify-self-start"
+            aria-disabled={busy}
+            onClick={() => void ask()}
+          >
+            {busy ? "Rubbing the lamp…" : "Make a wish"}
+          </button>
+        )}
         {wish?.dish && <GrantedButtons dish={wish.dish} busy={busy} onAnother={() => void ask()} />}
         <Problem error={error} />
       </div>
@@ -188,7 +201,7 @@ function Granted({ wish, dish }: { wish: Wish; dish: NonNullable<Wish["dish"]> }
         <p className="text-soft">
           <Link
             href={`/restaurant/${restaurant.id}`}
-            className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-current"
+            className="touch underline decoration-line underline-offset-4 hover:text-ink hover:decoration-current"
           >
             {restaurant.name}
           </Link>

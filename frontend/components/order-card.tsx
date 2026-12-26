@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { errorOf } from "@/lib/api";
 import { day, isFinal, place, rupees, STATUS, time } from "@/lib/format";
@@ -62,14 +63,41 @@ export function OrderCard({ order }: { order: Order }) {
   );
 }
 
+/** The newest order with its scene. Any others are one line each, or they would fill the page. */
+export function LiveOrders({ orders }: { orders: Order[] }) {
+  const [newest, ...others] = [...orders].sort((a, b) => b.placed_at.localeCompare(a.placed_at));
+  if (!newest) return null;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <OrderCard order={newest} />
+      {others.map((order) => (
+        <Link
+          key={order.id}
+          href="/orders"
+          className="panel flex min-h-14 flex-wrap items-center justify-between gap-x-4 px-4 py-2 hover:border-leaf sm:px-5"
+        >
+          <span className="font-semibold wrap-anywhere">{order.restaurant_name}</span>
+          <span className="text-soft">
+            {STATUS[order.status]}
+            {order.eta_minutes ? `, about ${order.eta_minutes} min left` : ""}
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 /** A finished order in the history. */
 export function PastOrder({ order }: { order: Order }) {
   const cancelled = order.status === "CANCELLED";
   return (
-    <article className="panel flex h-full items-center gap-4 p-4">
-      <Art name={cancelled ? "shut" : "house"} className="w-20 shrink-0 sm:w-24" />
+    <article className="panel flex h-full items-start gap-4 p-4">
+      <Art name={cancelled ? "shut" : "house"} className="w-14 shrink-0 sm:w-24" />
       <div className="min-w-0 grow">
-        <h2 className="text-xl">{order.restaurant_name}</h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="min-w-0 text-xl wrap-anywhere">{order.restaurant_name}</h2>
+          <p className="font-display text-xl font-semibold tabular-nums">{rupees(order.total)}</p>
+        </div>
         <p className="break-words">{dishes(order)}</p>
         <p className="text-base text-soft">
           <span className={cancelled ? "text-alert" : "text-leaf"}>{STATUS[order.status]}</span>,{" "}
@@ -77,9 +105,6 @@ export function PastOrder({ order }: { order: Order }) {
         </p>
         <ReorderButton id={order.id} name={order.restaurant_name} className="btn-quiet mt-2" />
       </div>
-      <p className="self-start font-display text-xl font-semibold tabular-nums">
-        {rupees(order.total)}
-      </p>
     </article>
   );
 }

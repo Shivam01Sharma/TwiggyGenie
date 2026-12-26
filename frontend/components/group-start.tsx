@@ -126,7 +126,7 @@ export function GroupStart({ name }: { name: string | null }) {
           <LinkMinutes />
         </div>
         <Problem error={error} />
-        <button className="btn btn-main justify-self-start" disabled={busy || !chosen}>
+        <button className="btn btn-main justify-self-start" disabled={busy}>
           {busy ? "Starting…" : "Start and get the link"}
         </button>
       </form>
