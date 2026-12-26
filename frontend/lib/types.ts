@@ -318,6 +318,22 @@ export type Feast = {
   your_allergens: string[];
   warnings: Notice[];
 };
+/** What was checked for this user and one dish. `unsure`: the data cannot settle it. */
+export type PassportCheck = {
+  kind: "diet" | "allergy" | "open" | "area" | "budget";
+  label: string | null;
+  status: "pass" | "fail" | "unsure" | "not_set";
+  text: string;
+};
+export type Passport = {
+  dish_id: string;
+  dish_name: string;
+  restaurant_name: string;
+  listed_allergens: string[];
+  safe_for_you: boolean;
+  checks: PassportCheck[];
+  relies_on: string;
+};
 export type Deals = {
   city: string;
   how: string;

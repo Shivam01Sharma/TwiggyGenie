@@ -485,6 +485,19 @@
   }
 }
 
+/* --- The safety passport --- */
+.visa {
+  justify-self: start;
+  border-width: 3px;
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem 0.15rem;
+  font: 700 1.1rem/1.1 var(--font-display);
+  transform: rotate(-7deg);
+}
+li:nth-child(even) > .visa {
+  transform: rotate(4deg);
+}
+
 /* --- The tracking scene. data-stage is the real order status. --- */
 .s-night {
   opacity: 0;

@@ -7,6 +7,7 @@ import type { Found, FoundDish } from "@/lib/types";
 import { DishArt } from "./art/art";
 import { Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
+import { PassportButton } from "./passport";
 import { useAdd } from "./use-add";
 
 const FIRST = 3;
@@ -83,6 +84,7 @@ export function DishCards({
                 <p className="mb-1 text-base leading-snug text-soft">
                   {dish.allergens.map(allergenName).join(", ") || "No listed allergens"}
                 </p>
+                <PassportButton id={dish.id} name={dish.name} avoid={found.avoid} />
                 <div className="mt-auto flex items-center justify-between gap-2">
                   <span className="font-display text-[1.4rem] font-semibold tabular-nums">
                     {rupees(dish.price)}

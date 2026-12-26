@@ -11,6 +11,7 @@ import { Rating, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
 import { Heart } from "./heart";
 import { Icon } from "./icons";
+import { PassportButton } from "./passport";
 import { AddOrStep } from "./stepper";
 import type { useAdd } from "./use-add";
 
@@ -98,6 +99,7 @@ export function DishCard({
             : "No listed allergens"}
         </p>
         {note && <p className="text-base leading-snug font-semibold text-leaf">{note}</p>}
+        <PassportButton id={dish.id} name={dish.name} safe={!locked} />
         <div className="mt-auto flex min-h-13 flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-1.5">
           <span className="font-display text-[1.4rem] leading-11 font-semibold tabular-nums">
             {rupees(dish.price)}

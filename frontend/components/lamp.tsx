@@ -11,6 +11,7 @@ import type { ApiError, Wish } from "@/lib/types";
 import { Art, DishArt } from "./art/art";
 import { Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
+import { PassportButton } from "./passport";
 import { RangeField } from "./range-field";
 import { AddOrStep } from "./stepper";
 import { useAdd } from "./use-add";
@@ -248,6 +249,7 @@ function GrantedButtons({
         <button type="button" className="btn btn-quiet" aria-disabled={busy} onClick={onAnother}>
           Another wish
         </button>
+        <PassportButton id={dish.id} name={dish.name} />
       </div>
       <Problem error={adder.error} />
       {adder.dialog}
