@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from mcp.server.transport_security import RequestBodyLimitMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.routing import Route
@@ -18,6 +19,7 @@ from app.routes.commerce import router as commerce_router
 from app.routes.evals import router as evals_router
 from app.services.ticker import Ticker
 
+MAX_BODY_BYTES = 256 * 1024
 logger = logging.getLogger(__name__)
 
 
@@ -35,6 +37,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
 register_error_handlers(app)
+# Before any parsing or login check: large bodies would use up the memory of a small server.
+app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
 app.include_router(auth_router)
 app.include_router(commerce_router)
 app.include_router(chat_router)

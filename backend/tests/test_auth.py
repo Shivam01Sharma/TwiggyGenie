@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.constants import CITY_CENTRES
 from app.db import engine_args, utcnow
+from app.main import MAX_BODY_BYTES
 from app.models import ApiToken, User
 from app.services import auth
 from app.services.auth import hash_token
@@ -331,3 +332,11 @@ def test_password_checks_run_one_at_a_time(monkeypatch):
     with ThreadPoolExecutor(6) as pool:
         assert all(pool.map(lambda _: auth._password_ok(user, PASSWORD), range(6)))
     assert most == 1
+
+
+@pytest.mark.parametrize("path", ["/api/auth/login", "/mcp"])
+@pytest.mark.parametrize("declared", [True, False])
+def test_large_bodies_are_refused(client, path, declared):
+    body = b"a" * (MAX_BODY_BYTES + 1)
+    response = client.post(path, content=body if declared else iter([body]))
+    assert response.status_code == 413
