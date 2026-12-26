@@ -8,7 +8,7 @@ import { getMe, getMine, requireReady } from "@/lib/server";
 import type { Suggestions } from "@/lib/types";
 
 const PLACES = [
-  ["/explore", "street", "Explore", "Restaurants that are open now"],
+  ["/explore", "street", "Explore", "Every restaurant and dish in your city"],
   ["/deals", "ticket", "Deals", "The lowest prices of the menus"],
   ["/group", "tickets", "Together", "One order with your friends"],
 ];
