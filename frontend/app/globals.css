@@ -224,10 +224,11 @@
     border-radius: 1.5rem 0 0 1.5rem;
   }
 }
-/* The page behind an open sheet stays where it is. */
-html:has(dialog[open]):not(:has([data-fill])) {
-  overflow: hidden;
-  scrollbar-gutter: stable;
+/* The page behind an open sheet stays where it is. With a mouse it would lose its scrollbar. */
+@media (pointer: coarse) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] {

@@ -30,7 +30,7 @@ export function AskGenie({ name }: { name: string | null }) {
             className="field"
             name="wish"
             aria-label="Message to Genie"
-            placeholder="A dish, a mood, a budget or a time"
+            placeholder="Dish, mood or budget"
             required
             maxLength={2000}
             autoComplete="off"

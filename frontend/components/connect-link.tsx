@@ -106,7 +106,7 @@ export function ConnectedApps() {
 
   return (
     <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
-      <h3 className="text-2xl">Allowed until now</h3>
+      <h3 className="text-2xl">Apps you allowed</h3>
       <Problem error={error} />
       <div role="status">
         {apps?.length === 0 && (

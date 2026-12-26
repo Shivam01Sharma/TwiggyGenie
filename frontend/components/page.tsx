@@ -14,7 +14,8 @@ export function PageHead({
 }) {
   return (
     <header className="grid justify-items-start gap-2">
-      {art && <Art name={art} className="w-32" />}
+      {/* Some drawings are narrower than their box: line them up with the title. */}
+      {art && <Art name={art} className={`w-32 ${art === "ticket" ? "-ml-6" : "-ml-1.5"}`} />}
       <h1 className="title wrap-anywhere">{title}</h1>
       {intro && <p className="max-w-prose text-soft">{intro}</p>}
       {children}
