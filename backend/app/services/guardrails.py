@@ -3,6 +3,7 @@
 There is no override parameter, on purpose. Services call these at add, preview and place.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
@@ -99,6 +100,23 @@ def check_dish(rules: Rules, dish: Dish) -> list[Reason]:
         check_diet(rules.diet, dish, **named) or check_vegan(rules.allergens, dish, **named),
     )
     return [reason for reason in found if reason]
+
+
+def left_out_note(rules: Rules, dishes: Iterable[Dish]) -> str:
+    """Why these unsafe dishes are not in a list, counted by reason: "2 with peanut"."""
+    counts: Counter[str] = Counter()
+    dishes = list(dishes)
+    for dish in dishes:
+        known = set(rules.allergens) & set(CANONICAL_ALLERGENS) & set(dish_allergens(dish))
+        counts.update(f"with {label}" for label in known)
+        if not known and check_allergens(rules.allergens, dish):
+            counts["named like an allergy"] += 1
+        if check_diet(rules.diet, dish):
+            counts[f"not {rules.diet}"] += 1
+        elif check_vegan(rules.allergens, dish):
+            counts["not vegan"] += 1
+    why = ", ".join(f"{n} {reason}" for reason, n in sorted(counts.items()))
+    return f"Matching dishes left out because this user cannot have them: {len(dishes)} ({why})."
 
 
 def enforce(restaurant: Restaurant, dishes: Iterable[Dish], rules: Rules) -> None:

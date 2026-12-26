@@ -19,7 +19,7 @@ from app.services.common import (
     rule_warnings,
     travel_minutes,
 )
-from app.services.guardrails import check_dish, dish_allergens
+from app.services.guardrails import check_dish, dish_allergens, left_out_note
 from app.services.normalise import (
     VEGAN,
     VEGAN_WORDS,
@@ -129,7 +129,8 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     known = {w for r in restaurants for w in words(f"{r.name} {r.cuisine}")}
     typos = correct_typos(tokens, known, vocabulary)
     tokens = {typos.get(t, t) for t in tokens}
-    text_matches = blocked = closed = 0
+    text_matches = closed = 0
+    blocked: list[Dish] = []
     found: list[tuple[tuple, SearchResult]] = []
     for restaurant in restaurants:
         if not cuisine <= set(words(restaurant.cuisine)):
@@ -141,7 +142,7 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         travel = travel_minutes(profile, restaurant)
         candidates = [d for d in candidates if _passes(q, d, travel)]
         safe = [d for d in candidates if not check_dish(rules, d)]
-        blocked += len(candidates) - len(safe)
+        blocked += [d for d in candidates if d not in safe]
         if not safe:
             continue
         if not restaurant.is_open and not q.include_closed:
@@ -171,7 +172,7 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         meant = ", ".join(f'"{new}" for "{old}"' for old, new in sorted(typos.items()))
         message += f" Searched {meant}."
     if blocked:
-        message += f" {blocked} other dishes were left out because of your diet or allergens."
+        message += f" {left_out_note(rules, blocked)}"
     if closed:
         message += f" {closed} matching restaurants are closed right now."
     return SearchOut(

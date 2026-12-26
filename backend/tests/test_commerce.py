@@ -799,3 +799,14 @@ def test_unknown_restaurant_gets_similar_names(client):
     found = Api(client).search(query="Spice House 7")
     assert found["total_matches"] == 0 and "Dosa Junction 7 (R007" in found["message"]
     assert "similar" not in Api(client).search(query="sushi")["message"]
+
+
+# --- Replies that a model with no other knowledge must understand (docs/STRANGER-TEST.md) ---
+
+
+def test_search_says_why_dishes_were_left_out(make):
+    nuts = make(diet="veg", allergens=["tree_nut"], city="Hyderabad")
+    message = nuts.search(query="veg dum biryani")["message"]
+    assert "left out" in message and " with tree_nut" in message and "not veg" not in message
+    message = make(diet="veg", city="Delhi").search(query="butter chicken")["message"]
+    assert "not veg" in message and " with " not in message
