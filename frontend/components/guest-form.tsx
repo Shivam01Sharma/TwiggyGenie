@@ -76,7 +76,7 @@ export function GuestForm() {
       </div>
       <p className="text-soft">
         Want to keep your orders?{" "}
-        <Link className="font-semibold text-leaf underline underline-offset-4" href="/signup">
+        <Link className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4" href="/signup">
           Create an account
         </Link>
       </p>

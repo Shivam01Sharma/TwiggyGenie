@@ -115,11 +115,14 @@ export function ResetForm() {
         {busy ? "Changing password…" : "Change password"}
       </button>
       <p className="text-soft">
-        No code? If you are still logged in on another device, make one there under Profile.{" "}
-        <Link className="font-semibold text-leaf underline underline-offset-4" href="/login">
-          Back to log in
-        </Link>
+        No code? If you are still logged in on another device, make one there under Profile.
       </p>
+      <Link
+        className="-mt-3 w-fit py-2.5 font-semibold text-leaf underline underline-offset-4"
+        href="/login"
+      >
+        Back to log in
+      </Link>
     </form>
   );
 }

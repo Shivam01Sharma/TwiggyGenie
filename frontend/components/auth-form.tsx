@@ -78,7 +78,7 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
       </label>
       {!signup && (
         <Link
-          className="w-fit font-semibold text-leaf underline underline-offset-4"
+          className="-my-2 w-fit py-2.5 font-semibold text-leaf underline underline-offset-4"
           href="/reset"
         >
           Forgot your password?
@@ -99,7 +99,7 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
       <p className="text-soft">
         {signup ? "Already have an account? " : "New here? "}
         <Link
-          className="font-semibold text-leaf underline underline-offset-4"
+          className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4"
           href={signup ? "/login" : "/signup"}
         >
           {signup ? "Log in" : "Create an account"}
