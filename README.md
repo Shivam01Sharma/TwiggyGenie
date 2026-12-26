@@ -289,6 +289,11 @@ The second creates one eval user per task on that server and places small simula
 
 ## Web app extras
 
+- **Deals without fake offers:** a dish is a deal when its menu price is clearly below the median of the same dish and size in the same city.
+  Only safe dishes from open restaurants are shown, and no total changes (`test_deals.py`).
+- **Home, favourites, bell, order again:** built from the user's own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes
+  (`test_home.py`, `test_favourites.py`, `test_notifications.py`, `test_reorder.py`).
+- **Help and search:** `/help` shows what can be done about a real order, and says that no human support exists. Ctrl+K searches food, pages and help.
 - **Order by hand:** Explore lists every restaurant and dish of your city, with search as you type, filters and pages.
   A dish that breaks your diet or allergies is locked with the reason, and a closed restaurant can only be looked at.
   It is the same cart, confirmation and second question as with Genie (`test_explore.py`, `test_hand_order.py`).
