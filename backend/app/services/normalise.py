@@ -153,6 +153,20 @@ def split_taste(text: str) -> tuple[str, int | None, int | None]:
     return rest, SPICY, None
 
 
+_CHEAP = re.compile(
+    r"\b(?:the\s+)?(?:cheap(?:est|er)?|lowest[\s-]+price[ds]?|(?:least|less|in)[\s-]*expensive|"
+    r"sabse\s+sast[aei]|sast[aei])\b"
+)
+
+
+def split_cheap(text: str) -> tuple[str, bool]:
+    """Take "cheapest" out of a query: (rest, sort by price). No dish is named "cheap"."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    if not _CHEAP.search(folded):
+        return text, False
+    return _CHEAP.sub(" ", folded), True
+
+
 _MINUTES = re.compile(r"\b(?:(?:with)?in|under)\s+(\d{1,3})\s*(?:minutes?|mins?)\b")
 _PRICE = re.compile(
     r"\b(?:under|below|less than|up ?to|within|max(?:imum)?)\s*(?:₹|rs\b\.?|inr\b|rupees\b)?\s*"

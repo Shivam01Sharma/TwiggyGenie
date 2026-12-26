@@ -840,3 +840,26 @@ def test_search_understands_a_restaurant_id(make):
     assert [r["id"] for r in found] == ["R041"]
     assert all("Jeera Rice" in d["name"] for d in found[0]["dishes"])
     assert user.search(query="R001")["restaurants"] == []  # in another city
+
+
+def test_cheapest_is_an_order_and_not_a_name(make):
+    user = make(city="Hyderabad")
+    prices = [
+        d["price"]
+        for d in DISHES
+        if RESTAURANTS[d["restaurant_id"]]["city"] == "Hyderabad"
+        and d["restaurant_id"] not in CLOSED
+        and "Mutton Biryani" in d["name"]
+    ]
+    for query in (
+        "cheapest mutton biryani",
+        "Mutton biryani, lowest price",
+        "sasta mutton biryani",
+    ):
+        found = user.search(query=query)["restaurants"]
+        assert found[0]["dishes"][0]["price"] == min(prices)
+        firsts = [r["dishes"][0]["price"] for r in found]
+        assert firsts == sorted(firsts)
+        for r in found:
+            shown = [d["price"] for d in r["dishes"]]
+            assert shown == sorted(shown)

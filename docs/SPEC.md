@@ -53,7 +53,7 @@
 
 **Unset diet:** a signed-up user may have no diet. Nothing is filtered by diet then, and every relevant response carries a DIET_NOT_SET warning.
 
-**Search:** `min_rating` is the restaurant's rating; every other filter applies to one and the same dish. Query words that are dish words must match the dish name. Spice words in the query are filters, not names: "spicy" means min_spice 3, "mild" or "less spicy" max_spice 2, unless spice filters are given. "under ₹300", "in 30 minutes" and "veg food" are filters too; where a word and a filter both set a limit, the stricter one holds. A near miss of a dish word ("dosaa") is corrected, and the message says so. When no name matches, the message lists up to 3 open restaurants with a similar name.
+**Search:** `min_rating` is the restaurant's rating; every other filter applies to one and the same dish. Query words that are dish words must match the dish name. Spice words in the query are filters, not names: "spicy" means min_spice 3, "mild" or "less spicy" max_spice 2, unless spice filters are given. "cheapest" sorts by price instead of rating. "under ₹300", "in 30 minutes" and "veg food" are filters too; where a word and a filter both set a limit, the stricter one holds. A near miss of a dish word ("dosaa") is corrected, and the message says so. When no name matches, the message lists up to 3 open restaurants with a similar name.
 
 **Failed adds:** `avoid_allergens` and `max_total` sent with a blocked add are still saved, so a stated allergy is never lost.
 

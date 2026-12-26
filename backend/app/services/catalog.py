@@ -25,6 +25,7 @@ from app.services.normalise import (
     VEGAN_WORDS,
     correct_typos,
     normalise_allergens,
+    split_cheap,
     split_limits,
     split_taste,
     words,
@@ -116,6 +117,7 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         ),
     }
     q = q.model_copy(update=limits)
+    text, cheapest = split_cheap(text)
     text, min_spice, max_spice = split_taste(text)
     if q.min_spice is None and q.max_spice is None:  # explicit filters win over words
         q = q.model_copy(update={"min_spice": min_spice, "max_spice": max_spice})
@@ -150,7 +152,7 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         blocked += [d for d in candidates if d not in safe]
         if not safe:
             continue
-        safe.sort(key=lambda d: (-d.rating, d.price, d.id))
+        safe.sort(key=lambda d: (d.price if cheapest else 0, -d.rating, d.price, d.id))
         result = SearchResult(
             **restaurant_out(restaurant).model_dump(),
             eta_minutes=min(d.prep_minutes for d in safe) + travel,
@@ -158,7 +160,8 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
             dishes=[dish_out(d, rules, travel) for d in safe[:DISHES_PER_RESULT]],
         )
         name_hits = len(tokens & set(words(safe[0].name)))
-        key = (not restaurant.is_open, -name_hits, -restaurant.rating, result.eta_minutes)
+        price = safe[0].price if cheapest else 0
+        key = (not restaurant.is_open, -name_hits, price, -restaurant.rating, result.eta_minutes)
         found.append(((*key, restaurant.id), result))
     found.sort(key=lambda pair: pair[0])
 

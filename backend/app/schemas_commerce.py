@@ -42,8 +42,9 @@ class StrictIn(BaseModel):
 class SearchIn(StrictIn):
     query: SearchText | None = Field(
         default=None,
-        description="Only a dish, cuisine or restaurant name, e.g. 'paneer biryani'. Leave it out "
-        "when none was named, and use the filters for spice, price and time",
+        description="Only a dish, cuisine or restaurant name, e.g. 'paneer biryani'. Add the word "
+        "cheapest to sort by price instead of rating. Leave the "
+        "query out when none was named, and use the filters for spice, price and time",
     )
     cuisine: SearchText | None = None
     veg_only: bool = False
