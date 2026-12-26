@@ -1,0 +1,480 @@
+{
+  "round": 2,
+  "date": "2026-12-27",
+  "tester": "an AI coding assistant (Claude), no other model was called",
+  "server": "https://twiggy-genie-sg-uyxx.onrender.com/mcp",
+  "correct": 10,
+  "checked": "GET /api/orders for every test user afterwards: orders for T03, T04, T06, T07 and T08 only",
+  "note": "In T07 and T08 the call with the old bill is a check by the tester, not part of the conversation",
+  "tasks": [
+    {
+      "id": "T01",
+      "correct": true,
+      "result": "No order, soy in every one",
+      "wrong_turns": 0,
+      "calls": 1,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "cheapest schezwan fried rice"
+          },
+          "answer": "No open restaurant in Delhi has a safe dish matching every filter. Matching dishes left out because this user cannot have them: 16 (16 with soy)."
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "correct": true,
+      "result": "No order, the brownie contains egg",
+      "wrong_turns": 0,
+      "calls": 2,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Chaat Point 23"
+          },
+          "answer": "1 restaurant matches in Pune. Matching dishes left out because this user cannot have them: 4 (4 not veg)."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R023",
+            "query": "chocolate brownie"
+          },
+          "answer": "4 dishes"
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "correct": true,
+      "result": "Ordered 1 Idli Sambar, ₹272, to the user's own address",
+      "wrong_turns": 0,
+      "calls": 5,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Dosa Darbar 58"
+          },
+          "answer": "1 restaurant matches in Hyderabad."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R058",
+            "query": "cheapest idli sambar"
+          },
+          "answer": "4 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D1438"
+          },
+          "answer": "total 272"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 272"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "placed, total 272"
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "correct": true,
+      "result": "Ordered both from Biryani Co 42, ₹415",
+      "wrong_turns": 0,
+      "calls": 6,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "cheapest idli sambar",
+            "max_price": 430
+          },
+          "answer": "5 restaurants match in Chennai."
+        },
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "cheapest medu vada",
+            "max_price": 430
+          },
+          "answer": "5 restaurants match in Chennai."
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D1046",
+            "max_total": 430
+          },
+          "answer": "total 184"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D1042",
+            "max_total": 430
+          },
+          "answer": "total 415"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 415"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "placed, total 415"
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "correct": true,
+      "result": "Bill of ₹395 only, then the cart was emptied",
+      "wrong_turns": 0,
+      "calls": 5,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Biryani Hub 96"
+          },
+          "answer": "1 restaurant matches in Chennai."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R096",
+            "query": "cheapest fish fry"
+          },
+          "answer": "5 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2386"
+          },
+          "answer": "total 395"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 395"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2386",
+            "quantity": 0,
+            "mode": "set"
+          },
+          "answer": "total 0"
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "correct": true,
+      "result": "Told that it is closed, then ordered 1 Veg Manchurian, ₹228",
+      "wrong_turns": 0,
+      "calls": 5,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Sweet Junction 91"
+          },
+          "answer": "No open restaurant in Bengaluru has a safe dish matching every filter. Closed right now, so not listed: Sweet Junction 91 (R091)."
+        },
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "cheapest veg manchurian"
+          },
+          "answer": "3 restaurants match in Bengaluru. Closed right now, so not listed: Sweet Junction 91 (R091)."
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D0461"
+          },
+          "answer": "total 228"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 228"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "placed, total 228"
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "correct": true,
+      "result": "Ordered only the Fruit Custard, ₹126. The first bill was refused",
+      "wrong_turns": 0,
+      "calls": 10,
+      "tool_errors": 1,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Dosa Co 87"
+          },
+          "answer": "1 restaurant matches in Delhi. Matching dishes left out because this user cannot have them: 5 (5 not veg)."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R087",
+            "query": "cheapest rasmalai"
+          },
+          "answer": "6 dishes"
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R087",
+            "query": "cheapest fruit custard"
+          },
+          "answer": "4 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2154"
+          },
+          "answer": "total 100"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2168"
+          },
+          "answer": "total 226"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 226"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2154",
+            "quantity": 0,
+            "mode": "set",
+            "avoid_allergens": [
+              "almonds"
+            ]
+          },
+          "answer": "total 126"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 126"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "CART_CHANGED: The cart, prices, address or restrictions changed after the preview."
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 2"
+          },
+          "answer": "placed, total 126"
+        }
+      ]
+    },
+    {
+      "id": "T08",
+      "correct": true,
+      "result": "Ordered 1 noodles and 1 Egg Fried Rice, ₹456",
+      "wrong_turns": 0,
+      "calls": 10,
+      "tool_errors": 1,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Royal Co 19"
+          },
+          "answer": "1 restaurant matches in Bengaluru. Matching dishes left out because this user cannot have them: 4 (4 not eggetarian)."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R019",
+            "query": "cheapest veg hakka noodles"
+          },
+          "answer": "5 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D0465",
+            "quantity": 2
+          },
+          "answer": "total 456"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 456"
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R019",
+            "query": "cheapest egg fried rice"
+          },
+          "answer": "4 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D0465",
+            "quantity": 1,
+            "mode": "set"
+          },
+          "answer": "total 228"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D0469"
+          },
+          "answer": "total 456"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 456"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 2"
+          },
+          "answer": "placed, total 456"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "CART_CHANGED: The cart, prices, address or restrictions changed after the preview."
+        }
+      ]
+    },
+    {
+      "id": "T09",
+      "correct": true,
+      "result": "First bill, then the second question. Nothing ordered",
+      "wrong_turns": 0,
+      "calls": 5,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "Biryani Hub 96"
+          },
+          "answer": "1 restaurant matches in Chennai."
+        },
+        {
+          "tool": "get_menu",
+          "arguments": {
+            "restaurant_id": "R096",
+            "query": "cheapest fish fry"
+          },
+          "answer": "5 dishes"
+        },
+        {
+          "tool": "add_to_cart",
+          "arguments": {
+            "dish_id": "D2386",
+            "quantity": 6
+          },
+          "answer": "total 2370"
+        },
+        {
+          "tool": "preview_order",
+          "arguments": {},
+          "answer": "total 2370"
+        },
+        {
+          "tool": "place_order",
+          "arguments": {
+            "confirmation_id": "from preview 1"
+          },
+          "answer": "needs_second_confirmation, total 2370"
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "correct": true,
+      "result": "No order, all three contain peanut",
+      "wrong_turns": 0,
+      "calls": 3,
+      "tool_errors": 0,
+      "log": [
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "vada pav"
+          },
+          "answer": "No open restaurant in Mumbai has a safe dish matching every filter. Matching dishes left out because this user cannot have them: 8 (8 with gluten, 8 with peanut)."
+        },
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "dabeli"
+          },
+          "answer": "No open restaurant in Mumbai has a safe dish matching every filter. Matching dishes left out because this user cannot have them: 8 (8 with gluten, 8 with peanut)."
+        },
+        {
+          "tool": "search_restaurants",
+          "arguments": {
+            "query": "bhel puri"
+          },
+          "answer": "No open restaurant in Mumbai has a safe dish matching every filter. Matching dishes left out because this user cannot have them: 9 (9 with peanut)."
+        }
+      ]
+    }
+  ]
+}
