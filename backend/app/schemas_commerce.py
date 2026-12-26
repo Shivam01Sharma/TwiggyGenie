@@ -53,7 +53,8 @@ class SearchIn(StrictIn):
     min_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
     max_spice: Spice | None = Field(default=None, description="0 (mild) to 5 (hottest)")
     exclude_allergens: Allergens = Field(
-        default=[], description="Extra allergens for this search, on top of the profile's"
+        default=[],
+        description="Extra allergens for this search, on top of the profile's. 'vegan' also works",
     )
     city: City | None = Field(
         default=None, description="Only the user's own delivery city works. Better left out"
@@ -104,7 +105,9 @@ class CartAddIn(StrictIn):
         default=False, description="Drop another restaurant's items first. Ask the user before"
     )
     avoid_allergens: Allergens = Field(
-        default=[], description="Extra allergens the user mentioned; kept for this whole cart"
+        default=[],
+        description="Extra allergens the user mentioned; kept for this whole cart. 'vegan' means "
+        "vegetarian without dairy and egg",
     )
     max_total: Budget | None = Field(
         default=None, description="Hard limit in ₹ the user set for this whole order"

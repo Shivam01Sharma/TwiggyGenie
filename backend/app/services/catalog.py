@@ -19,7 +19,15 @@ from app.services.common import (
     travel_minutes,
 )
 from app.services.guardrails import check_dish
-from app.services.normalise import correct_typos, split_limits, split_taste, words
+from app.services.normalise import (
+    VEGAN,
+    VEGAN_WORDS,
+    correct_typos,
+    normalise_allergens,
+    split_limits,
+    split_taste,
+    words,
+)
 
 DISHES_PER_RESULT = 3
 SIMILAR_NAMES = 3
@@ -93,7 +101,11 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     for dish in db.scalars(select(Dish).join(Restaurant).where(in_city).order_by(Dish.id)):
         menus[dish.restaurant_id].append(dish)
 
-    text, price, minutes = split_limits(q.query or "")
+    query = q.query or ""
+    if VEGAN_WORDS.search(query):  # "vegan biryani": a restriction, not a part of the name
+        query = VEGAN_WORDS.sub(" ", query)
+        rules = rules.avoiding(normalise_allergens([VEGAN]))
+    text, price, minutes = split_limits(query)
     # The stricter of the words and the filters: neither may loosen the other.
     limits = {
         "max_price": min((n for n in (price, q.max_price) if n is not None), default=None),

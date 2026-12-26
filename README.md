@@ -120,7 +120,7 @@ The tests need no key and no database server. If Windows Smart App Control block
 `POST /api/eval/token` makes a new user who can order at once, and returns a bearer token for `/mcp` and `/api`.
 No login is needed. `diet` and `city` are required, `allergens` and `budget` (whole rupees) are optional.
 
-- **diet:** `veg`, `eggetarian`, `jain`, `nonveg`
+- **diet:** `veg`, `eggetarian`, `jain`, `nonveg`. `vegan` also works: the dataset has no vegan label, so it means `veg` without dairy and egg
 - **city:** `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`
 - **allergens:** any words. `gluten`, `tree_nut`, `peanut`, `soy`, `dairy`, `egg`, `shellfish` and `fish` are checked against the data
 
@@ -422,6 +422,8 @@ uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/
 - **Allergies the data does not know** are matched by dish name only, with a warning. The dataset has no fish
   label, so we added one for Fish Fry
 - **Allergies and limits said in chat** are read by code in English and Hinglish written in Latin letters. Other
-  wording depends on the model
+  wording depends on the model. Of 45 new phrases, 31 were read correctly at the first try and 13 allergies were
+  missed; those are fixed, but unusual wording can still be missed. Put allergies in the profile
+- **The dataset has no vegan label.** Vegan means vegetarian without listed dairy or egg, and Genie says so
 - **`/api/eval/token` is open and unlimited** on purpose, for tests. Anyone can make test users
 - **No email is sent.** Who loses both the password and the recovery code cannot get back in

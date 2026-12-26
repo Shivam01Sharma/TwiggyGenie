@@ -104,6 +104,25 @@ async def test_client_fillers_are_ignored_but_misspelt_limits_are_not(live_serve
         assert (await agent("view_cart"))["items"] == []
 
 
+async def test_vegan_is_enforced_and_its_limits_are_said(live_server):
+    async with new_user(live_server, diet="vegan") as agent:
+        menu = await agent("get_menu", restaurant_id="R007")
+        for dish in menu["dishes"]:
+            fits = dish["veg_type"] == "veg" and not {"dairy", "egg"} & set(dish["allergens"])
+            assert dish["safe_for_you"] == fits
+        warning = next(w for w in menu["warnings"] if w["code"] == "VEGAN_UNVERIFIED")
+        assert "no vegan label" in warning["message"]
+    async with new_user(live_server) as agent:  # who eats everything, and says it for one order
+        found = await agent("search_restaurants", query="vegan food", limit=50)
+        dishes = [d for r in found["restaurants"] for d in r["dishes"]]
+        assert dishes and all(d["veg_type"] == "veg" for d in dishes)
+        assert not any({"dairy", "egg"} & set(d["allergens"]) for d in dishes)
+        chicken = await agent("search_restaurants", query="chicken")
+        add = {"dish_id": chicken["restaurants"][0]["dishes"][0]["id"]}
+        body = await agent.fails("DIET_BLOCKED", "add_to_cart", **add, avoid_allergens="vegan")
+        assert "vegan" in body["message"]
+
+
 async def test_ids_that_do_not_exist(live_server):
     async with new_user(live_server) as agent:
         await agent.fails("NOT_FOUND", "get_menu", restaurant_id="R999")

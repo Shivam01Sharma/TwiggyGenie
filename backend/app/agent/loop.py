@@ -32,8 +32,11 @@ from app.agent.understand import (
     stated_max_total,
     stated_quantity,
 )
+from app.models import Dish
+from app.services.common import VEGAN_NOTE
 from app.services.conversations import ChatState
-from app.services.normalise import normalise_allergens, words
+from app.services.guardrails import Rules, check_dish
+from app.services.normalise import VEGAN, normalise_allergens, words
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +122,17 @@ def preview_text(preview: dict[str, Any]) -> str:
     )
 
 
+def reasons_against(dish: dict[str, Any], rules: Rules) -> list[str]:
+    """The server's own diet and allergy rules, for a dish as a tool returned it."""
+    row = Dish(
+        name=dish["name"],
+        veg_type=dish["veg_type"],
+        jain_friendly=dish["jain_friendly"],
+        allergens=dish["allergens"],
+    )
+    return [reason.message for reason in check_dish(rules, row)]
+
+
 def names_dish(text: str, dishes: list[dict[str, Any]]) -> bool:
     """Whether the reply gives the full name and the price of at least one of these dishes."""
     folded = text.casefold()
@@ -161,7 +175,9 @@ class Turn:
         self._waiting = self.state.pending_id is not None
         self.state.pending_id, self.state.pending_stage = None, 1
 
+        known = VEGAN in self.state.avoid
         self._avoid(stated_allergens(self.text))
+        self._new_vegan = VEGAN in self.state.avoid and not known
         if limit := stated_max_total(self.text):
             self.state.max_total = limit
         stated = stated_quantity(self.text)
@@ -336,6 +352,8 @@ class Turn:
 
     def _finish(self, text: str) -> None:
         notes = []
+        if self._new_vegan and "label" not in text.casefold():
+            notes.append(f"Note: {VEGAN_NOTE}")
         if claims_order(text) and not self._order_tool_ok:
             notes.append("Note: no order was placed by this message.")
         if self._second and not mentions_number(text, self._second["total"]):
@@ -397,10 +415,11 @@ class Turn:
         body = _compact(result.body)
         if name == "get_menu" and self.state.avoid:
             # Before the first add, the server does not know allergies that were stated in chat.
-            for dish in body.get("dishes", []):
-                if clash := set(dish.get("allergens", [])) & set(self.state.avoid):
-                    dish["safe_for_you"] = False
-                    dish["blocked_reasons"] = f"contains {', '.join(sorted(clash))}"
+            rules = Rules(None, tuple(self.state.avoid))
+            for shown, dish in zip(body.get("dishes", []), result.body["dishes"], strict=False):
+                if reasons := reasons_against(dish, rules):
+                    shown["safe_for_you"] = False
+                    shown["blocked_reasons"] = " ".join(reasons)
         return body
 
     # --- Tool calls: guard, send, publish ---

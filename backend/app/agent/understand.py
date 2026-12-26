@@ -9,7 +9,12 @@ import unicodedata
 
 from app.agent.reactions import foods_with_a_reaction
 from app.schemas import MAX_BUDGET
-from app.services.normalise import normalise_allergens, unverified_allergens
+from app.services.normalise import (
+    VEGAN,
+    VEGAN_WORDS,
+    normalise_allergens,
+    unverified_allergens,
+)
 
 
 def _fold(text: str) -> str:
@@ -123,10 +128,26 @@ def _named_before(text: str) -> list[str]:
     return found
 
 
+_NOT_VEGAN = re.compile(
+    r"\b(?:not|no|never|isn't|aren't|non|nahi)[\s-]+(?:\w+\s+)?$"
+    r"|\b(?:is|are) (?:this|that|it|the\b.*)\s*$"
+)
+
+
+def _wants_vegan(sentence: str) -> bool:
+    return any(
+        not _NOT_VEGAN.search(sentence[: m.start()])
+        and not _NEGATED_AFTER.search(sentence[m.end() :])
+        for m in VEGAN_WORDS.finditer(sentence)
+    )
+
+
 def stated_allergens(text: str) -> list[str]:
     """Normalised allergens stated as a restriction. The model may add more, never fewer."""
     found = foods_with_a_reaction(_fold(text))
     for sentence in re.findall(r"[^.!?;\n]+[.!?;\n]?", _fold(text)):
+        if _wants_vegan(sentence):
+            found.append(VEGAN)
         for match in re.finditer(r"allerg|intoleran", sentence):
             before, after = sentence[: match.start()], sentence[match.end() :]
             if _NOT_ALLERGIC.search(before) or _NEGATED_AFTER.search(after):

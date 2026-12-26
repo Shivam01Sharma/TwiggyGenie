@@ -108,6 +108,12 @@ def test_vegan_is_not_treated_as_veg():
         normalise_diet("vegan")
 
 
+@pytest.mark.parametrize("text", ["vegan", "VEGAN", "plant based", "plant-based", "vegan food"])
+def test_vegan_as_a_restriction_adds_dairy_and_egg(text):
+    labels = normalise_allergens([text])
+    assert labels == ["dairy", "egg", "vegan"] == normalise_allergens(labels)
+
+
 @pytest.mark.parametrize(
     ("value", "city"),
     [

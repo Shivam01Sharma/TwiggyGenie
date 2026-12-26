@@ -6,7 +6,8 @@ from collections.abc import Iterable
 from difflib import get_close_matches
 
 DIETS = ("veg", "eggetarian", "jain", "nonveg")
-# Vegan is not here on purpose: "veg" allows dairy, so it would be a wrong promise.
+# Vegan is not here on purpose: "veg" allows dairy, so it would be a wrong promise. It is a
+# restriction instead: the label VEGAN next to dairy and egg (see check_vegan in guardrails.py).
 _DIET_ALIASES = {
     "vegetarian": "veg",
     "nonvegetarian": "nonveg",
@@ -37,6 +38,17 @@ _LOOKUP = {word: labels for labels, words in _SYNONYMS.items() for word in words
 _LOOKUP["tree nut"] = ("tree_nut",)
 _LOOKUP["ground nut"] = ("peanut",)
 _LOOKUP["shell fish"] = ("shellfish",)
+
+
+VEGAN = "vegan"
+VEGAN_WORDS = re.compile(r"\b(?:vegans?|plant[\s_-]*based)\b", re.IGNORECASE)
+
+
+def split_vegan(diet: object, allergens: Iterable[str]) -> tuple[object, list[str]]:
+    """Turn the diet "vegan" into vegetarian plus the vegan restriction. Others stay as they are."""
+    if isinstance(diet, str) and VEGAN_WORDS.fullmatch(diet.strip()):
+        return "veg", normalise_allergens([*allergens, VEGAN])
+    return diet, list(allergens)
 
 
 def normalise_diet(value: str) -> str:
@@ -70,6 +82,9 @@ def allergen_words(text: str) -> list[tuple[str, int]]:
 
 
 def _normalise_one(phrase: str) -> list[str]:
+    if VEGAN_WORDS.search(phrase):
+        rest = " ".join(w for w in VEGAN_WORDS.sub(" ", phrase).split() if w not in STOPWORDS)
+        return ["dairy", "egg", VEGAN, *(_normalise_one(rest) if rest else [])]
     if labels := _find(phrase):
         return list(labels)
     # Not an exact synonym, e.g. "peanut butter": apply every label we recognise inside it

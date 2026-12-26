@@ -301,12 +301,22 @@ def test_eval_token_every_city_with_null_optionals(client, city):
 
 @pytest.mark.parametrize(
     "change",
-    [{"city": "Atlantis"}, {"city": None}, {"diet": "vegan"}, {"diet": 5}, {"budget": -1},
+    [{"city": "Atlantis"}, {"city": None}, {"diet": "keto"}, {"diet": 5}, {"budget": -1},
      {"allergens": [1]}],
 )  # fmt: skip
 def test_eval_token_invalid_input(client, change):
     body = {"diet": "veg", "city": "Pune"} | change
     assert client.post("/api/eval/token", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("diet", ["vegan", "Vegan", "plant-based"])
+def test_eval_token_vegan_is_vegetarian_without_dairy_and_egg(client, diet):
+    body = {"diet": diet, "allergens": ["peanut"], "city": "Pune", "budget": 300}
+    token = client.post("/api/eval/token", json=body).json()["token"]
+    me = client.get("/api/me", headers=bearer(token)).json()
+    assert me["profile"]["diet"] == "veg"
+    assert set(me["profile"]["allergens"]) == {"peanut", "dairy", "egg", "vegan"}
+    assert me["unverified_allergens"] == ["vegan"]  # the data has no such label
 
 
 def test_neon_url_is_adapted_for_pg8000():

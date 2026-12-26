@@ -331,6 +331,21 @@ async def test_allergy_stated_after_the_dish_is_in_the_cart(talk):
     assert errors(events) == ["ALLERGEN_BLOCKED"]
 
 
+async def test_vegan_from_chat_is_enforced_and_explained(talk):
+    chat = await talk()  # the profile allows everything
+    for bad in (find_dish(Dish.veg_type == "nonveg"), find_dish(Dish.name.like("Kadai Paneer%"))):
+        add = [call("add_to_cart", dish_id=bad.id)]
+        events = await chat("I am vegan, order something", add, "Hm.")
+        assert errors(events)[0] in ("DIET_BLOCKED", "ALLERGEN_BLOCKED")
+    assert "no vegan label" in said(await (await talk())("I am vegan", "Sure!"))
+    menu = [call("get_menu", restaurant_id=find_dish(Dish.veg_type == "nonveg").restaurant_id)]
+    await chat("show me the menu", menu, "ok")
+    text = chat.fake.seen[-1][0][-1]["content"].split(">", 1)[1].removesuffix("</tool_data>")
+    for dish in json.loads(text)["dishes"]:
+        if dish["veg_type"] != "veg":
+            assert not dish["safe_for_you"]
+
+
 async def test_limit_from_chat(talk):
     chat, dish = await talk(), cheap_dish()
     limit = dish.price + 10

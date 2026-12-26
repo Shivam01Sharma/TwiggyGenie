@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 from app.errors import AppError
 from app.models import Dish, Restaurant
-from app.services.normalise import CANONICAL_ALLERGENS, unverified_allergens, words
+from app.services.normalise import CANONICAL_ALLERGENS, VEGAN, unverified_allergens, words
 
 _SUGGESTIONS = {
     "ALLERGEN_BLOCKED": "Choose a dish marked safe_for_you. This check cannot be overridden.",
@@ -66,7 +66,9 @@ def check_allergens(allergens: Iterable[str], dish: Dish, who: str | None = None
     known = [a for a in allergens if a in CANONICAL_ALLERGENS and a in labels]
     name_words = set(words(dish.name))
     # The data has no label for these, so any shared word in the dish name blocks it.
-    by_name = [a for a in unverified_allergens(allergens) if name_words & set(words(a))]
+    by_name = [
+        a for a in unverified_allergens(allergens) if a != VEGAN and name_words & set(words(a))
+    ]
     if not known and not by_name:
         return None
     parts = [f"contains {', '.join(known)}"] if known else []
@@ -74,6 +76,14 @@ def check_allergens(allergens: Iterable[str], dish: Dish, who: str | None = None
         parts.append(f"matches {', '.join(by_name)} by name")
     avoids = f"{who} avoids" if who else "you avoid"
     return Reason("ALLERGEN_BLOCKED", f"{dish.name} {' and '.join(parts)}, which {avoids}.")
+
+
+def check_vegan(allergens: Iterable[str], dish: Dish, who: str | None = None) -> Reason | None:
+    """Vegetarian only. Dairy and egg are ordinary allergens and are checked there."""
+    if VEGAN not in allergens or dish.veg_type == "veg":
+        return None
+    whom = f"{who} wants" if who else "you want"
+    return Reason("DIET_BLOCKED", f"{dish.name} is {dish.veg_type}; {whom} vegan food only.")
 
 
 def check_open(restaurant: Restaurant) -> Reason | None:
@@ -86,7 +96,7 @@ def check_dish(rules: Rules, dish: Dish) -> list[Reason]:
     named = {"who": rules.who} if rules.who else {}
     found = (
         check_allergens(rules.allergens, dish, **named),
-        check_diet(rules.diet, dish, **named),
+        check_diet(rules.diet, dish, **named) or check_vegan(rules.allergens, dish, **named),
     )
     return [reason for reason in found if reason]
 

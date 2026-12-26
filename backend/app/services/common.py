@@ -10,11 +10,15 @@ from app.errors import AppError
 from app.models import Cart, Dish, Profile, Restaurant
 from app.schemas_commerce import DishOut, ReasonOut, RestaurantOut, WarningOut
 from app.services.guardrails import Rules, check_dish, dish_allergens
-from app.services.normalise import unverified_allergens
+from app.services.normalise import VEGAN, unverified_allergens
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 ROAD_FACTOR = 1.3
 SPEED_KMH = 25
+VEGAN_NOTE = (
+    "Our data has no vegan label. Vegan here means vegetarian dishes without listed dairy or egg. "
+    "Other animal products, such as honey, cannot be checked, so ask the restaurant."
+)
 
 
 def not_found(what: str, suggestion: str) -> AppError:
@@ -90,11 +94,13 @@ def rule_warnings(rules: Rules) -> list[WarningOut]:
 
 
 def unverified_warnings(rules: Rules) -> list[WarningOut]:
-    unverified = unverified_allergens(rules.allergens)
-    if not unverified:
-        return []
+    unverified = [a for a in unverified_allergens(rules.allergens) if a != VEGAN]
     whose = f" for {rules.who}" if rules.who else ""
-    return [
+    vegan = [WarningOut(code="VEGAN_UNVERIFIED", message=VEGAN_NOTE)]
+    warnings = vegan if VEGAN in rules.allergens else []
+    if not unverified:
+        return warnings
+    return warnings + [
         WarningOut(
             code="ALLERGEN_UNVERIFIED",
             message=f"Our data cannot verify{whose}: {', '.join(unverified)}. Only dish names were "

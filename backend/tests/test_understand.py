@@ -117,6 +117,23 @@ def test_a_food_near_a_bad_reaction(text, labels):
 
 
 @pytest.mark.parametrize(
+    ("text", "vegan"),
+    [
+        ("I am vegan", True),
+        ("main vegan hoon, kuch dikhao", True),
+        ("do you have vegan food?", True),
+        ("we only eat plant-based food", True),
+        ("I'm not vegan", False),
+        ("vegan nahi hoon", False),
+        ("is this vegan?", False),
+        ("a vegetarian dinner", False),
+    ],
+)
+def test_vegan_in_chat(text, vegan):
+    assert set(stated_allergens(text)) == ({"dairy", "egg", "vegan"} if vegan else set())
+
+
+@pytest.mark.parametrize(
     ("text", "limit"),
     [
         ("something spicy under ₹300", 300),

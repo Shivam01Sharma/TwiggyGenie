@@ -10,7 +10,7 @@ from app.services.guardrails import (
     enforce,
     enforce_each,
 )
-from app.services.normalise import CANONICAL_ALLERGENS
+from app.services.normalise import CANONICAL_ALLERGENS, normalise_allergens
 
 
 def dish(name="Test Dish", veg_type="veg", jain=True, allergens=(), inferred=()):
@@ -56,6 +56,16 @@ def test_unknown_allergen_matches_dish_names():
     assert check_allergens(["mushrooms"], dish(name="Mushroom Fry")).code == "ALLERGEN_BLOCKED"
     assert check_allergens(["lemon juice"], dish(name="Lemon Rice"))
     assert check_allergens(["sesame"], dish(name="Lemon Rice")) is None
+
+
+def test_vegan_allows_only_vegetarian_dishes_without_dairy_and_egg():
+    vegan = Rules("nonveg", tuple(normalise_allergens(["vegan"])))
+    assert check_dish(vegan, dish(name="Vegan Salad")) == []
+    for bad in (dish(allergens=["dairy"]), dish(veg_type="egg"), dish(veg_type="nonveg")):
+        assert check_dish(vegan, bad)
+    assert check_dish(vegan, dish(veg_type="nonveg"))[0].code == "DIET_BLOCKED"
+    # Said once, not once for each rule.
+    assert len(check_dish(Rules("veg", vegan.allergens), dish(veg_type="nonveg"))) == 1
 
 
 def test_all_reasons_reported_and_allergen_code_wins():

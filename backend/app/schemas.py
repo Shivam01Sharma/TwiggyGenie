@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from app.constants import normalise_city
-from app.services.normalise import normalise_allergens, normalise_diet
+from app.services.normalise import VEGAN, normalise_allergens, normalise_diet, split_vegan
 
 MAX_BUDGET = 1_000_000
 
@@ -27,6 +27,10 @@ def _no_control_chars(value: str) -> str:
 
 def _as_list(value: object) -> object:
     return [value] if isinstance(value, str) else value
+
+
+def _diet_or_vegan(value: str) -> str:
+    return VEGAN if split_vegan(value, [])[0] != value else normalise_diet(value)
 
 
 def _text(max_length: int) -> StringConstraints:
@@ -150,10 +154,16 @@ class AuthWithCodeOut(AuthOut, RecoveryCodeOut):
 
 
 class EvalTokenIn(BaseModel):
-    diet: Diet
+    diet: Annotated[str, AfterValidator(_diet_or_vegan)]
     allergens: Allergens | None = None
     city: City
     budget: Budget | None = None
+
+    @model_validator(mode="after")
+    def _vegan(self) -> Self:
+        """The data has no vegan label: vegetarian, plus no dairy and no egg."""
+        self.diet, self.allergens = split_vegan(self.diet, self.allergens or [])
+        return self
 
 
 class EvalTokenOut(BaseModel):
