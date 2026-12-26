@@ -1,7 +1,9 @@
 import { GenieProvider } from "@/components/genie-provider";
 import { Header } from "@/components/header";
+import { HeartsProvider } from "@/components/heart";
 import { BottomMenu } from "@/components/menu";
 import { ScreenSize } from "@/components/screen-size";
+import { Toasts } from "@/components/toasts";
 import { getMe, needsSetup } from "@/lib/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -10,12 +12,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!me || needsSetup(me)) return children;
   return (
     <GenieProvider key={me.id} userId={me.id}>
-      <div className="shell">
-        <ScreenSize />
-        <Header me={me} />
-        {children}
-        <BottomMenu />
-      </div>
+      <HeartsProvider>
+          <div className="shell">
+            <ScreenSize />
+            <Header me={me} />
+            {children}
+            <BottomMenu />
+            <Toasts />
+          </div>
+      </HeartsProvider>
     </GenieProvider>
   );
 }

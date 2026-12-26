@@ -5,6 +5,7 @@ import { cache } from "react";
 import { DishArt } from "@/components/art/art";
 import { AskAbout } from "@/components/ask-about";
 import { Notices, Rating } from "@/components/bits";
+import { Heart } from "@/components/heart";
 import { Icon } from "@/components/icons";
 import { PriceBand } from "@/components/restaurant-card";
 import { RestaurantMenu } from "@/components/restaurant-menu";
@@ -74,8 +75,9 @@ export default async function RestaurantPage({ params }: PageProps<"/restaurant/
                 </li>
               )}
             </ul>
-            <div className="mt-1">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <AskAbout name={r.name} />
+              <Heart kind="restaurants" id={r.id} name={r.name} className="static! text-ink" />
             </div>
           </div>
           <DishArt dish="" cuisine={r.cuisine} className="hidden w-64 sm:block lg:w-80" />

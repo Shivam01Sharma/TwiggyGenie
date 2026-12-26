@@ -9,6 +9,7 @@ import type { ExploreDish } from "@/lib/types";
 import { DishArt } from "./art/art";
 import { Rating, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
+import { Heart } from "./heart";
 import { Icon } from "./icons";
 import { AddOrStep } from "./stepper";
 import type { useAdd } from "./use-add";
@@ -22,6 +23,7 @@ export function DishCard({
   adder,
   shut,
   kitchen = false,
+  note,
   heading: Heading = "h2",
 }: {
   dish: ExploreDish;
@@ -30,6 +32,8 @@ export function DishCard({
   shut: string | null;
   /** Name the restaurant, in a list with several. */
   kitchen?: boolean;
+  /** Why it is in this list, for example a real saving. */
+  note?: string;
   heading?: "h2" | "h3";
 }) {
   const { cart, cartBusy, streaming, setQuantity } = useGenie();
@@ -56,6 +60,12 @@ export function DishCard({
             <Icon name="lock" />
           </span>
         )}
+        <Heart
+          kind="dishes"
+          id={dish.id}
+          name={`${dish.name} from ${dish.restaurant.name}`}
+          className="top-1 left-1 sm:right-1.5 sm:left-auto"
+        />
       </div>
       <div className="flex min-w-0 grow flex-col gap-1 px-3.5 pt-3 pb-3.5">
         <div className="flex items-start justify-between gap-2">
@@ -87,6 +97,7 @@ export function DishCard({
             ? `Contains ${dish.allergens.map((a) => allergenName(a).toLowerCase()).join(", ")}`
             : "No listed allergens"}
         </p>
+        {note && <p className="text-base leading-snug font-semibold text-leaf">{note}</p>}
         <div className="mt-auto flex min-h-13 flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-1.5">
           <span className="font-display text-[1.4rem] leading-11 font-semibold tabular-nums">
             {rupees(dish.price)}
