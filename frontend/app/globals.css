@@ -163,6 +163,25 @@
     font-weight: 600;
     line-height: 1.2;
   }
+  /* Behind the open item of a menu whose items are all equally wide. */
+  .menu-marker {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(100% / var(--items, 6));
+    padding: 2px;
+    transition:
+      transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1),
+      opacity 0.2s;
+  }
+  .menu-marker[data-off] {
+    opacity: 0;
+  }
+  .menu-marker > span {
+    display: block;
+    height: 100%;
+    border-radius: 0.75rem;
+    background: var(--leaf-soft);
+  }
   .skeleton {
     background: var(--well);
   }

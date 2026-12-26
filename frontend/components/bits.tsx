@@ -1,7 +1,7 @@
 import { allergenName, withCommas } from "@/lib/format";
 import type { ApiError, Notice, VegType } from "@/lib/types";
 
-/** `compact` hides the name on a phone, where the header has no room for it. */
+/** `compact` hides the name where the menu needs the room. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex min-h-11 min-w-11 items-center gap-2 font-display text-xl font-semibold text-leaf">
@@ -16,7 +16,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
           strokeLinecap="round"
         />
       </svg>
-      <span className={compact ? "max-sm:sr-only" : ""}>Twiggy Genie</span>
+      <span className={compact ? "md:max-xl:sr-only" : ""}>Twiggy Genie</span>
     </span>
   );
 }
