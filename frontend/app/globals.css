@@ -207,6 +207,11 @@
 .sheet::backdrop {
   background: rgb(10 18 13 / 0.55);
 }
+/* Under the profile button, at the right end of the shared width. */
+.profile-menu {
+  position: fixed;
+  inset: calc(4.25rem + env(safe-area-inset-top)) max(1rem, 50% - 35.5rem) auto auto;
+}
 .sheet-side {
   border-radius: 1.5rem 1.5rem 0 0;
 }
@@ -228,10 +233,19 @@ html:has(dialog[open]):not(:has([data-fill])) {
   .sheet[open] {
     animation: rise 0.22s ease-out;
   }
+  .profile-menu:popover-open {
+    animation: drop 0.16s ease-out;
+  }
   @media (width >= 48rem) {
     .sheet-side[open] {
       animation-name: slide-in;
     }
+  }
+}
+@keyframes drop {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
   }
 }
 @keyframes slide-in {

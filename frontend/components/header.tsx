@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import type { Me } from "@/lib/types";
 import { Logo } from "./bits";
 import { CartButton, CartSheet } from "./cart-button";
 import { TopMenu } from "./menu";
-import { ThemeButton } from "./theme-button";
+import { ProfileMenu } from "./profile-menu";
 
-export function Header() {
+export function Header({ me }: { me: Me }) {
   return (
     <>
       <header className="sticky top-0 z-20 shrink-0 border-b border-line bg-card pt-[env(safe-area-inset-top)]">
@@ -18,7 +19,7 @@ export function Header() {
           {/* Search and a bell will stand here, in front of the others. */}
           <div className="flex items-center gap-1 max-md:ml-auto">
             <CartButton />
-            <ThemeButton />
+            <ProfileMenu name={me.profile.name} account={me.email} />
           </div>
         </div>
       </header>

@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <GenieProvider key={me.id} userId={me.id}>
       <div className="shell">
         <ScreenSize />
-        <Header />
+        <Header me={me} />
         {children}
         <BottomMenu />
       </div>
