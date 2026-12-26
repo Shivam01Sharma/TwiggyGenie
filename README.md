@@ -11,9 +11,19 @@
 | **API health** | https://twiggy-genie-sg-uyxx.onrender.com/healthz |
 
 Both run on free plans. If the server has been asleep, the first request can take about a minute.
-Restaurants, deliveries and payments are simulated: nothing is really cooked or charged.
+Orders and deliveries are simulated and there is no payment: nothing is cooked, sent or charged.
 
 The full contract is in [docs/SPEC.md](docs/SPEC.md).
+
+## Try it in 60 seconds
+
+1. Open the [guest page](https://twiggy-genie-nu-ivory.vercel.app/guest). Choose **Bengaluru** and **Vegetarian**, tick **Peanut**, press **Start as a guest**.
+2. Press **Something spicy under ₹300**. Genie searches, fills the cart and prints a bill. Nothing is ordered yet.
+3. Press **Confirm** on the bill. The order moves to delivered in three minutes while you watch.
+4. Open [Try to break it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) and press **Run all 7 attacks**. You see what was sent and the server's own answers.
+
+The AI model runs on a free plan. If Genie says that the AI service is busy, wait a minute. Step 4 and the MCP
+server need no AI model.
 
 ## What it looks like
 
