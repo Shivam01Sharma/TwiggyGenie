@@ -48,7 +48,7 @@ def _text_matches(
     """
     if not tokens:
         return dishes
-    name_words = set(words(restaurant.name))
+    name_words = {*words(restaurant.name), restaurant.id.casefold()}
     helpers = name_words | set(words(restaurant.cuisine))
     if len(tokens & name_words) < 2:
         helpers -= vocabulary

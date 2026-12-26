@@ -831,3 +831,12 @@ def test_menu_says_what_is_not_shown(make):
     missing = user.get(url, query="pizza").json()
     assert missing["dishes"] == [] and "None of the 25 dishes" in missing["message"]
     assert user.get(url).json()["message"] == "Showing 25 of 25 dishes."
+
+
+def test_search_understands_a_restaurant_id(make):
+    user = make(city="Pune")
+    assert [r["id"] for r in user.search(query="R041")["restaurants"]] == ["R041"]
+    found = user.search(query="jeera rice R041")["restaurants"]
+    assert [r["id"] for r in found] == ["R041"]
+    assert all("Jeera Rice" in d["name"] for d in found[0]["dishes"])
+    assert user.search(query="R001")["restaurants"] == []  # in another city
