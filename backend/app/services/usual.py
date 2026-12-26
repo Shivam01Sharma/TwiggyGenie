@@ -5,7 +5,7 @@ from collections import Counter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Dish, Restaurant
+from app.models import Dish, GroupOrder, Restaurant
 from app.schemas_commerce import OrderOut, UsualItemOut, UsualOut
 from app.services.common import active_cart, effective_rules, get_profile
 from app.services.guardrails import check_dish, check_open
@@ -20,11 +20,13 @@ def usual_orders(
 ) -> list[UsualOut]:
     """The most repeated basket at each restaurant; the newest wins a tie.
 
-    Restaurants named in `text` come first, then the most recent. Cancelled orders do not count.
+    Restaurants named in `text` come first, then the most recent. Cancelled orders do not count,
+    and neither do group orders: they are mostly other people's dishes.
     """
+    in_groups = set(db.scalars(select(GroupOrder.order_id).where(GroupOrder.host_id == user_id)))
     by_restaurant: dict[str, list[OrderOut]] = {}
     for order in list_orders(db, user_id, limit=LOOK_BACK):  # newest first
-        if order.status != "CANCELLED":
+        if order.status != "CANCELLED" and order.id not in in_groups:
             by_restaurant.setdefault(order.restaurant_id, []).append(order)
     if not by_restaurant:
         return []

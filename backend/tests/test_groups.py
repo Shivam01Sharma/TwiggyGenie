@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from app.db import get_sessionmaker, utcnow
 from app.models import Cart, Confirmation, Dish, GroupOrder, Restaurant
 from app.services.auth import hash_token
+from app.services.usual import usual_orders
 from scripts.seed import DATA_DIR, seed
 
 HOST = {"diet": "nonveg", "allergens": ["peanut"], "city": "Bengaluru"}
@@ -734,3 +735,15 @@ def test_a_group_and_the_normal_cart_never_mix(table):
     assert table.ok("GET", "cart") == cart
     assert table.ok("POST", "orders", {"confirmation_id": own})["status"] == "placed"
     assert len(orders_of(table)) == 2
+
+
+def test_a_group_order_is_not_the_hosts_usual(table, db):
+    user_id = table.ok("GET", "me")["id"]
+    table.place(table.bill()["confirmation_id"])
+    assert usual_orders(db, user_id) == []
+    table.ok("POST", "cart/items", {"dish_id": table.dishes[1]["id"]})
+    own = table.ok("POST", "orders/preview")["confirmation_id"]
+    table.ok("POST", "orders", {"confirmation_id": own})
+    db.rollback()
+    (usual,) = usual_orders(db, user_id)
+    assert [(i.dish_id, i.quantity) for i in usual.items] == [(table.dishes[1]["id"], 1)]
