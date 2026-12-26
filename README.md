@@ -39,6 +39,73 @@ Taken from the production build on a local server on 26 December 2026. Dishes, p
 status come from the app. For these pictures the AI model was replaced by a script, so the wording of the
 chat replies and the step times are not those of the real model.
 
+## Run it on your computer
+
+You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings
+Python 3.12) and [Node.js](https://nodejs.org) 20.19 or newer. No database server and no key are needed: these
+steps use a local SQLite file. Without an AI key everything runs except the chat with Genie.
+
+**1. Backend, on Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
+cd TwiggyGenie
+(Get-Content .env.example) -replace '^DATABASE_URL=$', 'DATABASE_URL=sqlite:///./local.db' | Set-Content .env
+cd backend
+uv sync
+uv run python -m scripts.release
+uv run python -m uvicorn app.main:app --port 8000
+```
+
+**1. Backend, on a Mac (Terminal)**
+
+```bash
+git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
+cd TwiggyGenie
+sed 's|^DATABASE_URL=$|DATABASE_URL=sqlite:///./local.db|' .env.example > .env
+cd backend
+uv sync
+uv run python -m scripts.release
+uv run python -m uvicorn app.main:app --port 8000
+```
+
+`scripts.release` creates the tables and loads the 120 restaurants and 3,000 dishes. Check the server:
+http://127.0.0.1:8000/healthz answers `{"status":"ok","database":"ok"}`.
+
+**2. Web app, on both, in a second terminal in the `TwiggyGenie` folder**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The app expects the backend on port 8000; other settings are in
+[frontend/.env.example](frontend/.env.example).
+
+**3. Optional settings in `.env`**
+
+- **Genie chat:** set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` for any OpenAI-compatible provider whose
+  model supports tool calling. The evals used `gemini-3.5-flash-lite`.
+- **Postgres:** put a connection string in `DATABASE_URL` instead, for example from Neon.
+
+Restart the backend after a change.
+
+**4. Tests**
+
+```bash
+cd backend
+uv run python -m pytest -q
+uv run ruff check .
+cd ../frontend
+npm run lint
+npm run typecheck
+npm run build
+```
+
+The tests need no key and no database server. If Windows Smart App Control blocks `uv run ruff`, use
+`uv run python -m ruff check .`.
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
