@@ -71,6 +71,7 @@ export function PreviewCard({
   return (
     <div
       role="group"
+      data-second={second && !placed ? "" : undefined}
       className="max-w-[27.5rem]"
       aria-label={second ? "Second confirmation" : "Order preview"}
     >

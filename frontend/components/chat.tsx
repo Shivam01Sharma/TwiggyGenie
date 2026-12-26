@@ -97,9 +97,12 @@ export function Chat({ name }: { name: string | null }) {
     const follow = (behavior: ScrollBehavior) => {
       if (!atEnd.current) return;
       const end = box.scrollHeight - box.clientHeight;
-      // A tall order card is shown from its top, where the scene is. Dishes keep the reply above them.
-      const card = box.querySelector("ol > li:last-child :is(article, [data-options])");
-      const room = card?.matches("article") ? 12 : 90;
+      // A tall order card is shown from its top, where the scene is, and a second bill from its
+      // reason. Dishes keep the reply above them.
+      const card = box.querySelector(
+        "ol > li:last-child :is(article, [data-options], [data-second])",
+      );
+      const room = card?.matches("[data-options]") ? 90 : 12;
       const top = card
         ? card.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - room
         : end;
