@@ -19,7 +19,20 @@ function byMention(dishes: FoundDish[], text: string): FoundDish[] {
   return [...dishes].sort((a, b) => score(b) - score(a));
 }
 
-export function DishCards({ found, text, fresh }: { found: Found; text: string; fresh: boolean }) {
+export function DishCards({
+  found,
+  text = "",
+  fresh = false,
+  first = FIRST,
+  heading: Heading = "h2",
+}: {
+  found: Found;
+  text?: string;
+  fresh?: boolean;
+  /** How many are shown before "Show more". */
+  first?: number;
+  heading?: "h2" | "h3";
+}) {
   const { cart, cartBusy, streaming, addDish } = useGenie();
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
@@ -29,7 +42,7 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
   const dialog = useRef<HTMLDialogElement>(null);
 
   const sorted = byMention(found.dishes, text);
-  const dishes = all ? sorted : sorted.slice(0, FIRST);
+  const dishes = all ? sorted : sorted.slice(0, first);
   const inCart = new Set(cart?.items.map((i) => i.dish_id));
   const home = cart?.items.length ? cart.restaurant : null;
 
@@ -77,12 +90,12 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
                 />
               </div>
               <div className="flex min-w-0 grow flex-col gap-1 px-3.5 pt-3 pb-3.5">
-                <h2 className="text-lg leading-tight break-words">
+                <Heading className="text-lg leading-tight break-words">
                   <span className="mr-1.5 inline-block align-[-2px]">
                     <VegMark type={dish.veg_type} />
                   </span>
                   {dish.name}
-                </h2>
+                </Heading>
                 <p className="text-base leading-snug text-soft">
                   {dish.restaurant.name}
                   {dish.eta_minutes != null && `, ${dish.eta_minutes}\u00a0min`}
@@ -119,9 +132,9 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
         })}
       </ul>
       <Problem error={error} />
-      {!all && sorted.length > FIRST && (
+      {!all && sorted.length > first && (
         <button className="btn btn-quiet justify-self-start" onClick={() => setAll(true)}>
-          Show {count(sorted.length - FIRST, "more dish", "more dishes")}
+          Show {count(sorted.length - first, "more dish", "more dishes")}
         </button>
       )}
 

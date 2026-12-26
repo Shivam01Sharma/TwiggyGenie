@@ -1,12 +1,13 @@
 import { toolFacts } from "./format";
+import { foundDish } from "./found";
 import type {
   ApiError,
   ChatMessage,
   Found,
   GenieMessage,
   Preview,
+  SearchResult,
   ToolStep,
-  FoundDish,
 } from "./types";
 
 export type ChatState = {
@@ -75,7 +76,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         const { name, body } = action.result ?? {};
         const facts = action.result && step ? toolFacts(step, body) : undefined;
         const placedId = name === "place_order" ? placedOrder(body) : undefined;
-        const found = name === "search_restaurants" && step ? foundDishes(step, body) : undefined;
+        const avoid = (step?.args.exclude_allergens as string[] | undefined) ?? [];
+        const found = name === "search_restaurants" && step ? bestFirst(body as SearchResult, avoid) : null;
         return {
           tools: m.tools.map((t) =>
             t.id === action.id
@@ -112,25 +114,13 @@ function placedOrder(body: unknown): string | undefined {
   return status === "placed" ? order?.id : undefined;
 }
 
-type SearchResult = { restaurants: (FoundDish["restaurant"] & { dishes: FoundDish[] })[] };
-
 /** The best dish of every restaurant first, then the second ones. */
-function foundDishes(step: ToolStep, body: unknown): Found {
-  const { restaurants } = body as SearchResult;
+function bestFirst({ restaurants }: SearchResult, avoid: string[]): Found {
   const ranked = restaurants.flatMap((r) => r.dishes.map((dish, rank) => ({ r, dish, rank })));
   ranked.sort((a, b) => a.rank - b.rank);
   return {
-    avoid: (step.args.exclude_allergens as string[] | undefined) ?? [],
-    dishes: ranked.map(({ r, dish }) => ({
-      id: dish.id,
-      name: dish.name,
-      price: dish.price,
-      veg_type: dish.veg_type,
-      spice_level: dish.spice_level,
-      allergens: dish.allergens,
-      eta_minutes: dish.eta_minutes,
-      restaurant: { id: r.id, name: r.name, cuisine: r.cuisine },
-    })),
+    avoid,
+    dishes: ranked.map(({ r, dish }) => foundDish(r, dish)),
   };
 }
 

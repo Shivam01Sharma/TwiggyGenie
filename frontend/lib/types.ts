@@ -114,6 +114,19 @@ export type FoundDish = {
   eta_minutes: number | null;
   restaurant: { id: string; name: string; cuisine: string };
 };
+/** The answer of GET /api/restaurants. Every restaurant comes with up to 3 dishes. */
+export type SearchResult = {
+  city: string;
+  total_matches: number;
+  restaurants: (Restaurant & {
+    is_open: boolean;
+    eta_minutes: number;
+    dishes: Omit<FoundDish, "restaurant">[];
+  })[];
+  message: string;
+  available_cuisines: string[];
+  warnings: Notice[];
+};
 export type Found = {
   dishes: FoundDish[];
   /** Allergens this search left out. They go into the cart together with the dish. */

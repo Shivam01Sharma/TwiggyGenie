@@ -7,7 +7,9 @@ import { ThemeButton } from "./theme-button";
 
 const LINKS = [
   ["/", "Home"],
+  ["/explore", "Explore"],
   ["/genie", "Genie"],
+  ["/deals", "Deals"],
   ["/group", "Together"],
   ["/orders", "Orders"],
   ["/profile", "Profile"],
