@@ -4,6 +4,7 @@ import { request, restartAt } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { useGenie } from "./genie-provider";
 import { ProfileForm } from "./profile-form";
+import { NewCode } from "./recovery";
 import { ThemeButton } from "./theme-button";
 
 export function ProfileSettings({ me }: { me: Me }) {
@@ -32,6 +33,7 @@ export function ProfileSettings({ me }: { me: Me }) {
         </span>
       </header>
       <ProfileForm me={me} onSaved={invalidatePreview} />
+      {me.email && <NewCode />}
     </>
   );
 }

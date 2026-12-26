@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { errorOf, request, restartAt } from "@/lib/api";
+import { call, errorOf, request, restartAt } from "@/lib/api";
 import type { ApiError } from "@/lib/types";
 import { Problem } from "./bits";
 import { Copy } from "./token-manager";
@@ -121,5 +121,59 @@ export function ResetForm() {
         </Link>
       </p>
     </form>
+  );
+}
+
+/** In the profile: for accounts without a code, or when the old one is lost. */
+export function NewCode() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await call<{ recovery_code: string }>("recovery-code", "POST", {
+        password: new FormData(form).get("password"),
+      });
+      setCode(made.recovery_code);
+      form.reset();
+    } catch (caught) {
+      setError(errorOf(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel grid gap-4 p-4 sm:p-6">
+      <div className="grid gap-1">
+        <h2 className="text-2xl">Recovery code</h2>
+        <p className="text-soft">
+          It lets you set a new password if you forget yours. A new code replaces the old one.
+        </p>
+      </div>
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <label className="grid grow gap-1">
+          <span className="font-semibold">Your password</span>
+          <input
+            className="field"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            maxLength={128}
+            required
+          />
+        </label>
+        <button className="btn btn-quiet" disabled={busy}>
+          {busy ? "Making a code…" : "Make a new code"}
+        </button>
+      </form>
+      <Problem error={error} />
+      <div role="status">{code && <Code code={code} />}</div>
+    </section>
   );
 }

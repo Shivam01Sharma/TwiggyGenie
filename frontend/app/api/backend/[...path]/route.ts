@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { BACKEND_URL, FORBIDDEN, isForeign, SESSION_COOKIE, UNREACHABLE } from "@/lib/server";
+import { BACKEND_URL, FORBIDDEN, isForeign, SESSION_COOKIE, UNREACHABLE, visitorHeaders } from "@/lib/server";
 
 // Only what the pages use. Previewing and placing are missing on purpose: the web app orders
 // through the chat, where the confirmation gate is.
@@ -8,7 +8,7 @@ const ALLOWED = [
   /^GET (me|cart|orders|tokens|suggestions)$/,
   /^GET orders\/[\w-]+(\/events)?$/,
   /^PUT profile$/,
-  /^POST (chat|tokens|cart\/items)$/,
+  /^POST (chat|tokens|cart\/items|recovery-code)$/,
   /^POST orders\/[\w-]+\/cancel$/,
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
 ];
@@ -27,7 +27,11 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/backend/[..
 
   const upstream = await fetch(`${BACKEND_URL}/api/${path}${request.nextUrl.search}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...visitorHeaders(request),
+    },
     body: method === "POST" || method === "PUT" ? await request.text() : undefined,
     cache: "no-store",
     // Pressing Stop must reach the backend: a preview nobody saw may not be approved later.
