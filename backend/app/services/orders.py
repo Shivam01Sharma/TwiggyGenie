@@ -336,12 +336,20 @@ def add_order(
     return order, items
 
 
+def simulated_note() -> str:
+    """The simulator is much faster than the ETA on the bill, which would look like a mistake."""
+    minutes = math.ceil(get_settings().order_schedule_seconds[-1] / 60)
+    return (
+        f"Delivery is simulated and takes about {minutes} min from now, not the ETA of the preview."
+    )
+
+
 def placed(order: Order, restaurant: Restaurant, items: list[OrderItem], now: datetime) -> PlaceOut:
     """Call after the commit: it wakes the ticker."""
     order_placed.set()
     return PlaceOut(
         status="placed",
-        message="Order placed.",
+        message=f"Order placed. {simulated_note()}",
         order=_order_out(order, restaurant.name, items, now),
         total=order.total,
     )

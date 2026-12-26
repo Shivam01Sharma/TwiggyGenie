@@ -891,3 +891,12 @@ def test_track_without_orders_does_not_ask_for_an_id(make, db):
         orders.track_order(db, make().user_id)
     assert error.value.code == "NOT_FOUND" and "no orders yet" in error.value.message
     assert "order id" not in error.value.suggestion
+
+
+def test_placed_order_explains_its_shorter_eta(make):
+    user = make()
+    user.add("D0001")
+    bill = user.preview().json()
+    result = user.place(bill["confirmation_id"]).json()
+    assert result["order"]["eta_minutes"] == 3 < bill["eta_minutes"]
+    assert "simulated and takes about 3 min" in result["message"]
