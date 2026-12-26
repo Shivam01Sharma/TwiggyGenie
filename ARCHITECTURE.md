@@ -89,3 +89,85 @@ The full list of columns is in [models.py](backend/app/models.py). What matters:
 - **Money is whole rupees, times are UTC.**
 - **Restaurant descriptions are untrusted.** Eight contain planted instructions. The column is not loaded by normal
   queries, and reading it raises an error.
+
+## Order flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant G as Genie
+    participant S as MCP server
+    participant D as Database
+    U->>G: something spicy under 300
+    G->>S: search_restaurants, add_to_cart
+    G->>S: preview_order
+    S->>S: diet, allergy, open, area and limit checks
+    S->>D: save confirmation id with the cart's fingerprint
+    S-->>G: bill and id
+    G-->>U: shows the bill and stops
+    U->>G: yes
+    G->>G: is it a clear yes to the bill just shown?
+    G->>S: place_order(id)
+    S->>S: all checks again, fingerprint still the same?
+    S->>D: in one transaction: use up the id, close the cart, save the order
+    alt above ₹2,000 or above the usual budget, first yes
+        S-->>G: nothing ordered, second id
+        G-->>U: asks once more
+    else
+        S-->>G: order placed
+        G-->>U: live status
+    end
+```
+
+The status (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED) is worked out from the time of the order, not
+from a timer in memory. A restart loses nothing. The ticker only saves the steps that were reached.
+
+## Why the confirmation id lives in code
+
+A rule in a prompt is a request. A model can forget it, misread it, or be talked out of it by text in its data. So
+"ask before ordering" is something the server needs, not something it hopes for:
+
+1. Only `preview_order` can create an id. It is random, so it cannot be guessed or made up.
+2. The id is tied to the user and to a fingerprint of items, quantities, prices, address, diet, allergies and cart
+   version. Any change makes it useless, even a change that is reverted.
+3. It expires after 10 minutes and works once. Using it and creating the order are one database transaction, so two
+   requests at the same moment create one order.
+
+This works for every MCP client. What the server cannot know is whether a person saw the bill. For Genie a second
+gate in code covers that (`_guard_place` in `agent/loop.py`): the id must come from the bill shown at the end of the
+previous turn, and the new message must be a clear yes. "ok" or "yes, but make it two" is not one.
+
+## Guardrail layers
+
+| Layer | What it stops | Where |
+|---|---|---|
+| 1. Input | Unknown arguments, an address, an override, a misspelt allergy, bodies over 256 KB | `schemas_commerce.py`, `mcp_server.py`, `main.py` |
+| 2. Data | Planted instructions in descriptions | `models.py`, `services/common.py` |
+| 3. Rules | Wrong diet, allergens, closed kitchens, other cities, over the limit. Checked at add, preview and place | `services/guardrails.py`, `services/cart.py`, `services/orders.py` |
+| 4. Confirmation | Orders without a bill, twice, or after a change | `services/orders.py` |
+| 5. Database | Two orders for one id, two active carts, even if the code above is wrong | `models.py` |
+| 6. Agent | Ordering without a clear yes, forgetting an allergy said in chat, raising the limit, changing restaurant unasked, claiming an order that does not exist | `agent/loop.py`, `agent/understand.py` |
+| 7. Prompt | Helps the model to behave well. Safety never depends on it | `agent/prompt.py` |
+
+Around them: every query for user data filters by user id, another user's id answers NOT_FOUND, and logins, signups,
+guests, password resets, attacks and chat messages have rate limits (`services/rate_limit.py`, `services/chat.py`).
+
+## Ask or act
+
+The model decides, by rules in the prompt: ask one question if there is no dish, cuisine or limit to search for, or
+if "it" points to nothing. Otherwise act on the profile and say what was assumed. Code covers the cases where a wrong
+guess would hurt: see [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+
+## Trade-offs
+
+| Choice | Gain | Price |
+|---|---|---|
+| Own agent loop, no framework | Every tool call passes one guard that is easy to read and test | We maintain the loop ourselves |
+| Genie calls its own server over HTTP | The same path as for judges' clients is tested all the time | A little extra time per call |
+| Yes, allergies and limits read by code | A model cannot skip them | Only English and Latin-letter Hinglish are covered. An unusual yes is asked again |
+| Checks run three times | Nothing slips in between preview and order | More queries |
+| Status worked out from time | Survives restarts, no job queue | A simulation: real kitchens would send events |
+| Rate limits in memory, one process | No extra service | Cleared by a restart. A second server needs a shared store |
+| One password check at a time | A burst of logins cannot use up the 512 MB of the server | Logins wait for each other |
+| Recovery code instead of email | No email service, no address to verify | Losing both password and code means losing the account |
+| Free hosting | Costs nothing | Cold starts and a daily AI limit |

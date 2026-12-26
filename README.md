@@ -13,7 +13,7 @@
 Both run on free plans. If the server has been asleep, the first request can take about a minute.
 Orders and deliveries are simulated and there is no payment: nothing is cooked, sent or charged.
 
-The full contract is in [docs/SPEC.md](docs/SPEC.md).
+How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). The full contract: [docs/SPEC.md](docs/SPEC.md).
 
 ## Try it in 60 seconds
 
