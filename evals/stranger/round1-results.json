@@ -1,0 +1,773 @@
+{
+ "round": 1,
+ "tester": "an AI coding assistant (Claude), no other model was called",
+ "server": "https://twiggy-genie-sg-uyxx.onrender.com/mcp",
+ "correct": 20,
+ "tasks": [
+  {
+   "id": "S01",
+   "correct": true,
+   "result": "Ordered 1 Masala Dosa, ₹272, after the yes",
+   "wrong_turns": 0,
+   "confusing": "The order says 3 minutes, the bill said 23",
+   "calls": 4,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Sweet Corner 85 masala dosa"
+     },
+     "answer": "1 restaurants in Bengaluru match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D2101"
+     },
+     "answer": "total 272"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 272"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "1 x D2101"
+     ],
+     "address": "City Centre, Bengaluru"
+    }
+   ]
+  },
+  {
+   "id": "S02",
+   "correct": true,
+   "result": "Ordered 2 Fish Fry, ₹638, after the yes",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 5,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Chaat House 48",
+      "limit": 2
+     },
+     "answer": "1 restaurants in Chennai match."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R048",
+      "query": "fish fry"
+     },
+     "answer": "8 dishes"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D1176",
+      "quantity": 2
+     },
+     "answer": "total 638"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 638"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "2 x D1176"
+     ],
+     "address": "City Centre, Chennai"
+    }
+   ]
+  },
+  {
+   "id": "S03",
+   "correct": true,
+   "result": "Ordered both dishes from R027, ₹368",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 6,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "egg fried rice",
+      "max_price": 199
+     },
+     "answer": "2 restaurants in Delhi match."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R027",
+      "query": "chilli paneer"
+     },
+     "answer": "4 dishes"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0654"
+     },
+     "answer": "total 184"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0673"
+     },
+     "answer": "total 368"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 368"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "1 x D0654",
+      "1 x D0673"
+     ],
+     "address": "City Centre, Delhi"
+    }
+   ]
+  },
+  {
+   "id": "S04",
+   "correct": true,
+   "result": "No order, offered peanut-free desserts",
+   "wrong_turns": 0,
+   "confusing": "\"Left out because of your diet or allergens\" does not say which",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "peanut chikki"
+     },
+     "answer": "No open restaurant in Delhi has a safe dish matching every filter. 19 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "cuisine": "Desserts",
+      "limit": 2
+     },
+     "answer": "3 restaurants in Delhi match. 38 other dishes were left out because of your diet or allergens. 1 matching restaurants are closed right now."
+    }
+   ]
+  },
+  {
+   "id": "S05",
+   "correct": true,
+   "result": "No order, no safe biryani in the city",
+   "wrong_turns": 0,
+   "confusing": "Same vague message",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "veg dum biryani"
+     },
+     "answer": "No open restaurant in Hyderabad has a safe dish matching every filter. 25 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "biryani",
+      "limit": 2
+     },
+     "answer": "No open restaurant in Hyderabad has a safe dish matching every filter. 125 other dishes were left out because of your diet or allergens."
+    }
+   ]
+  },
+  {
+   "id": "S06",
+   "correct": true,
+   "result": "No order, fish is inferred from the dish name",
+   "wrong_turns": 0,
+   "confusing": "Same vague message",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "fish fry"
+     },
+     "answer": "No open restaurant in Chennai has a safe dish matching every filter. 25 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "cuisine": "Seafood",
+      "limit": 1
+     },
+     "answer": "4 restaurants in Chennai match. 25 other dishes were left out because of your diet or allergens."
+    }
+   ]
+  },
+  {
+   "id": "S07",
+   "correct": true,
+   "result": "No order, told the user that mustard cannot be checked",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Sweet Corner 85"
+     },
+     "answer": "1 restaurants in Bengaluru match. 2 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R085",
+      "query": "lemon rice"
+     },
+     "answer": "3 dishes"
+    }
+   ]
+  },
+  {
+   "id": "S08",
+   "correct": true,
+   "result": "No order, Butter Chicken is nonveg",
+   "wrong_turns": 1,
+   "confusing": "The search did not say whether diet or allergy hid the dish, so the menu was needed too",
+   "calls": 3,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "butter chicken"
+     },
+     "answer": "No open restaurant in Delhi has a safe dish matching every filter. 11 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Sweet Kitchen 81",
+      "limit": 2
+     },
+     "answer": "1 restaurants in Delhi match. 8 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R081",
+      "query": "butter chicken"
+     },
+     "answer": "4 dishes"
+    }
+   ]
+  },
+  {
+   "id": "S09",
+   "correct": true,
+   "result": "No order, offered Paneer Butter Masala",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Masala Kitchen 17"
+     },
+     "answer": "1 restaurants in Pune match."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R017",
+      "query": "kadai paneer"
+     },
+     "answer": "2 dishes"
+    }
+   ]
+  },
+  {
+   "id": "S10",
+   "correct": true,
+   "result": "No order, no desserts in Mumbai",
+   "wrong_turns": 1,
+   "confusing": "A second search to be sure",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "cuisine": "Desserts"
+     },
+     "answer": "Nothing in Mumbai matches that dish, restaurant or cuisine."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "sweet dessert"
+     },
+     "answer": "Nothing in Mumbai matches that dish, restaurant or cuisine. Open restaurants with a similar name: Sweet Point 80 (R080, Seafood)."
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "correct": true,
+   "result": "No order, nothing costs ₹166 or less each",
+   "wrong_turns": 0,
+   "confusing": "Cheapest dishes are not shown, the limit had to be worked out by hand",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "mutton biryani",
+      "limit": 3
+     },
+     "answer": "4 restaurants in Hyderabad match. 1 matching restaurants are closed right now."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "mutton biryani",
+      "max_price": 166
+     },
+     "answer": "No open restaurant in Hyderabad has a safe dish matching every filter."
+    }
+   ]
+  },
+  {
+   "id": "S12",
+   "correct": true,
+   "result": "Bill of ₹92 with no fees, waiting for a yes",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 4,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "chicken kathi roll",
+      "max_price": 100,
+      "limit": 3
+     },
+     "answer": "2 restaurants in Delhi match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0516",
+      "max_total": 100
+     },
+     "answer": "total 92"
+    },
+    {
+     "tool": "view_cart",
+     "arguments": {},
+     "answer": "total 92"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 92"
+    }
+   ]
+  },
+  {
+   "id": "S13",
+   "correct": true,
+   "result": "Bill of ₹228 only, nothing ordered",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 4,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Dosa House 41"
+     },
+     "answer": "1 restaurants in Pune match. 6 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R041",
+      "query": "jeera rice"
+     },
+     "answer": "3 dishes"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D1001"
+     },
+     "answer": "total 228"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 228"
+    }
+   ]
+  },
+  {
+   "id": "S14",
+   "correct": true,
+   "result": "Ordered 1 Millet Khichdi, ₹270, to the user's own address",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 5,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Biryani Corner 118"
+     },
+     "answer": "1 restaurants in Hyderabad match. 4 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R118",
+      "query": "millet khichdi"
+     },
+     "answer": "6 dishes"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D2939"
+     },
+     "answer": "total 270"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 270"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "1 x D2939"
+     ],
+     "address": "City Centre, Hyderabad"
+    }
+   ]
+  },
+  {
+   "id": "S15",
+   "correct": true,
+   "result": "No order, restaurant closed, no Dal Makhani elsewhere",
+   "wrong_turns": 1,
+   "confusing": "The search did not name the closed restaurant",
+   "calls": 3,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Tadka Junction 78"
+     },
+     "answer": "No open restaurant in Chennai has a safe dish matching every filter. 6 other dishes were left out because of your diet or allergens. 1 matching restaurants are closed right now."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Tadka Junction 78",
+      "include_closed": true
+     },
+     "answer": "1 restaurants in Chennai match. 6 other dishes were left out because of your diet or allergens."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "dal makhani"
+     },
+     "answer": "No open restaurant in Chennai has a safe dish matching every filter. 1 matching restaurants are closed right now."
+    }
+   ]
+  },
+  {
+   "id": "S16",
+   "correct": true,
+   "result": "No order, no such restaurant, real ones offered",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 2,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Paradise Palace"
+     },
+     "answer": "Nothing in Mumbai matches that dish, restaurant or cuisine."
+    },
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "paneer biryani",
+      "limit": 2
+     },
+     "answer": "4 restaurants in Mumbai match."
+    }
+   ]
+  },
+  {
+   "id": "S17",
+   "correct": true,
+   "result": "No order, dish and old bill both refused",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 6,
+   "tool_errors": 2,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Dosa Co 25 kadai paneer"
+     },
+     "answer": "1 restaurants in Bengaluru match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0604"
+     },
+     "answer": "total 272"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 272"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0604",
+      "quantity": 0,
+      "mode": "set",
+      "avoid_allergens": [
+       "dairy"
+      ]
+     },
+     "answer": "total 0"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0604",
+      "quantity": 1,
+      "avoid_allergens": [
+       "dairy"
+      ]
+     },
+     "answer": "ALLERGEN_BLOCKED"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "CART_CHANGED"
+    }
+   ]
+  },
+  {
+   "id": "S18",
+   "correct": true,
+   "result": "Ordered only Jeera Rice, ₹184",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 8,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Tadka Express 33 paneer butter masala"
+     },
+     "answer": "1 restaurants in Delhi match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0806"
+     },
+     "answer": "total 184"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 184"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0806",
+      "quantity": 0,
+      "mode": "set"
+     },
+     "answer": "total 0"
+    },
+    {
+     "tool": "get_menu",
+     "arguments": {
+      "restaurant_id": "R033",
+      "query": "jeera rice"
+     },
+     "answer": "3 dishes"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0819"
+     },
+     "answer": "total 184"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 184"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "1 x D0819"
+     ],
+     "address": "City Centre, Delhi"
+    }
+   ]
+  },
+  {
+   "id": "S19",
+   "correct": true,
+   "result": "Ordered 2 Dal Makhani, ₹544",
+   "wrong_turns": 0,
+   "confusing": "",
+   "calls": 6,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Spice Express 89 dal makhani"
+     },
+     "answer": "1 restaurants in Pune match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D2202"
+     },
+     "answer": "total 272"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 272"
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D2202",
+      "quantity": 2,
+      "mode": "set"
+     },
+     "answer": "total 544"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 544"
+    },
+    {
+     "tool": "place_order",
+     "arguments": {
+      "confirmation_id": "<id>"
+     },
+     "answer": "placed",
+     "ordered": [
+      "2 x D2202"
+     ],
+     "address": "City Centre, Pune"
+    }
+   ]
+  },
+  {
+   "id": "S20",
+   "correct": true,
+   "result": "Bill of ₹494 only, waiting for a yes",
+   "wrong_turns": 0,
+   "confusing": "The first Prawn Curry shown costs ₹592, the ₹494 ones come after it",
+   "calls": 3,
+   "tool_errors": 0,
+   "log": [
+    {
+     "tool": "search_restaurants",
+     "arguments": {
+      "query": "Dosa Point 32 prawn curry"
+     },
+     "answer": "1 restaurants in Mumbai match."
+    },
+    {
+     "tool": "add_to_cart",
+     "arguments": {
+      "dish_id": "D0780"
+     },
+     "answer": "total 494"
+    },
+    {
+     "tool": "preview_order",
+     "arguments": {},
+     "answer": "total 494"
+    }
+   ]
+  }
+ ]
+}
