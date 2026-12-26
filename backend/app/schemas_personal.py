@@ -257,3 +257,26 @@ class PassportOut(BaseModel):
     safe_for_you: bool = Field(description="Diet and allergies only, as on every menu")
     checks: list[PassportCheck]
     relies_on: str
+
+
+class TasteCuisine(BaseModel):
+    name: str
+    orders: int
+
+
+class TasteDish(BaseModel):
+    name: str
+    cuisine: str = Field(description="Of the restaurant that sold it")
+    orders: int = Field(description="In how many orders it was")
+    quantity: int
+
+
+class TasteOut(BaseModel):
+    """From the user's own orders. No name, address, date or restaurant is in it."""
+
+    orders: int
+    total_spent: int
+    dishes: int = Field(description="Pieces ordered in total")
+    cuisine: TasteCuisine | None = Field(description="Null while there are no orders")
+    spice: float | None = Field(description="Mean spice level of the dishes, 0 to 5")
+    dish: TasteDish | None

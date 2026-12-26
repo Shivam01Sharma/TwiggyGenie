@@ -21,9 +21,20 @@ from app.schemas_personal import (
     ReadIn,
     ReorderIn,
     ReorderOut,
+    TasteOut,
     WishOut,
 )
-from app.services import deals, favourites, feast, home, notifications, passport, reorder, wish
+from app.services import (
+    deals,
+    favourites,
+    feast,
+    home,
+    notifications,
+    passport,
+    reorder,
+    taste,
+    wish,
+)
 from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
@@ -59,6 +70,11 @@ def get_passport(
     dish_id: str, auth: Auth, db: Db, avoid: Annotated[Allergens, Query()] = ()
 ) -> PassportOut:
     return passport.get_passport(db, auth.user.id, dish_id, avoid)
+
+
+@router.get("/taste")
+def get_taste(auth: Auth, db: Db) -> TasteOut:
+    return taste.get_taste(db, auth.user.id)
 
 
 @router.get("/deals")
