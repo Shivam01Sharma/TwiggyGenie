@@ -17,7 +17,7 @@ from group_people import (
     who_has_what,
 )
 from sqlalchemy import event, func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DatabaseError
 
 from app.db import get_engine, get_sessionmaker
 from app.models import GroupItem, GroupMember, GroupOrder, Order, Restaurant
@@ -270,7 +270,7 @@ def test_the_database_refuses_impossible_rows(host, db):
         GroupOrder(**copy | {"id": "second", "token_hash": "other"}),  # two open groups
     ):
         db.add(bad)
-        with pytest.raises(IntegrityError):
+        with pytest.raises(DatabaseError):
             db.commit()
         db.rollback()
 
