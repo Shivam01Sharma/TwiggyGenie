@@ -58,6 +58,14 @@ uv run python -m scripts.release
 uv run python -m uvicorn app.main:app --port 8000
 ```
 
+If Windows says that an application control policy blocked `python.exe`, Smart App Control does not trust the
+Python that uv downloaded. Install Python 3.12 from [python.org](https://www.python.org/downloads/windows/), then
+run this in `backend` and go on from `uv sync`:
+
+```powershell
+uv venv --clear --python "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+```
+
 **1. Backend, on a Mac (Terminal)**
 
 ```bash
