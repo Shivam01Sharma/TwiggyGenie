@@ -7,10 +7,14 @@ from pydantic import Field
 
 from app.deps import Auth, Db
 from app.schemas import Budget
+from app.schemas_commerce import CartOut
 from app.schemas_personal import (
     DealsOut,
     FavouriteIds,
     FavouritesOut,
+    FeastCartIn,
+    FeastIn,
+    FeastOut,
     HomeOut,
     NotificationsOut,
     ReadIn,
@@ -18,7 +22,7 @@ from app.schemas_personal import (
     ReorderOut,
     WishOut,
 )
-from app.services import deals, favourites, home, notifications, reorder, wish
+from app.services import deals, favourites, feast, home, notifications, reorder, wish
 from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
@@ -37,6 +41,16 @@ def make_wish(
     seen: Annotated[list[Annotated[str, Field(max_length=64)]], Query(max_length=60)] = (),
 ) -> WishOut:
     return wish.make_wish(db, auth.user.id, budget, seen, weather_in(auth.user.profile.city))
+
+
+@router.post("/feasts")
+def plan_feast(body: FeastIn, auth: Auth, db: Db) -> FeastOut:
+    return feast.plan_feast(db, auth.user.id, body)
+
+
+@router.post("/feasts/cart")
+def feast_to_cart(body: FeastCartIn, auth: Auth, db: Db) -> CartOut:
+    return feast.feast_to_cart(db, auth.user.id, body)
 
 
 @router.get("/deals")

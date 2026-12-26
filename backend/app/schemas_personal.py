@@ -1,19 +1,21 @@
 """Output models of the pages made for one user: deals, favourites, the bell, home. REST only."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from app.schemas import Allergens, Budget
 from app.schemas_commerce import (
     CartOut,
+    DishOut,
     ReasonOut,
     RestaurantOut,
     StrictIn,
     WarningOut,
     WeatherOut,
 )
-from app.schemas_explore import ExploreDish, ExploreRestaurant
+from app.schemas_explore import DishKitchen, ExploreDish, ExploreRestaurant
 
 
 class DealDish(ExploreDish):
@@ -165,4 +167,72 @@ class WishOut(BaseModel):
     because: list[str] = Field(description="Why this dish. Each one is a fact from the data")
     started_over: bool = Field(description="Every dish was seen, so it begins again")
     cheapest: int | None = Field(description="Lowest price of a safe dish now, if dish is null")
+    warnings: list[WarningOut]
+
+
+class FeastIn(StrictIn):
+    """A table of people. The user is one of them."""
+
+    people: int = Field(ge=2, le=20)
+    budget: Budget = Field(description="Hard limit in ₹ for the whole basket")
+    vegetarian: int = Field(default=0, ge=0, description="How many of them are vegetarian")
+    allergens: Allergens = Field(default=[], description="Allergies at the table")
+    allergic: int = Field(default=0, ge=0, description="How many people have them")
+
+    @model_validator(mode="after")
+    def _adds_up(self) -> Self:
+        if max(self.vegetarian, self.allergic) > self.people:
+            raise ValueError("there are more vegetarians or allergies than people")
+        if bool(self.allergens) != bool(self.allergic):
+            raise ValueError("allergens and allergic belong together: give both or neither")
+        return self
+
+
+class FeastItem(StrictIn):
+    dish_id: Annotated[str, Field(max_length=64)]
+    quantity: int = Field(ge=1, le=20)
+
+
+class FeastCartIn(FeastIn):
+    """The same table, and the basket as it was shown."""
+
+    restaurant_id: Annotated[str, Field(max_length=64)]
+    items: list[FeastItem] = Field(min_length=1, max_length=20)
+    total: int
+    replace_cart: bool = Field(default=False, description="Empty the cart first. Ask before")
+
+
+class FeastLine(BaseModel):
+    dish: DishOut
+    quantity: int
+    for_allergic: int = Field(description="Portions meant for the people with an allergy")
+    for_vegetarian: int
+    for_anyone: int
+    vegetarian_ok: bool
+    allergy_ok: bool = Field(description="Free of every allergen named for the table")
+
+
+class FeastPlan(BaseModel):
+    restaurant: DishKitchen
+    tags: list[Literal["best_rated", "lowest_total", "fastest"]] = Field(
+        description="True among the baskets shown together"
+    )
+    lines: list[FeastLine]
+    total: int
+    per_person: int = Field(description="Total divided by the people, rounded up")
+    rating: float = Field(description="Mean rating of the dishes")
+    eta_minutes: int
+
+
+class FeastOut(BaseModel):
+    """One dish for each person. Nothing is in the cart yet."""
+
+    city: str
+    plans: list[FeastPlan]
+    lowest_total: int | None = Field(
+        description="If nothing fits: the smallest budget that would. Null when no open "
+        "restaurant has something for everybody"
+    )
+    your_diet: str | None
+    your_allergens: list[str]
     warnings: list[WarningOut]
