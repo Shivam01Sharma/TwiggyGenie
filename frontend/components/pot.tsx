@@ -120,6 +120,7 @@ async function cook(root: SVGSVGElement, swap: () => void) {
 export function PotHero({ children }: { children: React.ReactNode }) {
   const root = useRef<SVGSVGElement>(null);
   const busy = useRef(false);
+  const wanted = useRef(0); // the newest choice, also one made while another dish is cooking
   const seen = useOnScreen(root);
   const [picked, setPicked] = useState(0); // the request and the label
   const [served, setServed] = useState(0); // the dish on the steam
@@ -127,12 +128,16 @@ export function PotHero({ children }: { children: React.ReactNode }) {
   const [, name, price, place] = EXAMPLES[picked];
 
   const serve = useCallback(async (next: number) => {
-    if (busy.current) return;
+    wanted.current = next;
     setPicked(next);
+    if (busy.current) return;
     if (calm()) return setServed(next);
     busy.current = true;
     try {
-      await cook(root.current!, () => setServed(next));
+      // Only the dish goes in and out: a choice made after it rose gets a turn of its own.
+      for (let shown = -1; shown !== wanted.current; ) {
+        await cook(root.current!, () => setServed((shown = wanted.current)));
+      }
     } finally {
       busy.current = false;
     }
