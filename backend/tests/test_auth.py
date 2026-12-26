@@ -5,7 +5,8 @@ from uuid import uuid4
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.config import get_settings
 from app.constants import CITY_CENTRES
@@ -340,3 +341,9 @@ def test_large_bodies_are_refused(client, path, declared):
     body = b"a" * (MAX_BODY_BYTES + 1)
     response = client.post(path, content=body if declared else iter([body]))
     assert response.status_code == 413
+
+
+def test_database_errors_do_not_carry_the_users_data(db):
+    with pytest.raises(DBAPIError) as caught:
+        db.execute(text("INSERT INTO no_such_table VALUES (:email)"), {"email": "a@example.com"})
+    assert "a@example.com" not in str(caught.value)

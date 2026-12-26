@@ -61,7 +61,8 @@ def _enable_sqlite_fks(dbapi_connection, _record) -> None:
 @lru_cache
 def get_engine() -> Engine:
     url, kwargs = engine_args(get_settings().database_url)
-    engine = create_engine(url, pool_pre_ping=True, **kwargs)
+    # Errors end up in the log, and their parameters can be emails, addresses or hashes.
+    engine = create_engine(url, pool_pre_ping=True, hide_parameters=True, **kwargs)
     if engine.dialect.name == "sqlite":
         event.listen(engine, "connect", _enable_sqlite_fks)
     return engine
