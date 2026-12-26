@@ -85,12 +85,10 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
                 </h2>
                 <p className="text-base leading-snug text-soft">
                   {dish.restaurant.name}
-                  {dish.eta_minutes != null && `, ${dish.eta_minutes} min`}
+                  {dish.eta_minutes != null && `, ${dish.eta_minutes}\u00a0min`}
                 </p>
+                <Spice level={dish.spice_level} />
                 <p className="mb-1 text-base leading-snug text-soft">
-                  <span className="mr-1.5 inline-block align-[-3px]">
-                    <Spice level={dish.spice_level} />
-                  </span>
                   {dish.allergens.map(allergenName).join(", ") || "No listed allergens"}
                 </p>
                 <div className="mt-auto flex items-center justify-between gap-2">
