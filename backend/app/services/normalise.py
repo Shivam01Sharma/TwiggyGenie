@@ -19,22 +19,24 @@ CANONICAL_ALLERGENS = (
 )  # fmt: skip
 
 _SYNONYMS: dict[tuple[str, ...], str] = {
-    ("peanut",): "peanut groundnut moongphali mungfali",
+    ("peanut",): "peanut groundnut moongphali mungfali mungphali moongfali singdana shengdana",
     ("peanut", "tree_nut"): "nut",
     ("tree_nut",): "cashew almond walnut pistachio pista hazelnut pecan macadamia kaju badam "
-    "akhrot",
+    "akhrot kaaju baadam cashewnut",
     ("dairy",): "dairy milk lactose paneer cheese butter ghee curd yogurt yoghurt cream whey "
-    "casein doodh",
-    ("gluten",): "gluten wheat maida atta barley rye",
+    "casein doodh dahi malai makhan chaas lassi khoya mawa buttermilk",
+    ("gluten",): "gluten wheat maida atta barley rye suji sooji rava semolina gehu gehun",
     ("soy",): "soy soya soybean tofu",
-    ("egg",): "egg anda",
-    ("shellfish",): "shellfish prawn shrimp crab lobster crayfish clam mussel oyster scallop",
-    ("fish",): "fish salmon tuna anchovy",
+    ("egg",): "egg anda ande omelette omelet mayonnaise",
+    ("shellfish",): "shellfish prawn shrimp crab lobster crayfish clam mussel oyster scallop "
+    "squid calamari jhinga jhinge kekda",
+    ("fish",): "fish salmon tuna anchovy anchovies machli machhli machhi sardine mackerel",
     ("fish", "shellfish"): "seafood",
 }
 _LOOKUP = {word: labels for labels, words in _SYNONYMS.items() for word in words.split()}
 _LOOKUP["tree nut"] = ("tree_nut",)
 _LOOKUP["ground nut"] = ("peanut",)
+_LOOKUP["shell fish"] = ("shellfish",)
 
 
 def normalise_diet(value: str) -> str:
@@ -50,6 +52,21 @@ def _find(phrase: str) -> tuple[str, ...]:
         if candidate in _LOOKUP:
             return _LOOKUP[candidate]
     return ()
+
+
+def allergen_words(text: str) -> list[tuple[str, int]]:
+    """The words of a lower-case text that name a known allergen, each with its position."""
+    tokens = [(m[0], m.start()) for m in re.finditer(r"[^\W\d_]+", text)]
+    found, i = [], 0
+    while i < len(tokens):
+        word, at = tokens[i]
+        if i + 1 < len(tokens) and _find(pair := f"{word} {tokens[i + 1][0]}"):
+            found.append((pair, at))
+            i += 1
+        elif _find(word):
+            found.append((word, at))
+        i += 1
+    return found
 
 
 def _normalise_one(phrase: str) -> list[str]:

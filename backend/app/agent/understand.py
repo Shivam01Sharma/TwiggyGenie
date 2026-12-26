@@ -7,6 +7,7 @@ it state. When in doubt: not a yes, yes to the allergy, and no quantity.
 import re
 import unicodedata
 
+from app.agent.reactions import foods_with_a_reaction
 from app.schemas import MAX_BUDGET
 from app.services.normalise import normalise_allergens, unverified_allergens
 
@@ -69,6 +70,7 @@ _FILL_END = re.compile(r"(?:\s+(?:se|ki|ka|ke|products?|items?|also|too|please))
 # Words that name the allergen itself. "no paneer" is a taste, "no dairy" a restriction.
 _PLAIN = (
     r"(?:tree[ -]?nuts?|ground[ -]?nuts?|peanuts?|moongphali|mungfali|nuts?|cashews?|kaju|badam|"
+    r"jhinga|jhinge|kekda|machh?li|ande|"
     r"almonds?|walnuts?|pistachios?|dairy|milk|lactose|doodh|gluten|wheat|soya?|eggs?|anda|"
     r"shellfish|prawns?|shrimps?|crabs?|lobsters?|fish|seafood)"
 )
@@ -123,7 +125,7 @@ def _named_before(text: str) -> list[str]:
 
 def stated_allergens(text: str) -> list[str]:
     """Normalised allergens stated as a restriction. The model may add more, never fewer."""
-    found: list[str] = []
+    found = foods_with_a_reaction(_fold(text))
     for sentence in re.findall(r"[^.!?;\n]+[.!?;\n]?", _fold(text)):
         for match in re.finditer(r"allerg|intoleran", sentence):
             before, after = sentence[: match.start()], sentence[match.end() :]

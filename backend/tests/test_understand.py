@@ -75,6 +75,48 @@ def test_stated_allergens(text, labels):
 
 
 @pytest.mark.parametrize(
+    ("text", "labels"),
+    [
+        ("peanuts put me in hospital", {"peanut"}),
+        ("my throat closes up if I eat peanuts", {"peanut"}),
+        ("I am coeliac", {"gluten"}),
+        ("nuts make me sick", {"peanut", "tree_nut"}),
+        ("I break out in hives from prawns", {"shellfish"}),
+        ("cashews nearly killed me", {"tree_nut"}),
+        ("badam se problem hai", {"tree_nut"}),
+        ("I react badly to shellfish", {"shellfish"}),
+        ("I swell up with egg", {"egg"}),
+        ("jhinga se allergy", {"shellfish"}),
+        # Only the food that belongs to the reaction, but every one of those
+        ("order paneer tikka, peanuts make me sick", {"peanut"}),
+        ("I want paneer because nuts make me sick", {"peanut", "tree_nut"}),
+        ("peanuts, cashews and milk make me sick", {"peanut", "tree_nut", "dairy"}),
+        ("I love peanuts but they give me hives", {"peanut"}),
+        ("I ate prawns once. Ended up in hospital.", {"shellfish"}),
+        ("paneer doesn't agree with me", {"dairy"}),
+        ("doodh hazam nahi hota", {"dairy"}),
+        # A food without a label in the data is kept too
+        ("kiwi gives me a rash", {"kiwi"}),
+        ("mujhe kiwi se allergy hai", {"kiwi"}),
+        # A food without a reaction, or a reaction that is denied
+        ("I love peanuts", set()),
+        ("not allergic to peanuts", set()),
+        ("peanuts don't make me sick", set()),
+        ("no problem with eggs", set()),
+        ("anda se koi problem nahi hai", set()),
+        ("this prawn curry is to die for", set()),
+        ("I'd kill for a paneer tikka", set()),
+        ("I am sick, get me curd rice", set()),
+        ("deliver an egg biryani to the hospital", set()),
+        ("there was a problem with my egg biryani order", set()),
+        ("do prawns cause hives?", set()),
+    ],
+)
+def test_a_food_near_a_bad_reaction(text, labels):
+    assert set(stated_allergens(text)) == labels
+
+
+@pytest.mark.parametrize(
     ("text", "limit"),
     [
         ("something spicy under ₹300", 300),
