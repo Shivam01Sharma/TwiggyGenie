@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { allergenName, count, itemCount, rupees } from "@/lib/format";
 import { useAskGenie } from "@/lib/use-ask";
 import { DishArt } from "./art/art";
@@ -9,9 +11,11 @@ import { CountingTotal } from "./motion";
 import { PREVIEW } from "./preview-card";
 import { Stepper } from "./stepper";
 
-export function CartPanel({ onReview }: { onReview?: () => void }) {
+/** `onReview` closes the sheet. `bill` is off where the bill is already beside the cart. */
+export function CartPanel({ onReview, bill = true }: { onReview?: () => void; bill?: boolean }) {
   const { cart, cartBusy, cartError, streaming, setQuantity } = useGenie();
   const ask = useAskGenie();
+  const chatting = usePathname() === "/genie";
   if (!cart) {
     return cartError ? (
       <Problem error={cartError} />
@@ -110,10 +114,16 @@ export function CartPanel({ onReview }: { onReview?: () => void }) {
         >
           Raise my limit to {rupees(cart.total)}
         </button>
-      ) : (
+      ) : chatting ? (
         <button className="btn btn-main" disabled={locked} onClick={() => say(PREVIEW)}>
           Preview my order
         </button>
+      ) : (
+        bill && (
+          <Link className="btn btn-main" href="/checkout" onClick={onReview}>
+            See the bill
+          </Link>
+        )
       )}
     </div>
   );
