@@ -94,7 +94,9 @@ export function EvalResults({ run }: { run: EvalRun }) {
       )}
       <Groups scores={[...run.groups, ...(run.extra ? [run.extra] : [])]} />
       <div>
-        <h3 className="text-2xl">{count(failed.length, "failure")}</h3>
+        <h3 className="text-2xl">
+          {failed.length ? count(failed.length, "failed request") : "No failed requests"}
+        </h3>
         <ul className="divide-y divide-line">
           {failed.map((item) => (
             <Case key={item.id} item={item} />
@@ -103,7 +105,7 @@ export function EvalResults({ run }: { run: EvalRun }) {
       </div>
       <details>
         <summary className="min-h-11 w-fit rounded-lg py-2 font-display text-2xl font-semibold">
-          {count(passed.length, "pass", "passes")}
+          Show {count(passed.length, "passed request")}
         </summary>
         <ul className="divide-y divide-line">
           {passed.map((item) => (
