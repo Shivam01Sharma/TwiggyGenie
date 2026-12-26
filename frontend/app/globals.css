@@ -188,7 +188,7 @@
     background: var(--leaf-soft);
   }
   /* The keyboard needs the room. */
-  :root[data-keyboard] .bottom-menu {
+  :root[data-keyboard] :is(.bottom-menu, .not-while-typing) {
     display: none;
   }
   .skeleton {

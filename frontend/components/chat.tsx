@@ -285,7 +285,7 @@ export function Chat({ name }: { name: string | null }) {
                 </button>
               )}
             </form>
-            <div className="-mb-1 flex flex-wrap items-center gap-x-4">
+            <div className="not-while-typing -mb-1 flex flex-wrap items-center gap-x-4">
               {canListen && (
                 <LanguageChoice
                   value={language}
