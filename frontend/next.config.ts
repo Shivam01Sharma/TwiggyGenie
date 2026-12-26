@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
+  async redirects() {
+    // The page was part of the menu before; people may have kept its address.
+    return [{ source: "/connect", destination: "/profile#connected-apps", permanent: false }];
+  },
   async headers() {
     return [
       {

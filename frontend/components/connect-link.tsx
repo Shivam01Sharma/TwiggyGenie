@@ -10,7 +10,7 @@ import { Copy, Snippet } from "./token-manager";
 function Steps({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <div className="grid min-w-0 gap-2 border-t border-line pt-4">
-      <h3 className="text-lg">{title}</h3>
+      <h4 className="text-lg">{title}</h4>
       <ol className="grid list-decimal gap-1 pl-6 marker:text-soft">{children}</ol>
       <p className="text-base text-soft">{note}</p>
     </div>
@@ -32,7 +32,7 @@ const Site = ({ href, children }: { href: string; children: React.ReactNode }) =
 export function ConnectLink({ mcpUrl }: { mcpUrl: string }) {
   return (
     <section className="card grid grid-cols-[minmax(0,1fr)] gap-4">
-      <h2 className="text-2xl">Connect with a link</h2>
+      <h3 className="text-2xl">Connect with a link</h3>
       <p>Give your assistant this address. It opens a page here where you allow it to order.</p>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-leaf-soft p-4">
         <code className="min-w-0 grow font-mono text-base break-all">{mcpUrl}</code>
@@ -106,7 +106,7 @@ export function ConnectedApps() {
 
   return (
     <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
-      <h2 className="text-2xl">Connected apps</h2>
+      <h3 className="text-2xl">Allowed until now</h3>
       <Problem error={error} />
       <div role="status">
         {apps?.length === 0 && (

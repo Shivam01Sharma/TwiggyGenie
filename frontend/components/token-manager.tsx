@@ -30,7 +30,7 @@ export function Snippet({ title, note, text }: { title: string; note?: string; t
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-lg">{title}</h3>
+        <h4 className="text-lg">{title}</h4>
         <Copy text={text} what={title} />
       </div>
       {note && <p className="text-base text-soft">{note}</p>}
@@ -95,7 +95,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
   return (
     <>
       <section className="card grid grid-cols-[minmax(0,1fr)] gap-4">
-        <h2 className="text-2xl">1. Create a token</h2>
+        <h3 className="text-2xl">1. Create a token</h3>
         <form onSubmit={create} className="flex flex-wrap items-end gap-3">
           <label className="grid grow gap-1">
             <span className="font-semibold">Name</span>
@@ -140,7 +140,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
       </section>
 
       <section className="card grid grid-cols-[minmax(0,1fr)] gap-5">
-        <h2 className="text-2xl">2. Connect your client</h2>
+        <h3 className="text-2xl">2. Connect your client</h3>
         <Snippet title="Server address" note="Transport: Streamable HTTP" text={mcpUrl} />
         <Snippet
           title="Cursor and similar apps"
@@ -159,7 +159,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
       </section>
 
       <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
-        <h2 className="text-2xl">3. Try it</h2>
+        <h3 className="text-2xl">3. Try it</h3>
         <p>
           Ask your client to find a dish and put it in the cart. It must show you a preview and get
           your yes before it orders. Orders placed there appear under Orders here.
@@ -167,7 +167,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
       </section>
 
       <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
-        <h2 className="text-2xl">Who can use your account</h2>
+        <h3 className="text-2xl">Who can use your account</h3>
         <p className="text-soft">
           Your tokens and the browsers that are logged in, this one included.
         </p>
