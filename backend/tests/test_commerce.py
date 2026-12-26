@@ -234,6 +234,23 @@ def test_no_exact_match_says_so(make, city, query):
     assert result["available_cuisines"]
 
 
+@pytest.mark.parametrize(
+    "query", ["idli sambar and medu vada", "Idli Sambar, medu vada", "idli sambar + medu vadaa"]
+)
+def test_two_dishes_in_one_search_are_not_called_missing(make, query):
+    message = make(city="Chennai").search(query=query)["message"]
+    assert "one dish at a time" in message and "Nothing" not in message
+    assert "idli sambar" in message.casefold() and "medu vada" in message
+
+
+def test_two_dishes_in_one_search_name_the_missing_one(make):
+    message = make(city="Chennai").search(query="medu vada and pizza")["message"]
+    assert 'Search again for "medu vada".' in message
+    assert 'Nothing matches "pizza".' in message
+    message = make(city="Chennai").search(query="pizza and sushi")["message"]
+    assert message.startswith("Nothing in Chennai matches")
+
+
 def test_missing_cuisine_and_unknown_restaurant(make):
     assert make(city="Mumbai").search(cuisine="dessert")["restaurants"] == []
     assert make().search(query="Spice House 7")["restaurants"] == []
@@ -666,7 +683,9 @@ def test_users_are_isolated(make):
     order = owner.order()
     assert other.get("/api/orders").json() == []
     assert_error(other.get(f"/api/orders/{order['id']}"), "NOT_FOUND")
-    assert_error(other.post(f"/api/orders/{order['id']}/cancel"), "NOT_FOUND")
+    refused = other.post(f"/api/orders/{order['id']}/cancel")
+    assert_error(refused, "NOT_FOUND")
+    assert "leave it out" not in refused.json()["suggestion"]  # cancelling always needs an id
     assert owner.get(f"/api/orders/{order['id']}").json()["status"] == "PLACED"
 
 

@@ -1,5 +1,6 @@
 """Restaurant search and menus. At most five queries per search, whatever the number of results."""
 
+import re
 from collections import defaultdict
 from typing import Any
 
@@ -35,6 +36,7 @@ DISHES_PER_RESULT = 3
 SIMILAR_NAMES = 3
 CLOSED_NAMES = 3
 VEG_WORDS = {"veg", "vegetarian"}
+_BETWEEN_DISHES = re.compile(r"[,;/&+]|\b(?:and|or|aur)\b", re.IGNORECASE)
 
 
 def _text_matches(
@@ -86,6 +88,24 @@ def _similar_names(tokens: set[str], restaurants: list[Restaurant]) -> list[str]
     numbers = {t for t in tokens if t.isdigit()}
     close.sort(key=lambda r: (not numbers & set(words(r.name)), -shared[r.id], -r.rating, r.id))
     return [f"{r.name} ({r.id}, {r.cuisine})" for r in close[:SIMILAR_NAMES]]
+
+
+def _several_dishes(
+    text: str, vocabulary: set[str], known: set[str], menus: list[tuple[Restaurant, list[Dish]]]
+) -> str | None:
+    """What to say about "idli and vada": no dish has both names, but each one may exist."""
+    parts = [part for part in map(str.strip, _BETWEEN_DISHES.split(text)) if words(part)]
+    found, missing = [], []
+    for part in parts:
+        tokens = set(words(part))
+        typos = correct_typos(tokens, known, vocabulary)
+        tokens = {typos.get(t, t) for t in tokens}
+        exists = any(_text_matches(tokens, vocabulary, r, dishes) for r, dishes in menus)
+        (found if exists else missing).append(f'"{part}"')
+    if len(parts) < 2 or not found:
+        return None
+    message = f"This search takes one dish at a time. Search again for {', then '.join(found)}."
+    return f"{message} Nothing matches {', '.join(missing)}." if missing else message
 
 
 def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
@@ -169,8 +189,12 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         match = "restaurant matches" if len(found) == 1 else "restaurants match"
         message = f"{len(found)} {match} in {profile.city}."
     elif not text_matches:
-        message = f"Nothing in {profile.city} matches that dish, restaurant or cuisine."
-        if similar := _similar_names(tokens, restaurants):
+        served = [(r, menus[r.id]) for r in restaurants if cuisine <= set(words(r.cuisine))]
+        several = _several_dishes(text, vocabulary, known, served)
+        message = several or (
+            f"Nothing in {profile.city} matches that dish, restaurant or cuisine."
+        )
+        if not several and (similar := _similar_names(tokens, restaurants)):
             message += f" Open restaurants with a similar name: {', '.join(similar)}."
     else:
         message = f"No open restaurant in {profile.city} has a safe dish matching every filter."

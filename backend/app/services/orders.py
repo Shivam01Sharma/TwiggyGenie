@@ -444,7 +444,7 @@ def track_order(db: Session, user_id: str, order_id: str | None = None) -> Order
         raise AppError(
             "NOT_FOUND", "This user has no orders yet.", "Nothing was ordered, so say so.", 404
         )
-    raise not_found("Order", "Check the order id, or leave it out to track the latest order.")
+    raise not_found("Order", "Check the id. track_order without an id finds the latest order.")
 
 
 def _save_events(db: Session, order: Order, now: datetime) -> None:
