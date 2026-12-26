@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { Footer } from "@/components/footer";
 import { FriendVisit, Over } from "@/components/group-friend";
 import { PublicHeader } from "@/components/public-header";
 import { friendCookie, friendFetch } from "@/lib/server";
@@ -34,6 +35,7 @@ export default async function JoinGroup({ params }: PageProps<"/g/[link]">) {
       ) : (
         <Over error={refused} />
       )}
+      <Footer />
     </>
   );
 }

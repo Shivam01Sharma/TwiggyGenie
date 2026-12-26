@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { EvalResults } from "@/components/eval-results";
 import { PageBand } from "@/components/page-band";
-import { PublicHeader } from "@/components/public-header";
+import { VisitorHeader } from "@/components/visitor-header";
 import { getPublic } from "@/lib/server";
 import type { Evals } from "@/lib/types";
 
@@ -11,7 +11,7 @@ export default async function EvalsPage() {
   const { final, baseline } = await getPublic<Evals>("evals");
   return (
     <>
-      <PublicHeader link={["/genie", "Open Genie"]} />
+      <VisitorHeader />
       <main>
         <PageBand art="ticket" title="How well does Genie do?">
           We send Genie the 40 requests of the dataset, and some of our own, each as a new user.

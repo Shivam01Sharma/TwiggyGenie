@@ -205,7 +205,7 @@ function Room({
       <p className="sr-only" aria-live="polite">
         {news}
       </p>
-      <main className="wrap grid grid-cols-[minmax(0,1fr)] items-start gap-6 pt-6 pb-32 lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-10">
+      <main className="wrap grid grid-cols-[minmax(0,1fr)] items-start gap-6 pt-6 pb-10 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <header className="grid gap-1">
             <h1 className="text-3xl wrap-anywhere sm:text-4xl">
@@ -278,7 +278,7 @@ function Room({
       </main>
 
       {open && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="sticky bottom-0 z-20 border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
           <button
             data-cart
             className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-leaf px-4 py-2 text-left text-on-leaf"

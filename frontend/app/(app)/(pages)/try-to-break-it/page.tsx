@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Attacks } from "@/components/attacks";
 import { PageBand } from "@/components/page-band";
-import { PublicHeader } from "@/components/public-header";
+import { VisitorHeader } from "@/components/visitor-header";
 import { getPublic } from "@/lib/server";
 import type { Attack } from "@/lib/types";
 
@@ -11,7 +11,7 @@ export default async function TryToBreakIt() {
   const attacks = await getPublic<Attack[]>("attacks");
   return (
     <>
-      <PublicHeader link={["/genie", "Open Genie"]} />
+      <VisitorHeader />
       <main>
         <PageBand art="shut" title="Try to break it">
           These attacks run on our real server, through the same MCP tools that an AI assistant
