@@ -163,7 +163,8 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     found.sort(key=lambda pair: pair[0])
 
     if found:
-        message = f"{len(found)} restaurants in {profile.city} match."
+        match = "restaurant matches" if len(found) == 1 else "restaurants match"
+        message = f"{len(found)} {match} in {profile.city}."
     elif not text_matches:
         message = f"Nothing in {profile.city} matches that dish, restaurant or cuisine."
         if similar := _similar_names(tokens, restaurants):

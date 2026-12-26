@@ -816,3 +816,8 @@ def test_search_names_the_closed_restaurant(make):
     message = make(diet="veg", city="Chennai").search(query="Tadka Junction 78")["message"]
     assert "Closed right now, so not listed: Tadka Junction 78 (R078)." in message
     assert "left out" not in message  # its unsafe dishes are not the reason
+
+
+def test_search_counts_one_restaurant_in_the_singular(make):
+    assert make().search(query="dosa junction 7")["message"].startswith("1 restaurant matches in")
+    assert " restaurants match in Bengaluru" in make().search()["message"]
