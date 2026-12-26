@@ -7,13 +7,14 @@ One Python server holds all rules. The web app, Genie and outside MCP clients ar
 ```mermaid
 flowchart LR
     person([Person]) --> web["Web app<br/>Next.js on Vercel"]
+    friend([Friend with a link]) --> web
     client["Outside MCP client<br/>Inspector, Cursor, Claude"] -- "bearer token" --> mcp
 
     subgraph server["Backend: one FastAPI process on Render"]
         rest["REST routes<br/>/api"]
         genie["Genie agent<br/>/api/chat"]
         mcp["MCP server<br/>/mcp, 8 tools"]
-        services["Services<br/>catalog, cart, guardrails, orders"]
+        services["Services<br/>catalog, cart, guardrails, orders, groups"]
         ticker["Ticker<br/>saves order status"]
         genie -- "MCP client,<br/>user's own token" --> mcp
         rest --> services
@@ -33,8 +34,9 @@ flowchart LR
 - **Genie has no private way in.** It calls the public `/mcp` with the user's token (`agent/loop.py`), so it can do
   nothing that another client could not do.
 - **The web app has no business rules.** Its server keeps the token in an httpOnly cookie and forwards only a fixed
-  list of calls (`frontend/app/api/backend/[...path]/route.ts`). Preview and place are not on that list, so the web
-  app can order only through the chat and its checks.
+  list of calls (`frontend/app/api/backend/[...path]/route.ts`). Preview and place of a normal cart are not on that
+  list, so it is ordered only through the chat and its checks. A group order has its own preview and place, for the
+  host alone. Friends go through a second small list (`frontend/app/api/g/[link]/[...path]/route.ts`).
 - **The MCP server keeps no session.** Each HTTP request is authenticated on its own, so a revoked token stops at once.
 
 ## Data model
@@ -53,6 +55,12 @@ erDiagram
     confirmations ||--o| orders : "is used by at most one"
     orders ||--|{ order_items : contains
     orders ||--|{ order_events : "goes through"
+    users ||--o{ group_orders : hosts
+    restaurants ||--o{ group_orders : "is chosen for"
+    group_orders ||--|{ group_members : "is joined by"
+    group_members ||--o{ group_items : adds
+    dishes ||--o{ group_items : "is in"
+    group_orders |o--o| orders : becomes
 
     profiles {
         string diet
@@ -122,6 +130,43 @@ sequenceDiagram
 The status (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED) is worked out from the time of the order, not
 from a timer in memory. A restart loses nothing. The ticker only saves the steps that were reached.
 
+## Group orders
+
+```mermaid
+sequenceDiagram
+    actor H as Host
+    actor F as Friend
+    participant S as Backend
+    H->>S: start a group for one restaurant
+    S-->>H: link, shown once
+    H->>F: sends the link
+    F->>S: join with name, diet, allergies
+    S-->>F: own token, kept in an httpOnly cookie
+    F->>S: add a dish
+    S->>S: friend's diet and allergies, host's allergies, open, same restaurant
+    S-->>H: live: who added what, each share
+    H->>S: preview
+    S->>S: all checks again, for every person
+    S-->>H: bill per person and one-time id
+    H->>S: place(id)
+    S->>S: all checks again, nothing changed since the bill?
+    S-->>H: order placed, or a second id above the limit
+    S-->>F: live: ordered
+```
+
+- **The same rules, not a copy.** Dishes pass `services/guardrails.py`, and the order passes the same steps in
+  `services/orders.py` as a normal one. Only the list of people is new (`services/group_items.py`,
+  `services/group_checkout.py`).
+- **Two kinds of secret.** The link lets somebody join. Joining gives a personal token that works for that one group
+  and only for that friend's own dishes and rules. The database has only hashes. A stopped or expired link also stops
+  the friends who joined.
+- **A friend cannot order.** Friend routes have no preview or place, and a friend's token is not a login.
+- **Changes at the same moment** go through the group's version number. It rises with every dish, rule or
+  removed person, and is part of the bill's fingerprint. So an order never contains a dish the host did not see.
+- **Live updates** use the same event stream as order tracking. They end when there is nothing left to follow, so a
+  forgotten tab does not keep the database awake.
+- **Normal carts are untouched.** Groups have their own three tables, and the migration changes no existing one.
+
 ## Why the confirmation id lives in code
 
 A rule in a prompt is a request. A model can forget it, misread it, or be talked out of it by text in its data. So
@@ -170,4 +215,5 @@ guess would hurt: see [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
 | Rate limits in memory, one process | No extra service | Cleared by a restart. A second server needs a shared store |
 | One password check at a time | A burst of logins cannot use up the 512 MB of the server | Logins wait for each other |
 | Recovery code instead of email | No email service, no address to verify | Losing both password and code means losing the account |
+| Friends get a link, not an account | Nobody has to sign up to eat | Who has the link can join, until the host stops it |
 | Free hosting | Costs nothing | Cold starts and a daily AI limit |

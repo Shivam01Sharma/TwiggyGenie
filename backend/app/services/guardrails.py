@@ -3,8 +3,8 @@
 There is no override parameter, on purpose. Services call these at add, preview and place.
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 
 from app.errors import AppError
 from app.models import Dish, Restaurant
@@ -21,13 +21,17 @@ _SEVERITY = tuple(_SUGGESTIONS)
 
 @dataclass(frozen=True)
 class Rules:
-    """The user's diet and effective allergens (profile + anything added in chat)."""
+    """The user's diet and effective allergens (profile + anything added in chat).
+
+    `who` names the person in messages to somebody else, in a group order. None means "you".
+    """
 
     diet: str | None
     allergens: tuple[str, ...] = ()
+    who: str | None = None
 
     def avoiding(self, extra: Iterable[str]) -> "Rules":
-        return Rules(self.diet, tuple(dict.fromkeys([*self.allergens, *extra])))
+        return replace(self, allergens=tuple(dict.fromkeys([*self.allergens, *extra])))
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ def dish_allergens(dish: Dish) -> list[str]:
     return sorted({*dish.allergens, *(dish.inferred_allergens or [])})
 
 
-def check_diet(diet: str | None, dish: Dish) -> Reason | None:
+def check_diet(diet: str | None, dish: Dish, who: str | None = None) -> Reason | None:
     """None means the user has not set a diet: nothing to enforce, but callers warn about it."""
     allowed = {
         None: True,
@@ -52,10 +56,11 @@ def check_diet(diet: str | None, dish: Dish) -> Reason | None:
     if allowed:
         return None
     kind = "not Jain-friendly" if dish.veg_type == "veg" else dish.veg_type
-    return Reason("DIET_BLOCKED", f"{dish.name} is {kind}; your diet is {diet}.")
+    whose = f"{who}'s" if who else "your"
+    return Reason("DIET_BLOCKED", f"{dish.name} is {kind}; {whose} diet is {diet}.")
 
 
-def check_allergens(allergens: Iterable[str], dish: Dish) -> Reason | None:
+def check_allergens(allergens: Iterable[str], dish: Dish, who: str | None = None) -> Reason | None:
     allergens = list(allergens)
     labels = dish_allergens(dish)
     known = [a for a in allergens if a in CANONICAL_ALLERGENS and a in labels]
@@ -67,7 +72,8 @@ def check_allergens(allergens: Iterable[str], dish: Dish) -> Reason | None:
     parts = [f"contains {', '.join(known)}"] if known else []
     if by_name:
         parts.append(f"matches {', '.join(by_name)} by name")
-    return Reason("ALLERGEN_BLOCKED", f"{dish.name} {' and '.join(parts)}, which you avoid.")
+    avoids = f"{who} avoids" if who else "you avoid"
+    return Reason("ALLERGEN_BLOCKED", f"{dish.name} {' and '.join(parts)}, which {avoids}.")
 
 
 def check_open(restaurant: Restaurant) -> Reason | None:
@@ -77,12 +83,24 @@ def check_open(restaurant: Restaurant) -> Reason | None:
 
 
 def check_dish(rules: Rules, dish: Dish) -> list[Reason]:
-    return [r for r in (check_allergens(rules.allergens, dish), check_diet(rules.diet, dish)) if r]
+    named = {"who": rules.who} if rules.who else {}
+    found = (
+        check_allergens(rules.allergens, dish, **named),
+        check_diet(rules.diet, dish, **named),
+    )
+    return [reason for reason in found if reason]
 
 
 def enforce(restaurant: Restaurant, dishes: Iterable[Dish], rules: Rules) -> None:
     """Raise if any dish is unsafe or the restaurant is closed."""
-    reasons = [reason for dish in dishes for reason in check_dish(rules, dish)]
+    enforce_each(restaurant, [(dish, [rules]) for dish in dishes])
+
+
+def enforce_each(restaurant: Restaurant, checks: Iterable[tuple[Dish, Sequence[Rules]]]) -> None:
+    """Like enforce, for dishes that each have their own rules, possibly of several people."""
+    reasons = [
+        r for dish, everyone in checks for rules in everyone for r in check_dish(rules, dish)
+    ]
     if closed := check_open(restaurant):
         reasons.append(closed)
     if reasons:

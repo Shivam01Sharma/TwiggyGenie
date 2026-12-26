@@ -254,7 +254,7 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 De
 | Bonus | Hinglish | Done | `test_understand.py`, 2 of 2 Hinglish eval cases |
 | Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. Not tested with a real microphone |
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
-| Bonus | Group orders | **Not built** | |
+| Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Not on the deployed site when that was checked. [How it works](#group-orders) |
 
 ## Ordering tasks through MCP
 
@@ -382,9 +382,33 @@ Failures:
 - `39`, Delhi, "make it two": the order is what was asked for (quantity 1, not 2)
 <!-- evals:baseline:end -->
 
+## Group orders
+
+One person chooses a restaurant under **Together** and sends a link. Friends open it without an account, give a
+name, diet and allergies, and add their own dishes. Everybody sees live who added what and each share.
+
+| The host | A friend, on a phone |
+|---|---|
+| ![The host's page with the menu, the link to share and the dishes of three people](docs/images/group-host.png) | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
+
+- **Two safety checks per dish:** the friend's own diet and allergies, and the host's allergies. Both run when the
+  dish is added, at the bill and when the order is placed
+- **Only the host can see the bill and order,** with the same one-time id, and the same second yes above ₹2,000 or
+  the usual budget. If anybody changes a dish after the bill, that bill is worthless
+- **The link** holds 256 random bits, works for 5 minutes to 6 hours, and can be stopped at once. The server keeps
+  only its hash
+- **Friends never see** the address, the order id or why somebody else's dish was refused
+
+In `backend/`:
+
+```powershell
+uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/test_group_live.py
+```
+
 ## Honest limitations
 
-- **Not built:** group orders
+- **Group orders:** friends pay the host outside the app; it only shows the shares. A friend's allergies are what
+  they typed, and nobody checks who holds the link. There is no MCP tool for it, and Genie does not know about it
 - **Not tested:** a real microphone, a screen reader, a real phone, Firefox and Safari, a real backup AI model, the
   setup on a real Mac, and the Cursor and Claude Desktop apps
 - **Free AI plan:** it has a limit per minute and 500 requests a day for the whole site. When it is used up, the

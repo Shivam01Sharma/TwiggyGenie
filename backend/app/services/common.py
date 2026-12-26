@@ -86,15 +86,21 @@ def rule_warnings(rules: Rules) -> list[WarningOut]:
                 message="No diet is set in the profile, so dishes are not filtered by diet.",
             )
         )
-    if unverified := unverified_allergens(rules.allergens):
-        warnings.append(
-            WarningOut(
-                code="ALLERGEN_UNVERIFIED",
-                message=f"Our data cannot verify: {', '.join(unverified)}. Only dish names were "
-                "checked, so confirm with the restaurant.",
-            )
+    return warnings + unverified_warnings(rules)
+
+
+def unverified_warnings(rules: Rules) -> list[WarningOut]:
+    unverified = unverified_allergens(rules.allergens)
+    if not unverified:
+        return []
+    whose = f" for {rules.who}" if rules.who else ""
+    return [
+        WarningOut(
+            code="ALLERGEN_UNVERIFIED",
+            message=f"Our data cannot verify{whose}: {', '.join(unverified)}. Only dish names were "
+            "checked, so confirm with the restaurant.",
         )
-    return warnings
+    ]
 
 
 def restaurant_out(restaurant: Restaurant) -> RestaurantOut:

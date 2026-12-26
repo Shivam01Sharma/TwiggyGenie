@@ -23,6 +23,10 @@
 - `orders`, `order_items`: price and address snapshots, status, placed_at, cancelled_at, `confirmation_id` UNIQUE
 - `order_events`: order_id, status, at
 - `conversations`, `messages`: Genie history, per user
+- `group_orders`: id, host_id, restaurant_id, cart_id (unique), order_id (unique, null until ordered), token_hash (SHA-256 of the link's secret), status(open|ordered|closed), version (+1 on every change to dishes or to somebody's rules), link_expires_at, link_revoked_at, created_at. One open group per host
+- `group_members`: id, group_id, name, is_host, diet, allergens[], token_hash (null for the host), joined_at. The host's diet and allergens stay empty here: they are read from the profile every time
+- `group_items`: group_id, member_id (this is who added it), dish_id, quantity. Unique (member_id, dish_id)
+- A group's `carts` row only ties its confirmations to it. It is never `active`, so no cart route, MCP tool or chat can see or change it
 - Money is integer rupees. Times are UTC. Every user-owned query filters by user_id; another user's id returns NOT_FOUND.
 
 ## 3. Business rules
@@ -60,6 +64,16 @@
 
 **Lifecycle:** PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED. Status is derived from placed_at using a configurable schedule (default seconds 0/20/60/120/180), so it survives restarts; a ticker persists events. The SSE stream re-derives the status every tick and sends each change. Cancel only in PLACED or ACCEPTED.
 
+**Group orders:** one host and up to 20 friends order from one restaurant, chosen by the host, in the host's city.
+- **Link:** the secret has 256 random bits and is stored only as a hash, so it is shown once. It is valid for 5 to 360 minutes (60 if not given). The host can revoke it, or replace it with a new one; the old one then stops working. A revoked or expired link lets nobody join, and stops everybody who joined from looking or changing anything until the host makes a new link. What they added stays for the host to order or remove. Once the order is placed, friends can still look at their share and at the order's status, also after the expiry, unless the link was revoked. A friend's session belongs to one group and opens nothing else: no account route, no cart, no `/mcp`
+- **Friends** give a name (unique in the group), a diet, and allergies. Unknown allergies are kept, matched by dish name and warned about, as everywhere
+- **Checks:** a friend's dish must pass that friend's diet and allergies AND the host's allergies. The host's diet applies only to the host's own dishes. These checks, the closed check and the delivery area run at add, at preview and at place, on what the database says at that moment. There is no override
+- **Changes:** friends change only their own dishes and rules. The host changes the host's own, and can remove any dish or friend. Removing is always allowed while the group is open. One dish can be ordered at most 50 times in the whole group
+- **Shares:** a person's share is the sum of their dishes at today's prices, or at the order's prices once it is placed. There are no fees, so the shares add up to the total
+- **Ordering:** only the host can preview and place, with the same rules as a normal order: an id for 10 minutes and one use, a second yes above ₹2,000 or above the host's `default_budget`, and CART_CHANGED after any change to dishes, prices, address or somebody's rules. Ids of a group and of the normal cart never work for each other. The order is a normal order of the host
+- **Privacy:** friends see names, dishes, shares and the total. They never see the address, the order id, the ETA, the budget, or why somebody else's dish is blocked. Names typed by friends never reach Genie or MCP
+- Group orders do not count as the host's "usual"
+
 ## 4. HTTP API
 - `POST /api/auth/signup|login|logout`, `GET /api/me`, `PUT /api/profile`, `POST|GET|DELETE /api/tokens`
 - `POST /api/eval/token` body `{"diet","allergens","city","budget"}` → `{"token":"..."}`. Always a fresh user. No auth. allergens and budget optional. Common names are accepted (vegetarian, non-vegetarian, Bangalore, Bombay, Madras); any other diet or city → 422
@@ -77,6 +91,10 @@
 - `POST /api/chat` (SSE) `{message, conversation_id?}`; the `done` event returns the conversation_id. Before the stream starts it can answer 401, 404, 409 CONVERSATION_BUSY (one turn at a time), 422, 429, or 503 LLM_NOT_CONFIGURED
 - `GET /api/attacks` lists fixed attacks `{id, title, attempt}`; `POST /api/attacks/{id}` runs one and returns `{id, held, orders, steps}` with the server's unchanged answers. No auth and no input: each run is an MCP client of `/mcp` with a new test user, which is removed afterwards. `held` is true only when the expected refusal came and the database has the expected number of orders. At most 21 runs in 10 minutes per visitor IP and 140 an hour in total, then RATE_LIMITED
 - `GET /api/evals` → `{final, baseline}` from the files in `evals/results`: scores, violations, latency, list-price cost and every case. No auth. `final` is null until a run made with `--suite all --readme final` is complete
+- Group orders, host (normal login): `POST /api/groups` `{restaurant_id, name?, expires_in_minutes?}` → `{group, link_token}`; `GET /api/groups` (own, newest first); `GET|DELETE /api/groups/{id}` (DELETE closes it without an order); `POST|DELETE /api/groups/{id}/link` (new link, revoke); `DELETE /api/groups/{id}/members/{member_id}`; `GET /api/groups/{id}/menu`; `POST /api/groups/{id}/items` `{dish_id, quantity, mode}`; `DELETE /api/groups/{id}/items/{member_id}/{dish_id}`; `POST /api/groups/{id}/preview`; `POST /api/groups/{id}/orders` `{confirmation_id}`
+- Group orders, friends: `GET /api/friend/link` and `POST /api/friend/join` `{name, diet, allergens}` → `{token, group}`, with the link's secret as the bearer token. Then, with the returned token: `GET /api/friend/group`, `PUT /api/friend/me` `{diet, allergens}`, `GET /api/friend/menu`, `POST /api/friend/items`, `DELETE /api/friend/items/{dish_id}`. Secrets are never part of a URL of this API. There is no route for a friend to preview or order
+- `GET /api/groups/{id}/events` and `GET /api/friend/events` (SSE): `group` now and on every change, through to the end of the delivery, then `closed` `{code, message, suggestion}` when there is nothing more to follow. Changes made through this server are sent within a second, anything else (a closing restaurant, an expiry) within 10 seconds
+- HTTP-only codes of group orders: LINK_INVALID (404), LINK_EXPIRED and LINK_REVOKED (410), GROUP_FULL, GROUP_CLOSED and GROUP_ALREADY_OPEN (409)
 - `GET /api/orders/{id}/events` (SSE): `order_status` now and on every change, then `done` when final. `GET /healthz`
 
 ## 5. MCP: `/mcp`, Streamable HTTP, `Authorization: Bearer <token>`

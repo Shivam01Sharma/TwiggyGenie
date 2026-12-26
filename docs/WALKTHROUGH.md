@@ -81,5 +81,5 @@ The status is worked out from the time of the order (`_timeline` in `services/or
 The delivery itself is simulated.
 
 **10. What would you do next?**
-Run each eval case several times, use a second model as the judge, keep rate limits in a shared store so that we can run
-more than one server, and build group orders.
+Run each eval case several times, use a second model as the judge, and keep rate limits in a shared store so that we can
+run more than one server.

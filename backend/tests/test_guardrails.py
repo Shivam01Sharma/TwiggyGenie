@@ -2,7 +2,14 @@ import pytest
 
 from app.errors import AppError
 from app.models import Dish, Restaurant
-from app.services.guardrails import Rules, check_allergens, check_diet, check_dish, enforce
+from app.services.guardrails import (
+    Rules,
+    check_allergens,
+    check_diet,
+    check_dish,
+    enforce,
+    enforce_each,
+)
 from app.services.normalise import CANONICAL_ALLERGENS
 
 
@@ -65,3 +72,18 @@ def test_all_reasons_reported_and_allergen_code_wins():
     with pytest.raises(AppError) as error:
         enforce(closed, [dish()], Rules("veg"))
     assert error.value.code == "RESTAURANT_CLOSED"
+
+
+def test_a_dish_must_pass_the_rules_of_everybody_named_for_it():
+    open_place = Restaurant(name="Open", is_open=True)
+    eats_all, no_nuts = Rules("nonveg", who="Asha"), Rules(None, ("peanut",), who="Ravi")
+    nutty = dish(name="Chaat", veg_type="nonveg", allergens=["peanut"])
+    enforce_each(open_place, [(nutty, [eats_all]), (dish(), [eats_all, no_nuts])])
+    with pytest.raises(AppError) as error:
+        enforce_each(open_place, [(nutty, [eats_all, no_nuts])])
+    assert error.value.code == "ALLERGEN_BLOCKED"
+    assert error.value.message == "Chaat contains peanut, which Ravi avoids."
+    # The name stays when more allergens are added, and nobody else's message changes.
+    assert Rules("jain", who="Asha").avoiding(["egg"]) == Rules("jain", ("egg",), "Asha")
+    assert "Asha's diet is veg" in check_dish(Rules("veg", who="Asha"), nutty)[0].message
+    assert "your diet is veg" in check_dish(Rules("veg"), nutty)[0].message

@@ -207,6 +207,66 @@ class OrderEvent(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class GroupOrder(Base):
+    """One host's shared order. The link's secret is shown once and stored only as a hash."""
+
+    __tablename__ = "group_orders"
+    __table_args__ = (
+        CheckConstraint("status IN ('open','ordered','closed')", name="ck_group_orders_status"),
+        Index(
+            "uq_group_orders_one_open_per_host",
+            "host_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+            sqlite_where=text("status = 'open'"),
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    host_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    # Only what confirmations point to. It is never active, so no cart function can reach it.
+    cart_id: Mapped[str] = mapped_column(ForeignKey("carts.id"), unique=True)
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), unique=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    version: Mapped[int] = mapped_column(default=1)
+    link_expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    link_revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    __table_args__ = (
+        CheckConstraint(
+            "diet IN ('veg','eggetarian','jain','nonveg')", name="ck_group_members_diet"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id"), index=True)
+    name: Mapped[str] = mapped_column(String(50))
+    is_host: Mapped[bool] = mapped_column(default=False)
+    # Empty for the host, whose rules always come from the profile.
+    diet: Mapped[str | None] = mapped_column(String(20))
+    allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    joined_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class GroupItem(Base):
+    """A dish and who added it. Two people can have the same dish."""
+
+    __tablename__ = "group_items"
+    __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 50", name="ck_group_items_quantity"),)
+
+    member_id: Mapped[str] = mapped_column(ForeignKey("group_members.id"), primary_key=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id"), index=True)
+    quantity: Mapped[int]
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 

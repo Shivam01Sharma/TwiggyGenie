@@ -147,6 +147,77 @@ export type Suggestions = {
   warnings: Notice[];
 };
 
+export type GroupItem = {
+  dish_id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  line_total: number;
+  veg_type: VegType;
+  spice_level: number;
+  allergens: string[];
+  /** Breaks somebody's rules. The reasons are only told to the host and to who added it. */
+  blocked: boolean;
+  blocked_reasons: Notice[];
+};
+export type GroupMember = {
+  id: string;
+  name: string;
+  is_host: boolean;
+  is_you: boolean;
+  items: GroupItem[];
+  share: number;
+};
+export type Group = {
+  id: string;
+  status: "open" | "ordered" | "closed";
+  version: number;
+  restaurant: Restaurant & { is_open: boolean };
+  link_status: "open" | "expired" | "revoked";
+  link_expires_at: string;
+  members: GroupMember[];
+  total: number;
+  /** Only for the host. */
+  order_id: string | null;
+  order_status: OrderStatus | null;
+  /** A friend's own. The host's are in the profile. */
+  your_rules: { diet: string; allergens: string[] } | null;
+  warnings: Notice[];
+};
+export type GroupSummary = {
+  id: string;
+  status: Group["status"];
+  restaurant_name: string;
+  link_status: Group["link_status"];
+  created_at: string;
+};
+export type GroupBill = Omit<FirstPreview, "stage" | "items"> & {
+  confirmation_id: string;
+  version: number;
+  members: GroupMember[];
+};
+export type Placed = {
+  status: "placed" | "needs_second_confirmation";
+  order: Order | null;
+  confirmation_id: string | null;
+  expires_at: string | null;
+  second_confirmation_reason: string | null;
+  total: number;
+};
+export type GroupLink = { restaurant: Restaurant; host_name: string; expires_at: string };
+export type MenuDish = {
+  id: string;
+  name: string;
+  veg_type: VegType;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  rating: number;
+  safe_for_you: boolean;
+  blocked_reasons: Notice[];
+};
+export type Menu = { restaurant: Restaurant; dishes: MenuDish[]; warnings: Notice[] };
+
 export type Attack = { id: string; title: string; attempt: string };
 export type AttackResult = {
   id: string;
