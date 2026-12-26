@@ -11,10 +11,11 @@ import { RestaurantCard } from "@/components/restaurant-card";
 import { Section } from "@/components/section";
 import { StickyCart } from "@/components/sticky-cart";
 import { WeatherCredit } from "@/components/suggestions";
+import { TasteStory } from "@/components/taste";
 import { below } from "@/lib/format";
 import { MEALS, WEATHER } from "@/lib/moment";
 import { getMe, getMine, requireReady } from "@/lib/server";
-import type { DealDish, HomeData, OrderAgain } from "@/lib/types";
+import type { DealDish, HomeData, OrderAgain, Taste } from "@/lib/types";
 
 const PLACES = [
   ["/explore", "street", "Explore", "Every restaurant and dish in your city"],
@@ -50,6 +51,9 @@ export default async function Home() {
       <Suspense fallback={<CardSkeletons label="Looking for ideas…" />}>
         <Feed />
       </Suspense>
+      <Suspense>
+        <Story />
+      </Suspense>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PLACES.map(([href, art, title, text]) => (
           <li key={href} className="reveal">
@@ -68,6 +72,11 @@ export default async function Home() {
       <StickyCart />
     </main>
   );
+}
+
+async function Story() {
+  const story = await getMine<Taste>("taste").catch(() => null);
+  return story && <TasteStory story={story} />;
 }
 
 /** Fetched here and not in the browser, so that Back finds the page as tall as it was. */

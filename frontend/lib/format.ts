@@ -14,6 +14,10 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n ===
 export const itemCount = (items: { quantity: number }[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);
 
+/** A mean spice level, 0 to 5, in a word. */
+export const spiceWord = (level: number) =>
+  level < 1 ? "Very mild" : level < 2 ? "Mild" : level < 3 ? "Medium" : level < 4 ? "Spicy" : "Very spicy";
+
 /** A guest's address is "City Centre, Pune": do not name the city twice. */
 export const place = ({ address_text, city }: { address_text: string; city: string }) =>
   address_text.trim().toLowerCase().endsWith(city.toLowerCase())

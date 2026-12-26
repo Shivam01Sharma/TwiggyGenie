@@ -334,6 +334,16 @@ export type Passport = {
   checks: PassportCheck[];
   relies_on: string;
 };
+/** From the user's own orders. The rest is null while there are none. */
+export type Taste = {
+  orders: number;
+  total_spent: number;
+  dishes: number;
+  cuisine: { name: string; orders: number } | null;
+  spice: number | null;
+  dish: { name: string; cuisine: string; orders: number; quantity: number } | null;
+};
+export type Told = { [key in keyof Taste]: NonNullable<Taste[key]> };
 export type Deals = {
   city: string;
   how: string;
