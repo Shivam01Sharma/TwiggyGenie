@@ -1,9 +1,18 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { BACKEND_URL, FORBIDDEN, isForeign, SESSION_COOKIE, UNREACHABLE, visitorHeaders } from "@/lib/server";
+import {
+  BACKEND_URL,
+  FORBIDDEN,
+  isForeign,
+  passOn,
+  SESSION_COOKIE,
+  UNREACHABLE,
+  visitorHeaders,
+} from "@/lib/server";
 
-// Only what the pages use. Previewing and placing are missing on purpose: the web app orders
-// through the chat, where the confirmation gate is.
+// Only what the pages use. Previewing and placing the normal cart are missing on purpose: the web
+// app orders it through the chat, where the confirmation gate is. A group order has no chat: its
+// page shows the bill, and the backend asks for the same confirmations.
 const ALLOWED = [
   /^GET (me|cart|orders|tokens|suggestions)$/,
   /^GET orders\/[\w-]+(\/events)?$/,
@@ -11,6 +20,12 @@ const ALLOWED = [
   /^POST (chat|tokens|cart\/items|recovery-code)$/,
   /^POST orders\/[\w-]+\/cancel$/,
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
+  /^GET (restaurants|groups)$/,
+  /^POST groups$/,
+  /^(GET|DELETE) groups\/[\w-]+$/,
+  /^GET groups\/[\w-]+\/(menu|events)$/,
+  /^POST groups\/[\w-]+\/(link|items|preview|orders)$/,
+  /^DELETE groups\/[\w-]+\/(link|members\/[\w-]+|items\/[\w-]+\/[\w-]+)$/,
 ];
 
 async function forward(request: NextRequest, ctx: RouteContext<"/api/backend/[...path]">) {
@@ -39,14 +54,7 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/backend/[..
   }).catch(() => null);
   if (!upstream) return Response.json(UNREACHABLE, { status: 502 });
 
-  const headers = new Headers({
-    "Content-Type": upstream.headers.get("content-type") ?? "application/json",
-    "Cache-Control": "no-store, no-transform", // no-transform: compression would delay events
-    "X-Accel-Buffering": "no",
-  });
-  const retryAfter = upstream.headers.get("retry-after");
-  if (retryAfter) headers.set("Retry-After", retryAfter);
-  return new Response(upstream.body, { status: upstream.status, headers });
+  return passOn(upstream);
 }
 
 export { forward as DELETE, forward as GET, forward as POST, forward as PUT };
