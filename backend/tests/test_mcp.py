@@ -33,6 +33,12 @@ def change(model, row_id, **values):
         session.commit()
 
 
+async def test_track_order_description_explains_the_short_eta(live_server):
+    async with new_user(live_server) as agent:
+        tools = {t.name: t for t in (await agent.client.list_tools()).tools}
+        assert "simulated" in tools["track_order"].description
+
+
 # The smoke script's checks are the core scenarios: 401, tools, happy path, traps, isolation.
 @pytest.mark.parametrize("name", mcp_smoke.CHECKS)
 async def test_smoke_check(live_server, name):

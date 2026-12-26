@@ -153,7 +153,8 @@ TOOLS: dict[str, ToolSpec] = {
     ),
     "track_order": ToolSpec(
         "Track order",
-        "Get an order's current status, timeline and ETA. Leave out order_id for the latest order.",
+        "Get an order's current status, timeline and ETA. Leave out order_id for the latest order. "
+        "Deliveries are simulated and take a few minutes, so the ETA is below the preview's.",
         TrackIn,
         OrderOut,
         lambda db, user_id, body: orders.track_order(db, user_id, body.order_id),
