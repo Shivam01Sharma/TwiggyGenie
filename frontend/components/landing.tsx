@@ -57,7 +57,8 @@ export function Landing() {
         >
           {STEPS.map(([art, title, text]) => (
             <div key={art}>
-              <Art name={art} className="mb-2.5 w-36" />
+              {/* The ticket is narrower than the other drawings: line it up with the text. */}
+              <Art name={art} className={`mb-2.5 w-36 ${art === "ticket" ? "-ml-7" : "-ml-2"}`} />
               <h2 className="mb-1.5 text-2xl">{title}</h2>
               <p className="text-soft">{text}</p>
             </div>
