@@ -36,9 +36,12 @@ export async function flyToCart(from: SVGElement, dishId: string): Promise<void>
   if (calm()) return;
   // React has to draw the cart with the new dish first.
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  const target = [
-    ...document.querySelectorAll<HTMLElement>(`[data-lands="${dishId}"], [data-lands="any"]`),
-  ].find((el) => el.getBoundingClientRect().width > 0);
+  const visible = (lands: string) =>
+    [...document.querySelectorAll<HTMLElement>(`[data-lands="${lands}"]`)].filter(
+      (el) => el.getBoundingClientRect().width > 0,
+    );
+  // The dish itself, or else the cart nearest to the reader: the bar of the chat, then the header.
+  const target = visible(dishId)[0] ?? visible("any").at(-1);
   const start = from.getBoundingClientRect();
   if (!target || !start.width) return;
   const end = target.getBoundingClientRect();

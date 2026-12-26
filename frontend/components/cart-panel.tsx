@@ -1,6 +1,7 @@
 "use client";
 
 import { allergenName, count, itemCount, rupees } from "@/lib/format";
+import { useAskGenie } from "@/lib/use-ask";
 import { DishArt } from "./art/art";
 import { Allergens, Notices, Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
@@ -10,7 +11,8 @@ import { PREVIEW } from "./preview-card";
 const MAX_QUANTITY = 50; // the API's own range; it checks again
 
 export function CartPanel({ onReview }: { onReview?: () => void }) {
-  const { cart, cartBusy, cartError, streaming, setQuantity, send } = useGenie();
+  const { cart, cartBusy, cartError, streaming, setQuantity } = useGenie();
+  const ask = useAskGenie();
   if (!cart) {
     return cartError ? (
       <Problem error={cartError} />
@@ -30,7 +32,7 @@ export function CartPanel({ onReview }: { onReview?: () => void }) {
   const over = cart.warnings.some((w) => w.code === "OVER_MAX_TOTAL");
   const say = (text: string) => {
     onReview?.();
-    send(text);
+    ask(text); // the bill and its confirmation are in the chat
   };
   return (
     <div className="grid gap-4">

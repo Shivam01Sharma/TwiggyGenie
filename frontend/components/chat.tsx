@@ -6,6 +6,7 @@ import { calm } from "@/lib/motion";
 import { useCanListen, useCanSpeak, useDictation, useSpeaker } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
 import { Art } from "./art/art";
+import { CART_ASIDE, openCart } from "./cart-button";
 import { CartBar, CartPanel } from "./cart-panel";
 import { GenieReply } from "./genie-message";
 import { useGenie } from "./genie-provider";
@@ -79,8 +80,6 @@ export function Chat({ name }: { name: string | null }) {
   const goal = useRef(0); // where following the answer has last put the view
   const seen = useRef({ count: 0, placed: "", holdUntil: 0 });
   const input = useRef<HTMLTextAreaElement>(null);
-  const aside = useRef<HTMLElement>(null);
-  const sheet = useRef<HTMLDialogElement>(null);
 
   // Follow the answer, unless the reader has scrolled up. A new message always counts as new.
   useEffect(() => {
@@ -141,13 +140,6 @@ export function Chat({ name }: { name: string | null }) {
     atEnd.current = true;
     send(draft);
     setDraft("");
-  }
-  function editCart() {
-    if (window.matchMedia("(min-width: 64rem)").matches) {
-      const first = aside.current?.querySelector<HTMLElement>("button:not(:disabled)");
-      // The ring is wanted after a mouse click too: it shows where to edit.
-      (first ?? aside.current)?.focus({ focusVisible: true } as FocusOptions);
-    } else sheet.current?.showModal();
   }
 
   const thinking = aloud && streaming;
@@ -229,7 +221,7 @@ export function Chat({ name }: { name: string | null }) {
                       firstBill={firstBillOf(messages, i)}
                       isLastCardOf={(id) => lastCard.get(id) === i}
                       confirming={isConfirm(messages[i - 1])}
-                      onEdit={editCart}
+                      onEdit={openCart}
                       onRetry={() => {
                         const question = messages[i - 1];
                         if (isConfirm(question)) send(PREVIEW);
@@ -245,7 +237,7 @@ export function Chat({ name }: { name: string | null }) {
 
         <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
           <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
-            <CartBar onOpen={() => sheet.current?.showModal()} />
+            <CartBar onOpen={openCart} />
             {voice && <VoiceStatus state={voice} onStop={listening ? stopListening : hush} />}
             <VoiceNote text={dictation.problem} />
             <form
@@ -330,7 +322,7 @@ export function Chat({ name }: { name: string | null }) {
       </main>
 
       <aside
-        ref={aside}
+        id={CART_ASIDE}
         tabIndex={-1}
         aria-label="Cart"
         className="hidden min-h-0 overflow-y-auto py-6 pr-6 pl-1 lg:block"
@@ -340,21 +332,6 @@ export function Chat({ name }: { name: string | null }) {
           <CartPanel />
         </div>
       </aside>
-
-      <dialog
-        ref={sheet}
-        aria-label="Cart"
-        className="sheet overflow-y-auto rounded-t-3xl bg-card p-5 text-ink lg:hidden"
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-2xl">Your cart</h2>
-          <button className="btn btn-quiet" onClick={() => sheet.current?.close()}>
-            Close
-          </button>
-        </div>
-        <CartPanel onReview={() => sheet.current?.close()} />
-      </dialog>
     </div>
   );
 }

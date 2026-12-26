@@ -198,9 +198,36 @@
 .sheet::backdrop {
   background: rgb(10 18 13 / 0.55);
 }
+.sheet-side {
+  border-radius: 1.5rem 1.5rem 0 0;
+}
+@media (width >= 48rem) {
+  .sheet-side {
+    margin: 0 0 0 auto;
+    width: 26rem;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 1.5rem 0 0 1.5rem;
+  }
+}
+/* The page behind an open sheet stays where it is. */
+html:has(dialog[open]):not(:has([data-fill])) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] {
     animation: rise 0.22s ease-out;
+  }
+  @media (width >= 48rem) {
+    .sheet-side[open] {
+      animation-name: slide-in;
+    }
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(40%);
   }
 }
 @keyframes rise {
