@@ -1,6 +1,9 @@
 # Twiggy Genie
 
-**Tell Genie what you want to eat: it finds a real dish, checks it against your diet and allergies, and orders only after you say yes.**
+**Make a wish. Make it happen.** Tell Genie what you want to eat: it finds a real dish, checks it against your diet and
+allergies, and orders only after you say yes.
+
+![Start page: "Make a wish. Make it happen." beside a cooking pot with a dosa rising from it](docs/images/landing.png)
 
 | | |
 |---|---|
@@ -13,9 +16,13 @@
 Both run on free plans. If the server has been asleep, the first request can take about a minute.
 Orders and deliveries are simulated and there is no payment: nothing is cooked, sent or charged.
 
-How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). Questions and answers: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
-An AI that had never seen the server orders on it: [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md).
-Two-minute demo: [docs/DEMO.md](docs/DEMO.md). The full contract: [docs/SPEC.md](docs/SPEC.md).
+**Contents:** [Try it](#try-it-in-60-seconds) · [What it looks like](#what-it-looks-like) · [How it works](#how-it-works) ·
+[Features](#features) · [MCP server](#mcp-server) · [Group orders](#group-orders) · [Requirements and proof](#requirements-and-proof) ·
+[Evals](#evals) · [Run it yourself](#run-it-on-your-computer) · [Project map](#project-map) · [Limitations](#honest-limitations)
+
+**More to read:** [ARCHITECTURE.md](ARCHITECTURE.md) (data model, trade-offs) · [docs/SPEC.md](docs/SPEC.md) (the full contract) ·
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (questions and answers) · [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md)
+(an AI that had never seen the server orders on it) · [docs/DEMO.md](docs/DEMO.md) (two-minute demo)
 
 ## Try it in 60 seconds
 
@@ -31,92 +38,202 @@ server need no AI model.
 
 | Ask, and see the bill | Follow the order |
 |---|---|
-| ![Chat with the steps Genie took, the bill with a Confirm button, and the cart](docs/images/bill.png) | ![Live order status with the kitchen, the scooter and the five steps](docs/images/tracking.png) |
+| ![Chat with the bill, its Confirm button, and the cart](docs/images/bill.png) | ![Live order status with the kitchen, the scooter and the five steps](docs/images/tracking.png) |
 
-| Attack the server | Start page | Above ₹2,000: a second yes |
+| Home, with the lamp | Order by hand |
+|---|---|
+| ![Home with the box to ask Genie and a dish granted by the lamp, with the reasons for it](docs/images/home.png) | ![A restaurant's menu in groups, with a dish in the cart and the cart bar at the bottom](docs/images/explore.png) |
+
+| Feast planner | Attack the server |
+|---|---|
+| ![Three baskets for six people inside ₹1,500, with who can eat what](docs/images/feast.png) | ![Seven attacks, all held, with the server's answers](docs/images/attacks.png) |
+
+| Safety passport | Above ₹2,000: a second yes | A friend in a group order |
 |---|---|---|
-| ![Seven attacks, all held, with the server's answers](docs/images/attacks.png) | ![Start page of the web app](docs/images/landing.png) | <img src="docs/images/second-bill.png" width="240" alt="Second bill on a phone in dark mode, asking to check ₹8,575 again"> |
+| <img src="docs/images/passport.png" width="240" alt="Every safety check of one dish on a phone, each stamped Passed or Not set"> | <img src="docs/images/second-bill.png" width="240" alt="Second bill on a phone in dark mode, asking to check ₹2,454 again"> | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
 
-Taken from the production build on a local server on 26 December 2026. Dishes, prices, bills and order
+Taken from the production build on a local server on 26 and 27 December 2026. Dishes, prices, bills and order
 status come from the app. For these pictures the AI model was replaced by a script, so the wording of the
 chat replies and the step times are not those of the real model.
 
-## Run it on your computer
+## How it works
 
-You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings
-Python 3.12) and [Node.js](https://nodejs.org) 20.19 or newer. No database server and no key are needed: these
-steps use a local SQLite file. Without an AI key everything runs except the chat with Genie.
+One Python server holds all rules. The web app, Genie and other AI assistants are only different doors to it.
 
-**1. Backend, on Windows (PowerShell)**
+```mermaid
+flowchart LR
+    person([You]) --> web["Web app<br/>Next.js"]
+    friend([Friend with a link]) --> web
+    other["Your own assistant<br/>any MCP client"] --> mcp
 
-```powershell
-git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
-cd TwiggyGenie
-(Get-Content .env.example) -replace '^DATABASE_URL=$', 'DATABASE_URL=sqlite:///./local.db' | Set-Content .env
-cd backend
-uv sync
-uv run python -m scripts.release
-uv run python -m uvicorn app.main:app --port 8000
+    subgraph server["Backend: one FastAPI process"]
+        rest["REST<br/>/api"]
+        genie["Genie<br/>/api/chat"]
+        mcp["MCP server<br/>/mcp, 8 tools"]
+        rules["Services<br/>search, cart, guardrails, orders, groups"]
+        genie -- "as an MCP client" --> mcp
+        rest --> rules
+        mcp --> rules
+    end
+
+    web --> rest
+    web --> genie
+    genie <--> llm["AI model"]
+    rules --> db[("Postgres")]
 ```
 
-If Windows says that an application control policy blocked `python.exe`, Smart App Control does not trust the
-Python that uv downloaded. Install Python 3.12 from [python.org](https://www.python.org/downloads/windows/), then
-run this in `backend` and go on from `uv sync`:
+- **One set of rules.** By hand, through Genie or through MCP, an order passes the same functions in
+  `backend/app/services`. A rule cannot hold in one door and be missing in another.
+- **Genie has no private way in.** It uses the same public MCP server as everybody else.
+- **The AI model never decides what is safe.** Code does. The prompt only helps the model to behave well.
 
-```powershell
-uv venv --clear --python "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+### From a wish to an order
+
+```mermaid
+flowchart TD
+    wish["You: something spicy under ₹300"] --> find["Search open restaurants in your city"]
+    find --> check{"Fits diet, allergies and limits?"}
+    check -- no --> other["Refused with the reason,<br/>and a safe alternative"]
+    check -- yes --> cart["Into the cart"]
+    cart --> bill["Bill with a one-time id.<br/>Everything is checked again.<br/>Nothing is ordered yet"]
+    bill --> yes{"Do you say yes?"}
+    yes -- "no, or a change" --> cart
+    yes -- yes --> high{"Above ₹2,000 or<br/>your usual budget?"}
+    high -- "yes: asked once more" --> again["Second bill, second id"]
+    again -- yes --> place
+    high -- no --> place["Checked a third time, then ordered once"]
+    place --> live["Live tracking"]
 ```
 
-**1. Backend, on a Mac (Terminal)**
+The id belongs to one user and to exactly that cart. It cannot be guessed, expires after 10 minutes and works once. Any
+change to the cart makes it worthless. [Why this lives in code](ARCHITECTURE.md#why-the-confirmation-id-lives-in-code).
 
-```bash
-git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
-cd TwiggyGenie
-sed 's|^DATABASE_URL=$|DATABASE_URL=sqlite:///./local.db|' .env.example > .env
-cd backend
-uv sync
-uv run python -m scripts.release
-uv run python -m uvicorn app.main:app --port 8000
+### The life of an order
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> PLACED
+    PLACED --> ACCEPTED
+    ACCEPTED --> PREPARING
+    PREPARING --> OUT_FOR_DELIVERY
+    OUT_FOR_DELIVERY --> DELIVERED
+    PLACED --> CANCELLED
+    ACCEPTED --> CANCELLED
+    DELIVERED --> [*]
+    CANCELLED --> [*]
 ```
 
-`scripts.release` creates the tables and loads the 120 restaurants and 3,000 dishes. Check the server:
-http://127.0.0.1:8000/healthz answers `{"status":"ok","database":"ok"}`.
+The status is worked out from the time of the order, so a restart loses nothing.
 
-**2. Web app, on both, in a second terminal in the `TwiggyGenie` folder**
+### What stands between a wrong order and you
 
-```bash
-cd frontend
-npm install
-npm run dev
+| Layer | What it stops |
+|---|---|
+| Input | Unknown arguments, an address or an override sent by a client, a misspelt allergy |
+| Data | Instructions planted in restaurant descriptions |
+| Rules | Wrong diet, allergens, closed kitchens, other cities, over the limit. Checked at add, at the bill and at the order |
+| Confirmation | Orders without a bill, twice, or after a change |
+| Database | Two orders for one id, even if the code above were wrong |
+| Agent | Ordering without a clear yes, forgetting an allergy said in the chat, claiming an order that does not exist |
+
+## Features
+
+### Order with Genie
+
+| Feature | How it works | Code and tests |
+|---|---|---|
+| **Chat** | Name a dish, a mood, a budget or a time, in English or Hinglish. A wish typed on Home goes straight to Genie. If something is missing, Genie asks one question | `agent/loop.py`, `test_chat.py`, `test_understand.py` |
+| **Steps you can see** | The answer streams in, and "How Genie did it" lists every tool call | `test_order_and_events` |
+| **Memory** | Diet, allergies and budget come from the profile, "my usual" from past orders. An allergy said in the chat counts at once | `services/usual.py`, `test_allergy_phrases.py` |
+| **Voice** | Speak English or Hindi and hear the answers, where the browser can. What was heard is a draft to correct and send, and a spoken yes meets the same check as a typed one | `lib/speech.ts`, [checklist](docs/voice-checklist.md) |
+| **Ideas for now** | Dishes for the hour in India and the weather (Open-Meteo), inside your rules | `services/suggestions.py`, `test_suggestions.py`, `test_weather.py` |
+
+### Order by hand
+
+| Feature | How it works | Code and tests |
+|---|---|---|
+| **Explore** | Every restaurant and dish of your city, with search as you type, filters and pages. What you cannot eat is locked with the reason, and a closed restaurant can only be looked at | `services/explore.py`, `test_explore.py` |
+| **Cart, bill, confirm** | The same cart, one-time id and second question as with Genie | `test_hand_order.py` |
+| **Deals without fake offers** | A dish is a deal when its price is clearly below the median for the same dish and size in the city. No total changes | `services/deals.py`, `test_deals.py` |
+| **Search everything** | Ctrl+K finds food, pages and help | `components/search.tsx` |
+
+### Little wonders
+
+| Feature | How it works | Code and tests |
+|---|---|---|
+| **Rub the lamp** | Rub it or press it: one safe dish from an open kitchen, inside your budget, with the reasons. Arithmetic decides, not a model | `services/wish.py`, `test_wish.py` |
+| **Feast planner** | Up to three real baskets for a table, with who can eat what and the cost per person. If nothing fits, it names the lowest total that would | `services/feast.py`, `test_feast.py` |
+| **Safety passport** | "Why is this safe for me?" shows every check of a dish. It relies on the restaurants' labels and is not a medical guarantee. What the data cannot know is marked "Ask", never "Passed" | `services/passport.py`, `test_passport.py` |
+| **Taste story** | Your own orders in one card, to save as an image without private details | `services/taste.py`, `test_taste.py` |
+| **Order together** | One link, everybody adds their own dishes: [group orders](#group-orders) | `services/groups.py`, `test_groups.py` |
+
+### After the order, and your account
+
+| Feature | How it works | Code and tests |
+|---|---|---|
+| **Live tracking** | A street scene and five steps that move by themselves. Several orders: the newest has the scene, the others one line each | `test_order_events_stream` |
+| **Bell, favourites, order again** | Built from your own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes | `test_notifications.py`, `test_favourites.py`, `test_reorder.py`, `test_home.py` |
+| **Guest visit** | City, diet and allergies are enough. No email | `test_guest.py` |
+| **City choice** | The list has the cities of India by state. Six have kitchens in the dataset; for any other it says so and offers those six | `components/city-field.tsx` |
+| **Forgotten password** | Signup shows a one-time recovery code, and `/reset` takes it. No email is sent | `test_reset.py` |
+| **Connected apps** | The Profile page makes tokens, shows who can use the account and revokes them | `test_auth.py`, `test_oauth.py` |
+| **Help** | What can be done about a real order. It says that no human support exists | `components/help.tsx` |
+
+### Proof that anybody can open
+
+- **[`/try-to-break-it`](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it):** seven fixed attacks on the running server, each with a new
+  test user, and the server's own answers. No login, and rate limited (`test_attacks.py`)
+- **[`/evals`](https://twiggy-genie-nu-ivory.vercel.app/evals):** the saved eval results, with every case of the final run and of the baseline
+
+### The design
+
+One set of colours, fonts and drawings in light and dark, for phones, tablets and wide screens. Movement uses only
+`transform` and `opacity`, stops off screen, never delays a click and is off for people who ask their system for less motion.
+
+## MCP server
+
+Address: `https://twiggy-genie-sg-uyxx.onrender.com/mcp`, Streamable HTTP, with a bearer token or OAuth.
+
+```mermaid
+sequenceDiagram
+    participant A as Your assistant
+    participant S as /mcp
+    actor U as You
+    A->>S: search_restaurants, get_menu
+    A->>S: add_to_cart
+    A->>S: preview_order
+    S-->>A: bill and confirmation_id
+    A->>U: shows the bill
+    U->>A: yes
+    A->>S: place_order(confirmation_id)
+    alt above ₹2,000 or the usual budget
+        S-->>A: nothing ordered, a second id
+        A->>U: asks once more
+    else
+        S-->>A: order placed
+    end
+    A->>S: track_order
 ```
 
-Open http://localhost:3000. The app expects the backend on port 8000; other settings are in
-[frontend/.env.example](frontend/.env.example).
+### The 8 tools
 
-**3. Optional settings in `.env`**
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Finds open restaurants in the user's city, with ETA and up to 3 matching dishes that are safe for the user |
+| `get_menu` | One restaurant's dishes, with allergens, `safe_for_you` and the reasons for a block |
+| `add_to_cart` | Adds a dish, or sets its exact quantity (0 removes it). Can add an allergy or a spending limit, never remove an allergy |
+| `view_cart` | Items, total, ETA and warnings |
+| `preview_order` | Checks everything and returns the bill with a `confirmation_id`. Does not order |
+| `place_order` | Orders with that id, once. Above ₹2,000 or the usual budget it first returns a second id and orders nothing |
+| `track_order` | Status, timeline and ETA of one order, or of the latest |
+| `cancel_order` | Cancels while the order is PLACED or ACCEPTED |
 
-- **Genie chat:** set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` for any OpenAI-compatible provider whose
-  model supports tool calling. The evals used `gemini-3.5-flash-lite`.
-- **Postgres:** put a connection string in `DATABASE_URL` instead, for example from Neon.
+All have typed input and output schemas ([mcp_server.py](backend/app/mcp_server.py)). Refusals come back as tool
+errors with `code`, `message` and `suggestion`. No tool accepts a delivery address or an override. Every input is
+listed in [SPEC section 5](docs/SPEC.md).
 
-Restart the backend after a change.
-
-**4. Tests**
-
-```bash
-cd backend
-uv run python -m pytest -q
-uv run ruff check .
-cd ../frontend
-npm run lint
-npm run typecheck
-npm run build
-```
-
-The tests need no key and no database server. If Windows Smart App Control blocks `uv run ruff`, use
-`uv run python -m ruff check .`.
-
-## Get a test token
+### Get a test token
 
 `POST /api/eval/token` makes a new user who can order at once, and returns a bearer token for `/mcp` and `/api`.
 No login is needed. Only `diet` is required. Without them, `city` is Bengaluru, `allergens` is empty and there is no
@@ -143,7 +260,7 @@ $token
 ```
 
 The answer is `{"token":"tg_..."}`. The token is valid for 7 days. To use your own account instead of a test
-user, create a token on the **Connect** page of the web app.
+user, create one under **Connected apps** on the **Profile** page of the web app.
 
 **List the tools without any client**
 
@@ -155,7 +272,7 @@ curl -s -X POST https://twiggy-genie-sg-uyxx.onrender.com/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-## Connect an MCP client
+### Connect an MCP client
 
 Every client needs the server address `https://twiggy-genie-sg-uyxx.onrender.com/mcp` and the header
 `Authorization: Bearer YOUR_TOKEN`. For a local server use `http://127.0.0.1:8000/mcp`.
@@ -192,7 +309,7 @@ Put this in `.cursor/mcp.json` in your project, or in `~/.cursor/mcp.json` for a
 
 When OAuth is on (see the settings `PUBLIC_URL` and `WEB_URL` in `.env.example`), no token is needed. Add a custom
 connector with the address above, choose **OAuth** with automatic registration, then log in on our page and choose
-Allow. The **Connect** page has the steps for Claude, ChatGPT and Cursor, and a Disconnect button for each app.
+Allow. **Connected apps** on the **Profile** page has the steps for Claude, ChatGPT and Cursor, and a Disconnect button for each app.
 
 **Claude Desktop, with a custom connector and a token**
 
@@ -227,22 +344,43 @@ Keep `Authorization:${AUTH_HEADER}` without a space. Then quit Claude Desktop co
 the arguments above. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
 their documentation.
 
-## The 8 MCP tools
+## Group orders
 
-| Tool | What it does |
+One person chooses a restaurant under **Together** and sends a link. Friends open it without an account, give a
+name, diet and allergies, and add their own dishes. Everybody sees live who added what and each share.
+
+| The host | A friend, on a phone |
 |---|---|
-| `search_restaurants` | Finds open restaurants in the user's city, with ETA and up to 3 matching dishes that are safe for the user |
-| `get_menu` | One restaurant's dishes, with allergens, `safe_for_you` and the reasons for a block |
-| `add_to_cart` | Adds a dish, or sets its exact quantity (0 removes it). Can add an allergy or a spending limit, never remove an allergy |
-| `view_cart` | Items, total, ETA and warnings |
-| `preview_order` | Checks everything and returns the bill with a `confirmation_id`. Does not order |
-| `place_order` | Orders with that id, once. Above ₹2,000 or the usual budget it first returns a second id and orders nothing |
-| `track_order` | Status, timeline and ETA of one order, or of the latest |
-| `cancel_order` | Cancels while the order is PLACED or ACCEPTED |
+| ![The host's page with the menu, the link to share and the dishes of three people](docs/images/group-host.png) | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
 
-All have typed input and output schemas ([mcp_server.py](backend/app/mcp_server.py)). Refusals come back as tool
-errors with `code`, `message` and `suggestion`. No tool accepts a delivery address or an override. Every input is
-listed in [SPEC section 5](docs/SPEC.md).
+- **Two safety checks per dish:** the friend's own diet and allergies, and the host's allergies. Both run when the
+  dish is added, at the bill and when the order is placed
+- **Only the host can see the bill and order,** with the same one-time id, and the same second yes above ₹2,000 or
+  the usual budget. If anybody changes a dish after the bill, that bill is worthless
+- **The link** holds 256 random bits, works for 5 minutes to 6 hours, and can be stopped at once. The server keeps
+  only its hash
+- **Friends never see** the address, the order id or why somebody else's dish was refused
+
+In `backend/`:
+
+```powershell
+uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/test_group_live.py
+```
+
+```mermaid
+sequenceDiagram
+    actor H as Host
+    participant S as Server
+    actor F as Friend
+    H->>S: start a group for one restaurant
+    S-->>H: link
+    H->>F: sends the link
+    F->>S: name, diet, allergies, dishes
+    S->>S: friend's rules and host's allergies
+    S-->>H: live: who added what, each share
+    H->>S: bill, then yes
+    S-->>F: live: ordered
+```
 
 ## Requirements and proof
 
@@ -265,7 +403,7 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 De
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
 | Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Not on the deployed site when that was checked. [How it works](#group-orders) |
 
-## Every dish against every diet and allergy
+### Every dish against every diet and allergy
 
 `tests/test_full_sweep.py` checks all 3,000 dishes against 5 diets (vegan included), without an allergy and with 65 spellings of one:
 **990,000 checks, 0 unsafe dishes accepted, 0 safe dishes refused**. It also tries 8,922 unsafe adds on the real
@@ -275,7 +413,7 @@ cart, and all are refused. What is unsafe comes from the raw dataset file, not f
 uv run python -m pytest -q -s tests/test_full_sweep.py
 ```
 
-## Ordering tasks through MCP
+### Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
 traps, restaurants with injected descriptions and a closed one. In `backend/`:
@@ -286,34 +424,6 @@ uv run python -m scripts.ordering_tasks https://your-server        # judged by w
 ```
 
 The second creates one eval user per task on that server and places small simulated orders.
-
-## Web app extras
-
-- **Deals without fake offers:** a dish is a deal when its menu price is clearly below the median of the same dish and size in the same city.
-  Only safe dishes from open restaurants are shown, and no total changes (`test_deals.py`).
-- **Home, favourites, bell, order again:** built from the user's own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes
-  (`test_home.py`, `test_favourites.py`, `test_notifications.py`, `test_reorder.py`).
-- **Help and search:** `/help` shows what can be done about a real order, and says that no human support exists. Ctrl+K searches food, pages and help.
-- **Rub the lamp:** Home grants one safe dish inside your budget and says why it was chosen. Code decides, not a model (`test_wish.py`).
-- **Feast planner:** on Explore, up to three real baskets for a table, with who can eat what and the cost per person.
-  If nothing fits, it says so and names the lowest total that would (`test_feast.py`).
-- **Safety passport:** "Why is this safe for me?" shows every check of a dish. It relies on the restaurants' labels and is
-  not a medical guarantee, and what the data cannot know is marked "Ask" and never "Passed" (`test_passport.py`).
-- **Taste story:** your own orders in one card, to save as an image without any private details (`test_taste.py`).
-- **Order by hand:** Explore lists every restaurant and dish of your city, with search as you type, filters and pages.
-  A dish that breaks your diet or allergies is locked with the reason, and a closed restaurant can only be looked at.
-  It is the same cart, confirmation and second question as with Genie (`test_explore.py`, `test_hand_order.py`).
-
-  ![A restaurant's menu in groups, with a dish in the cart and the cart bar at the bottom](docs/images/explore.png)
-- **Voice:** speak in English or Hindi and hear the answers, where the browser supports it. What was heard
-  is a draft to correct and send, and a spoken yes meets the same confirmation check as a typed one. Test
-  it with [docs/voice-checklist.md](docs/voice-checklist.md)
-- **Forgotten password:** signup shows a one-time recovery code, and `/reset` takes it to set a new password.
-  No email is sent. A logged-in user can make a new code in the profile
-- **Ideas:** dishes for the hour in India and the weather (Open-Meteo), within the user's diet and allergies
-- **`/try-to-break-it`:** seven fixed attacks on the running server, each with a new test user, and the
-  server's own answers. No login, and rate limited
-- **`/evals`:** the saved eval results, with every case of the final run and of the baseline
 
 ## Evals
 
@@ -417,31 +527,108 @@ Failures:
 - `39`, Delhi, "make it two": the order is what was asked for (quantity 1, not 2)
 <!-- evals:baseline:end -->
 
-## Group orders
+## Run it on your computer
 
-One person chooses a restaurant under **Together** and sends a link. Friends open it without an account, give a
-name, diet and allergies, and add their own dishes. Everybody sees live who added what and each share.
+You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings
+Python 3.12) and [Node.js](https://nodejs.org) 20.19 or newer. No database server and no key are needed: these
+steps use a local SQLite file. Without an AI key everything runs except the chat with Genie.
 
-| The host | A friend, on a phone |
-|---|---|
-| ![The host's page with the menu, the link to share and the dishes of three people](docs/images/group-host.png) | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
-
-- **Two safety checks per dish:** the friend's own diet and allergies, and the host's allergies. Both run when the
-  dish is added, at the bill and when the order is placed
-- **Only the host can see the bill and order,** with the same one-time id, and the same second yes above ₹2,000 or
-  the usual budget. If anybody changes a dish after the bill, that bill is worthless
-- **The link** holds 256 random bits, works for 5 minutes to 6 hours, and can be stopped at once. The server keeps
-  only its hash
-- **Friends never see** the address, the order id or why somebody else's dish was refused
-
-In `backend/`:
+**1. Backend, on Windows (PowerShell)**
 
 ```powershell
-uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/test_group_live.py
+git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
+cd TwiggyGenie
+(Get-Content .env.example) -replace '^DATABASE_URL=$', 'DATABASE_URL=sqlite:///./local.db' | Set-Content .env
+cd backend
+uv sync
+uv run python -m scripts.release
+uv run python -m uvicorn app.main:app --port 8000
 ```
+
+If Windows says that an application control policy blocked `python.exe`, Smart App Control does not trust the
+Python that uv downloaded. Install Python 3.12 from [python.org](https://www.python.org/downloads/windows/), then
+run this in `backend` and go on from `uv sync`:
+
+```powershell
+uv venv --clear --python "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+```
+
+**1. Backend, on a Mac (Terminal)**
+
+```bash
+git clone https://github.com/Shivam01Sharma/TwiggyGenie.git
+cd TwiggyGenie
+sed 's|^DATABASE_URL=$|DATABASE_URL=sqlite:///./local.db|' .env.example > .env
+cd backend
+uv sync
+uv run python -m scripts.release
+uv run python -m uvicorn app.main:app --port 8000
+```
+
+`scripts.release` creates the tables and loads the 120 restaurants and 3,000 dishes. Check the server:
+http://127.0.0.1:8000/healthz answers `{"status":"ok","database":"ok"}`.
+
+**2. Web app, on both, in a second terminal in the `TwiggyGenie` folder**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The app expects the backend on port 8000; other settings are in
+[frontend/.env.example](frontend/.env.example).
+
+**3. Optional settings in `.env`**
+
+- **Genie chat:** set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` for any OpenAI-compatible provider whose
+  model supports tool calling. The evals used `gemini-3.5-flash-lite`.
+- **Postgres:** put a connection string in `DATABASE_URL` instead, for example from Neon.
+
+Restart the backend after a change.
+
+**4. Tests**
+
+```bash
+cd backend
+uv run python -m pytest -q
+uv run ruff check .
+cd ../frontend
+npm run lint
+npm run typecheck
+npm run build
+```
+
+The tests need no key and no database server. If Windows Smart App Control blocks `uv run ruff`, use
+`uv run python -m ruff check .`.
+
+**5. Put it online**
+
+[render.yaml](render.yaml) describes the backend for Render, which runs `scripts.release` through the [Dockerfile](Dockerfile).
+The web app needs `BACKEND_URL` and runs on any Next.js host. All settings are explained in [.env.example](.env.example) and
+[frontend/.env.example](frontend/.env.example).
+
+## Project map
+
+```text
+backend/app/services/   all rules: catalog, cart, guardrails, orders, groups, lamp, feast, deals ...
+backend/app/routes/     REST for the web app
+backend/app/mcp_server.py   the 8 MCP tools
+backend/app/agent/      Genie: the loop, reading a yes or an allergy, the prompt
+backend/tests/          tests, with SQLite and a scripted model
+frontend/app/           pages: Home, Explore, Restaurant, Genie, Checkout, Orders, Deals, Together, Profile ...
+frontend/components/    cards, bill, tracking scene, lamp, drawings
+evals/                  the eval runner, its cases and saved results
+data/                   the dataset
+docs/                   contract, walkthrough, demo and pictures
+```
+
+**Built with:** Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, the official MCP SDK, Next.js, React, TypeScript, Tailwind,
+Postgres on Neon.
 
 ## Honest limitations
 
+- **Six cities:** the dataset has restaurants in Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune only
 - **Group orders:** friends pay the host outside the app; it only shows the shares. A friend's allergies are what
   they typed, and nobody checks who holds the link. There is no MCP tool for it, and Genie does not know about it
 - **Not tested:** a real microphone, a screen reader, a real phone, Firefox and Safari, a real backup AI model, the
@@ -463,3 +650,8 @@ uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/
 - **`/api/eval/token` is open and unlimited** on purpose, for tests. Anyone can make test users
 - **A connected app chooses its own name.** The approval page therefore also shows where the app returns to
 - **No email is sent.** Who loses both the password and the recovery code cannot get back in
+
+## Credits
+
+City names: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), shortened and with today's
+spellings. Weather: [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
