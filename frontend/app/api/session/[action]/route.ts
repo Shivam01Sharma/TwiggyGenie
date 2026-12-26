@@ -8,7 +8,10 @@ import {
   visitorHeaders,
 } from "@/lib/server";
 
-/** Signs in, up or out, or starts a guest visit. The token goes into an httpOnly cookie and never into the response. */
+/**
+ * Signs in, up or out or starts a guest visit. The token goes into an httpOnly
+ * cookie and never into the response. A new recovery code does, because the user must save it.
+ */
 export async function POST(request: Request, ctx: RouteContext<"/api/session/[action]">) {
   const { action } = await ctx.params;
   if (isForeign(request)) return Response.json(FORBIDDEN, { status: 403 });
@@ -46,5 +49,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[ac
     path: "/",
     expires: new Date(body.expires_at),
   });
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, recovery_code: body.recovery_code });
 }

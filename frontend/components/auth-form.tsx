@@ -6,10 +6,12 @@ import { errorOf, request, restartAt } from "@/lib/api";
 import type { ApiError } from "@/lib/types";
 import { useSlow } from "@/lib/motion";
 import { Bowl, Problem } from "./bits";
+import { SaveCode } from "./recovery";
 
 export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const signup = mode === "signup";
   const slow = useSlow(busy, 4000);
 
@@ -20,7 +22,7 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
     setBusy(true);
     setError(null);
     try {
-      await request(`/api/session/${mode}`, {
+      const response = await request(`/api/session/${mode}`, {
         method: "POST",
         json: {
           email: data.get("email"),
@@ -28,13 +30,16 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
           ...(name && { name }),
         },
       });
-      restartAt("/");
+      const { recovery_code } = await response.json();
+      if (recovery_code) setCode(recovery_code);
+      else restartAt("/");
     } catch (caught) {
       setError(errorOf(caught));
       setBusy(false);
     }
   }
 
+  if (code) return <SaveCode code={code} title="Your account is ready" />;
   return (
     <form onSubmit={submit} className="grid gap-4">
       <h1 className="text-3xl">{signup ? "Create your account" : "Welcome back"}</h1>

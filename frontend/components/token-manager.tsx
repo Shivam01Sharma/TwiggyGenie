@@ -6,7 +6,7 @@ import { day } from "@/lib/format";
 import type { ApiError, TokenInfo } from "@/lib/types";
 import { Problem } from "./bits";
 
-function Copy({ text, what }: { text: string; what: string }) {
+export function Copy({ text, what }: { text: string; what: string }) {
   const [state, setState] = useState("Copy");
   return (
     <button
