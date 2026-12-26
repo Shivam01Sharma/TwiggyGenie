@@ -20,7 +20,17 @@ import {
   saveChat,
 } from "@/lib/chat-state";
 import { isFinal, toolInputs, toolSummary } from "@/lib/format";
-import type { ApiError, Cart, FoundDish, Order, Placed, Preview, Reordered } from "@/lib/types";
+import type {
+  ApiError,
+  Cart,
+  FeastPlan,
+  FoundDish,
+  Order,
+  Placed,
+  Preview,
+  Reordered,
+  Table,
+} from "@/lib/types";
 
 type Genie = {
   chat: ChatState;
@@ -40,6 +50,7 @@ type Genie = {
   cancelOrder: (id: string) => Promise<void>;
   /** Puts an old order into the cart. Throws CART_NOT_EMPTY unless `replace` is set. */
   reorder: (id: string, replace: boolean) => Promise<Reordered>;
+  addFeast: (table: Table, plan: FeastPlan, replace: boolean) => Promise<void>;
   loadOrders: (limit: number) => Promise<Order[]>;
   invalidatePreview: () => void;
   /** Words that wait in the message box of the chat. They are never sent by themselves. */
@@ -276,6 +287,26 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
     }
   }, []);
 
+  /** A planned feast into the cart. Throws CART_NOT_EMPTY until `replace` is a yes. */
+  const addFeast = useCallback(async (table: Table, plan: FeastPlan, replace: boolean) => {
+    setCartBusy(true);
+    try {
+      setCart(
+        await call<Cart>("feasts/cart", "POST", {
+          ...table,
+          restaurant_id: plan.restaurant.id,
+          items: plan.lines.map((line) => ({ dish_id: line.dish.id, quantity: line.quantity })),
+          total: plan.total,
+          replace_cart: replace,
+        }),
+      );
+      setCartError(null);
+      dispatch({ type: "stale" });
+    } finally {
+      setCartBusy(false);
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       chat,
@@ -292,6 +323,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       placeOrder,
       cancelOrder,
       reorder,
+      addFeast,
       loadOrders,
       invalidatePreview,
       prepared,
@@ -312,6 +344,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       placeOrder,
       cancelOrder,
       reorder,
+      addFeast,
       loadOrders,
       invalidatePreview,
       prepared,

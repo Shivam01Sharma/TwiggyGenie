@@ -284,6 +284,40 @@ export type Wish = {
   cheapest: number | null;
   warnings: Notice[];
 };
+/** The people a feast is for. The user is one of them. */
+export type Table = {
+  people: number;
+  budget: number;
+  vegetarian: number;
+  allergens: string[];
+  allergic: number;
+};
+export type FeastPlan = {
+  restaurant: DealDish["restaurant"];
+  tags: ("best_rated" | "lowest_total" | "fastest")[];
+  lines: {
+    dish: MenuDish;
+    quantity: number;
+    for_allergic: number;
+    for_vegetarian: number;
+    for_anyone: number;
+    vegetarian_ok: boolean;
+    allergy_ok: boolean;
+  }[];
+  total: number;
+  per_person: number;
+  rating: number;
+  eta_minutes: number;
+};
+/** `lowest_total` helps when nothing fits; null when no open kitchen can serve everybody. */
+export type Feast = {
+  city: string;
+  plans: FeastPlan[];
+  lowest_total: number | null;
+  your_diet: string | null;
+  your_allergens: string[];
+  warnings: Notice[];
+};
 export type Deals = {
   city: string;
   how: string;

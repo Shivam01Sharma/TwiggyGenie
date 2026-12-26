@@ -23,6 +23,7 @@ const ALLOWED = [
   /^POST orders\/[\w-]+\/reorder$/,
   /^GET explore\/(restaurants|dishes)$/,
   /^GET wish$/,
+  /^POST feasts(\/cart)?$/,
   /^GET favourites\/ids$/,
   /^(PUT|DELETE) favourites\/(dishes|restaurants)\/[\w-]+$/,
   /^GET notifications$/,

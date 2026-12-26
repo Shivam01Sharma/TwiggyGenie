@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Notices } from "@/components/bits";
 import { DishGrid } from "@/components/dish-grid";
+import { FeastPlanner } from "@/components/feast";
 import { ExploreShell } from "@/components/explore-shell";
 import { EmptyState, PageHead } from "@/components/page";
 import { PageLinks } from "@/components/page-links";
@@ -38,6 +39,7 @@ export default async function Explore({ searchParams }: PageProps<"/explore">) {
         title={`Explore ${found.city}`}
         intro="Every restaurant and every dish in your city. Order by hand, or let Genie choose."
       />
+      <FeastPlanner opened={asked.feast === "1"} />
       <ExploreShell filters={filters} counts={found.counts} cuisines={found.available_cuisines}>
         <Notices list={found.warnings} />
         {fixed.length > 0 && <p>Showing results for “{fixed.join(" ")}”.</p>}
