@@ -73,7 +73,10 @@ function PassportDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (shown) dialog.current?.showModal();
+    if (!shown) return;
+    dialog.current?.showModal();
+    // Not the button at the end: a long card would open scrolled down to it.
+    dialog.current?.querySelector("h2")?.focus();
   }, [shown]);
   return (
     <dialog
@@ -86,7 +89,7 @@ function PassportDialog({
       {shown && (
         <>
           <div className="bg-[#1b4d37] px-6 py-4 text-[#fffdf8]">
-            <h2 id="passport-title" className="text-2xl">
+            <h2 id="passport-title" tabIndex={-1} className="text-2xl outline-none">
               Safety passport
             </h2>
             {"checks" in shown && (
@@ -97,7 +100,7 @@ function PassportDialog({
           </div>
           <div className="grid gap-4 p-6 pt-4">
             {"checks" in shown ? <Checks passport={shown} /> : <Problem error={shown} />}
-            <button className="btn btn-main" autoFocus onClick={() => dialog.current?.close()}>
+            <button className="btn btn-main" onClick={() => dialog.current?.close()}>
               Close
             </button>
           </div>
