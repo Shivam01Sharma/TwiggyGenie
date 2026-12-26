@@ -128,6 +128,203 @@
   }
 }
 
+/* --- Icons: each has its own small movement, once per visit of the pointer or the focus --- */
+[class^="i-"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.i-puff {
+  opacity: 0;
+}
+.lively:focus-visible {
+  .i-puff,
+  .i-steam {
+    animation: i-steam 0.8s ease-out 2;
+  }
+  .i-steam + .i-steam {
+    animation-delay: 0.25s;
+  }
+  .i-door {
+    animation: i-door 0.6s ease-in-out;
+  }
+  .i-needle {
+    animation: i-needle 0.9s ease-in-out;
+  }
+  .i-tag {
+    animation: i-swing 0.9s ease-in-out;
+  }
+  .i-scooter {
+    animation: i-roll 0.9s ease-in-out;
+  }
+  .i-wheel {
+    animation: i-spin 0.45s linear 2;
+  }
+  .i-left {
+    animation: i-meet-left 0.6s ease-in-out;
+  }
+  .i-right {
+    animation: i-meet-right 0.6s ease-in-out;
+  }
+  .i-basket {
+    animation: i-hop 0.5s ease-out;
+  }
+  .i-nod {
+    animation: i-nod 0.6s ease-in-out;
+  }
+  .i-turn {
+    animation: i-spin 0.6s ease-in-out;
+  }
+  .i-plug {
+    animation: i-plug 0.6s ease-in-out;
+  }
+  .i-arrow {
+    animation: i-arrow 0.6s ease-in-out;
+  }
+}
+/* Only for a real pointer: after a tap, :hover would stay. */
+@media (hover: hover) {
+  .lively:hover {
+    .i-puff,
+    .i-steam {
+      animation: i-steam 0.8s ease-out 2;
+    }
+    .i-steam + .i-steam {
+      animation-delay: 0.25s;
+    }
+    .i-door {
+      animation: i-door 0.6s ease-in-out;
+    }
+    .i-needle {
+      animation: i-needle 0.9s ease-in-out;
+    }
+    .i-tag {
+      animation: i-swing 0.9s ease-in-out;
+    }
+    .i-scooter {
+      animation: i-roll 0.9s ease-in-out;
+    }
+    .i-wheel {
+      animation: i-spin 0.45s linear 2;
+    }
+    .i-left {
+      animation: i-meet-left 0.6s ease-in-out;
+    }
+    .i-right {
+      animation: i-meet-right 0.6s ease-in-out;
+    }
+    .i-basket {
+      animation: i-hop 0.5s ease-out;
+    }
+    .i-nod {
+      animation: i-nod 0.6s ease-in-out;
+    }
+    .i-turn {
+      animation: i-spin 0.6s ease-in-out;
+    }
+    .i-plug {
+      animation: i-plug 0.6s ease-in-out;
+    }
+    .i-arrow {
+      animation: i-arrow 0.6s ease-in-out;
+    }
+  }
+}
+.i-tag {
+  transform-origin: 18% 18%;
+}
+.i-basket {
+  transform-origin: 50% 100%;
+}
+.i-door {
+  transform-origin: 0 50%;
+}
+@keyframes i-steam {
+  from {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+}
+@keyframes i-door {
+  50% {
+    transform: scaleX(0.35);
+  }
+}
+@keyframes i-needle {
+  35% {
+    transform: rotate(150deg);
+  }
+  70% {
+    transform: rotate(-25deg);
+  }
+}
+@keyframes i-swing {
+  25% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes i-roll {
+  30% {
+    transform: translateX(-2px) rotate(-5deg);
+  }
+  65% {
+    transform: translateX(3px);
+  }
+}
+@keyframes i-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes i-meet-left {
+  50% {
+    transform: translateX(1.5px) rotate(4deg);
+  }
+}
+@keyframes i-meet-right {
+  50% {
+    transform: translateX(-1.5px) rotate(-4deg);
+  }
+}
+@keyframes i-hop {
+  35% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+  70% {
+    transform: translateY(0) scaleY(0.92);
+  }
+}
+@keyframes i-nod {
+  50% {
+    transform: translateY(1.5px) scale(0.94);
+  }
+}
+@keyframes i-plug {
+  40% {
+    transform: translateY(-2.5px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}
+@keyframes i-arrow {
+  50% {
+    transform: translateX(3px);
+  }
+}
+
 /* --- Dish cards --- */
 .deal {
   animation: deal 0.62s ease-out backwards;

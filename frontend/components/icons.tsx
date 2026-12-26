@@ -1,0 +1,114 @@
+/**
+ * The app's icons, drawn by hand on a 24 by 24 grid: one line width, round ends, one filled
+ * accent. The part with a class of its own moves while its link or button (.lively) is hovered or
+ * has the keyboard focus; see motion.css.
+ */
+const ICONS = {
+  home: (
+    <>
+      <path className="i-puff" d="M17.300 4.200c-1-.9.900-1.500 0-2.700" />
+      <path d="M3 11.600 11.300 4q.7-.6 1.400 0L21 11.600M15.800 6.700V5.600h2.700v3.500" />
+      <path d="M5.200 10v8.600q0 1.500 1.500 1.500h10.600q1.500 0 1.500-1.500V10" />
+      <path className="i-door" d="M9.900 20v-4.700q0-1.200 1.200-1.200h1.800q1.200 0 1.200 1.200V20" />
+    </>
+  ),
+  explore: (
+    <>
+      <circle cx="12" cy="12" r="8.900" />
+      <path
+        className="i-needle"
+        fill="currentColor"
+        d="m15.900 8.100-2.300 5.500-5.500 2.300 2.300-5.500Z"
+      />
+    </>
+  ),
+  genie: (
+    <>
+      <path className="i-steam" d="M11.300 8.200C9 6.600 13.300 5 11.300 2.300" />
+      <path className="i-steam" d="M15 7.600c-1.600-1.300 1.300-2.500 0-4.400" />
+      <path d="M5.900 11.800h10.300c1.900 0 2.900-1.300 5.300-1.500-.8 3.700-3.700 6.800-7.900 7.100H10c-2.500-.2-4-2.500-4.100-5.600Z" />
+      <path d="M6 12.500c-3.600-1-4.700 3.300.9 3.300M9.700 20.800h5M12.200 17.500v3.200M9.300 11.700q2.700-3.600 5.300 0" />
+    </>
+  ),
+  deals: (
+    <g className="i-tag">
+      <path d="M4 12.300V5.600Q4 4 5.600 4h6.700q.8 0 1.400.6l6.200 6.200q1.200 1.200 0 2.400l-6.700 6.700q-1.200 1.200-2.400 0l-6.200-6.200q-.6-.6-.6-1.400Z" />
+      <circle cx="8.300" cy="8.300" r="1.300" fill="currentColor" />
+      <path d="m11.200 14.700 3.500-3.500" />
+    </g>
+  ),
+  orders: (
+    <g className="i-scooter">
+      <path d="M2.800 14.800c.3-2.500 2-3.700 4.400-3.700h2.900v2.300q0 1.400 1.400 1.400h2.200c.3-2.600 1.500-4 3.400-4.600L15.700 5h-2.400M17.100 10.200l1.300 2.800" />
+      <path d="M3.300 7.300h5.400v3.800H3.300ZM9 17.300h6.300" />
+      <g className="i-wheel">
+        <circle cx="6.300" cy="17.300" r="2.500" />
+        <path d="M6.300 15.900v1.400" />
+      </g>
+      <g className="i-wheel">
+        <circle cx="18" cy="17.300" r="2.500" />
+        <path d="M18 15.900v1.400" />
+      </g>
+    </g>
+  ),
+  together: (
+    <>
+      <g className="i-left">
+        <circle cx="8" cy="8.300" r="3" />
+        <path d="M2.500 19.300c0-3.800 2.200-6 5.500-6 1.700 0 3 .6 4 1.600" />
+      </g>
+      <g className="i-right">
+        <circle cx="16.300" cy="9.300" r="2.600" />
+        <path d="M11.300 19.600c0-3.300 2-5.300 5-5.300s5 2 5 5.300" />
+      </g>
+    </>
+  ),
+  cart: (
+    <g className="i-basket">
+      <path d="M3.200 9.600h17.600l-1.600 8.500q-.4 1.900-2.300 1.900H7.100q-1.900 0-2.300-1.900Z" />
+      <path d="m7.300 9.400 3-5.400M16.700 9.400l-3-5.400M9.500 13v3.400M14.500 13v3.400" />
+    </g>
+  ),
+  person: (
+    <g className="i-nod">
+      <circle cx="12" cy="8.200" r="3.900" />
+      <path d="M4.500 20.200c.4-4.300 3.300-6.500 7.500-6.500s7.100 2.200 7.500 6.500" />
+    </g>
+  ),
+  theme: (
+    <g className="i-turn">
+      <circle cx="12" cy="12" r="8.500" />
+      <path fill="currentColor" d="M12 3.500a8.500 8.500 0 0 1 0 17Z" />
+    </g>
+  ),
+  apps: (
+    <>
+      <path className="i-plug" d="M8.700 3v4M15.300 3v4M6 7.200h12v3.500c0 3.400-2.300 5.500-6 5.500s-6-2.100-6-5.500Z" />
+      <path d="M12 16.400V21" />
+    </>
+  ),
+  leave: (
+    <>
+      <path d="M13.500 4H6.800Q5 4 5 5.800v12.400Q5 20 6.800 20h6.700" />
+      <path className="i-arrow" d="M10.300 12H21m-3.700-3.900L21 12l-3.700 3.900" />
+    </>
+  ),
+};
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className = "size-6" }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`shrink-0 overflow-visible ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
