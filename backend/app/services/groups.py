@@ -4,6 +4,7 @@ Dishes are in group_items.py, ordering is in group_checkout.py.
 """
 
 import secrets
+from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -15,13 +16,14 @@ from sqlalchemy.orm import Session
 
 from app.db import utcnow
 from app.errors import AppError
-from app.models import Cart, GroupMember, GroupOrder, Profile, Restaurant
-from app.schemas_commerce import WarningOut
+from app.models import Cart, Dish, GroupItem, GroupMember, GroupOrder, Profile, Restaurant
+from app.schemas_commerce import ReasonOut, WarningOut
 from app.schemas_groups import (
     FriendJoined,
     FriendRulesIn,
     GroupCreated,
     GroupIn,
+    GroupItemOut,
     GroupOut,
     GroupSummary,
     JoinIn,
@@ -43,7 +45,7 @@ from app.services.common import (
     rule_warnings,
     unverified_warnings,
 )
-from app.services.guardrails import Rules, check_open, enforce_each
+from app.services.guardrails import Rules, check_dish, check_open, dish_allergens, enforce_each
 
 LIST_LIMIT = 20
 MAX_FRIENDS = 20
@@ -58,6 +60,7 @@ class GroupState:
     profile: Profile  # the host's
     restaurant: Restaurant
     members: list[GroupMember]  # the host first
+    lines: dict[str, list[tuple[GroupItem, Dish]]]  # by member id
 
     @property
     def host(self) -> GroupMember:
@@ -66,6 +69,15 @@ class GroupState:
 
 def load_state(db: Session, group: GroupOrder) -> GroupState:
     fresh = {"populate_existing": True}
+    lines = defaultdict(list)
+    for item, dish in db.execute(
+        select(GroupItem, Dish)
+        .join(Dish, Dish.id == GroupItem.dish_id)
+        .where(GroupItem.group_id == group.id)
+        .order_by(GroupItem.dish_id)
+        .execution_options(**fresh)
+    ):
+        lines[item.member_id].append((item, dish))
     return GroupState(
         group=group,
         profile=get_profile(db, group.host_id),
@@ -78,6 +90,7 @@ def load_state(db: Session, group: GroupOrder) -> GroupState:
                 .execution_options(**fresh)
             )
         ),
+        lines=lines,
     )
 
 
@@ -94,13 +107,19 @@ def view(db: Session, group: GroupOrder, viewer_id: str) -> GroupOut:
         link_status=link_status(group),
         link_expires_at=group.link_expires_at,
         members=[
-            MemberOut(id=m.id, name=m.name, is_host=m.is_host, is_you=m.id == viewer_id)
+            MemberOut(
+                id=m.id,
+                name=m.name,
+                is_host=m.is_host,
+                is_you=m.id == viewer.id,
+                items=[_item_out(state, m, viewer, item, dish) for item, dish in state.lines[m.id]],
+            )
             for m in state.members
         ],
         your_rules=(
             None if viewer.is_host else RulesOut(diet=viewer.diet, allergens=viewer.allergens)
         ),
-        warnings=_warnings(state, viewer),
+        warnings=warnings_for(state, viewer),
     )
 
 
@@ -110,7 +129,40 @@ def own_rules(state: GroupState, member: GroupMember, who: str | None = None) ->
     return Rules(member.diet, tuple(member.allergens), who)
 
 
-def _warnings(state: GroupState, viewer: GroupMember) -> list[WarningOut]:
+def rules_for(state: GroupState, member: GroupMember, viewer: GroupMember) -> list[Rules]:
+    """What a dish of this member must pass: their own rules, and the host's allergies.
+
+    The host's diet is only about the host's own dishes. Messages are worded for the viewer.
+    """
+    who = None if member.id == viewer.id else member.name
+    rules = [own_rules(state, member, who)]
+    if not member.is_host:
+        host = None if viewer.is_host else state.host.name
+        rules.append(Rules(None, tuple(state.profile.allergens), host))
+    return rules
+
+
+def _item_out(
+    state: GroupState, member: GroupMember, viewer: GroupMember, item: GroupItem, dish: Dish
+) -> GroupItemOut:
+    reasons = [r for rules in rules_for(state, member, viewer) for r in check_dish(rules, dish)]
+    # Why somebody else's dish is blocked is about their health, so other friends are not told.
+    told = viewer.is_host or viewer.id == member.id
+    return GroupItemOut(
+        dish_id=dish.id,
+        name=dish.name,
+        price=dish.price,
+        quantity=item.quantity,
+        line_total=dish.price * item.quantity,
+        veg_type=dish.veg_type,
+        spice_level=dish.spice_level,
+        allergens=dish_allergens(dish),
+        blocked=bool(reasons),
+        blocked_reasons=[ReasonOut(code=r.code, message=r.message) for r in reasons if told],
+    )
+
+
+def warnings_for(state: GroupState, viewer: GroupMember) -> list[WarningOut]:
     warnings = rule_warnings(own_rules(state, viewer))
     if viewer.is_host:  # who orders must know what could not be checked for the others
         for friend in state.members[1:]:
@@ -302,6 +354,11 @@ def remove_member(db: Session, user_id: str, group_id: str, member_id: str) -> G
     if member_id == host.id:
         raise invalid("The host cannot leave the group.", "Close the group order instead.")
     with changing(db, group.id):
+        db.execute(
+            delete(GroupItem).where(
+                GroupItem.group_id == group.id, GroupItem.member_id == member_id
+            )
+        )
         where = (GroupMember.group_id == group.id, GroupMember.id == member_id)
         if not is_id(member_id) or db.execute(delete(GroupMember).where(*where)).rowcount != 1:
             raise not_found("That person", "View the group to see who is in it.")

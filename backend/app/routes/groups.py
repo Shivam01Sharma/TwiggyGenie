@@ -3,18 +3,20 @@
 from fastapi import APIRouter
 
 from app.deps import Auth, Db, RawToken
+from app.schemas_commerce import MenuOut
 from app.schemas_groups import (
     FriendJoined,
     FriendRulesIn,
     GroupCreated,
     GroupIn,
+    GroupItemIn,
     GroupOut,
     GroupSummary,
     JoinIn,
     LinkIn,
     LinkOut,
 )
-from app.services import groups
+from app.services import group_items, groups
 
 router = APIRouter(prefix="/api")
 
@@ -57,6 +59,23 @@ def remove_member(group_id: str, member_id: str, auth: Auth, db: Db) -> GroupOut
     return groups.remove_member(db, auth.user.id, group_id, member_id)
 
 
+@router.get("/groups/{group_id}/menu")
+def host_menu(group_id: str, auth: Auth, db: Db) -> MenuOut:
+    return group_items.menu(db, *groups.host_group(db, auth.user.id, group_id))
+
+
+@router.post("/groups/{group_id}/items")
+def host_adds(group_id: str, body: GroupItemIn, auth: Auth, db: Db) -> GroupOut:
+    return group_items.put_item(db, *groups.host_group(db, auth.user.id, group_id), body)
+
+
+@router.delete("/groups/{group_id}/items/{member_id}/{dish_id}")
+def host_removes(group_id: str, member_id: str, dish_id: str, auth: Auth, db: Db) -> GroupOut:
+    """The host may remove anybody's dish."""
+    group, host = groups.host_group(db, auth.user.id, group_id)
+    return group_items.remove_item(db, group, host, member_id, dish_id)
+
+
 # --- Friends. The bearer token is the link's secret until they join, then their own ---
 
 
@@ -78,3 +97,20 @@ def view_as_friend(token: RawToken, db: Db) -> GroupOut:
 @router.put("/friend/me")
 def change_rules(body: FriendRulesIn, token: RawToken, db: Db) -> GroupOut:
     return groups.change_rules(db, token, body)
+
+
+@router.get("/friend/menu")
+def friend_menu(token: RawToken, db: Db) -> MenuOut:
+    return group_items.menu(db, *groups.friend_group(db, token))
+
+
+@router.post("/friend/items")
+def friend_adds(body: GroupItemIn, token: RawToken, db: Db) -> GroupOut:
+    return group_items.put_item(db, *groups.friend_group(db, token), body)
+
+
+@router.delete("/friend/items/{dish_id}")
+def friend_removes(dish_id: str, token: RawToken, db: Db) -> GroupOut:
+    """Only the friend's own."""
+    group, friend = groups.friend_group(db, token)
+    return group_items.remove_item(db, group, friend, friend.id, dish_id)

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas import Allergens, Clean, Diet
-from app.schemas_commerce import Id, RestaurantOut, StrictIn, WarningOut
+from app.schemas_commerce import Id, Mode, ReasonOut, RestaurantOut, StrictIn, WarningOut
 
 PersonName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40), Clean
@@ -35,6 +35,12 @@ class JoinIn(FriendRulesIn):
     name: PersonName
 
 
+class GroupItemIn(StrictIn):
+    dish_id: Id
+    quantity: int = Field(default=1, ge=0, le=50, description="0 with mode=set removes the dish")
+    mode: Mode = "add"
+
+
 class LinkOut(BaseModel):
     """What the link shows before joining."""
 
@@ -48,11 +54,25 @@ class RulesOut(BaseModel):
     allergens: list[str]
 
 
+class GroupItemOut(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    quantity: int
+    line_total: int
+    veg_type: str
+    spice_level: int
+    allergens: list[str]
+    blocked: bool = Field(description="Breaks somebody's rules, so nothing can be ordered")
+    blocked_reasons: list[ReasonOut] = Field(description="Only for the host and who added it")
+
+
 class MemberOut(BaseModel):
     id: str
     name: str
     is_host: bool
     is_you: bool
+    items: list[GroupItemOut]
 
 
 class GroupOut(BaseModel):

@@ -1,5 +1,7 @@
 """Group orders, driven through the REST API like the web app does."""
 
+import json
+from collections import defaultdict
 from datetime import datetime, timedelta
 
 import pytest
@@ -8,7 +10,7 @@ from sqlalchemy import select, update
 from app.db import get_sessionmaker, utcnow
 from app.models import Cart, GroupOrder, Restaurant
 from app.services.auth import hash_token
-from scripts.seed import seed
+from scripts.seed import DATA_DIR, seed
 
 HOST = {"diet": "nonveg", "allergens": ["peanut"], "city": "Bengaluru"}
 
@@ -17,6 +19,40 @@ HOST = {"diet": "nonveg", "allergens": ["peanut"], "city": "Bengaluru"}
 def dataset():
     with get_sessionmaker()() as session:
         seed(session)
+
+
+def pick(where, restaurant_id=None):
+    """The first raw dish of the kitchen that satisfies `where`."""
+    return next(d for d in MENUS[restaurant_id or KITCHEN] if where(d))
+
+
+def has(label):
+    return lambda d: label in d["allergens"]
+
+
+def plain(d):
+    """Fine for a vegetarian, and without nuts and dairy."""
+    return d["veg_type"] == "veg" and not {"peanut", "tree_nut", "dairy"} & set(d["allergens"])
+
+
+def _kitchen():
+    """An open one in Bengaluru that sells every kind of dish these tests need."""
+    kinds = (has("peanut"), has("dairy"), plain, lambda d: d["veg_type"] == "nonveg" and safe(d))
+    for r in json.loads((DATA_DIR / "restaurants.json").read_text(encoding="utf-8")):
+        if r["city"] == HOST["city"] and r["is_open"]:
+            if all(any(kind(d) for d in MENUS[r["id"]]) for kind in kinds):
+                return r["id"]
+
+
+def safe(d):
+    """Without the host's allergen."""
+    return "peanut" not in d["allergens"]
+
+
+MENUS = defaultdict(list)
+for _dish in json.loads((DATA_DIR / "dishes.json").read_text(encoding="utf-8")):
+    MENUS[_dish["restaurant_id"]].append(_dish)
+KITCHEN = _kitchen()
 
 
 class Http:
@@ -42,7 +78,7 @@ class Host(Http):
         self.city = body["city"]
 
     def start(self, restaurant_id=None, **body):
-        restaurant_id = restaurant_id or self.ok("GET", "restaurants")["restaurants"][0]["id"]
+        restaurant_id = restaurant_id or KITCHEN
         made = self.ok("POST", "groups", {"restaurant_id": restaurant_id, **body})
         self.group, self.link = made["group"], made["link_token"]
         self.path = f"groups/{self.group['id']}"
@@ -50,6 +86,10 @@ class Host(Http):
 
     def view(self):
         return self.ok("GET", self.path)
+
+    def add(self, dish, quantity=1, **more):
+        body = {"dish_id": dish["id"], "quantity": quantity, **more}
+        return self("POST", f"{self.path}/items", body)
 
 
 @pytest.fixture
@@ -188,6 +228,9 @@ class Friend(Http):
     def view(self):
         return self.ok("GET", "friend/group")
 
+    def add(self, dish, quantity=1, **more):
+        return self("POST", "friend/items", {"dish_id": dish["id"], "quantity": quantity, **more})
+
 
 def visit(host, link=None):
     return Http(host.client, link or host.link)("GET", "friend/link")
@@ -322,3 +365,152 @@ def test_a_friends_session_opens_nothing_else(host):
     for token in (friend.token, host.link):
         headers["Authorization"] = f"Bearer {token}"
         assert host.client.post("/mcp", json=mcp, headers=headers).status_code == 401
+
+
+# --- Dishes, and both safety checks ---
+
+
+def who_has_what(group):
+    """{name: {dish id: quantity}}"""
+    return {m["name"]: {i["dish_id"]: i["quantity"] for i in m["items"]} for m in group["members"]}
+
+
+def test_a_friends_own_allergy_blocks_the_dish(host):
+    friend = Friend(host, "Asha", allergens=["milk"])
+    dish = pick(lambda d: has("dairy")(d) and safe(d))
+    message = refused(friend.add(dish), "ALLERGEN_BLOCKED")
+    assert "contains dairy, which you avoid" in message
+    assert friend.view()["members"][1]["items"] == []
+    # The same dish is fine for somebody without that allergy.
+    assert Friend(host, "Ravi").add(dish).status_code == 200
+
+
+def test_the_hosts_allergy_blocks_everybodys_dish(host):
+    friend = Friend(host, "Asha")
+    message = refused(friend.add(pick(has("peanut"))), "ALLERGEN_BLOCKED")
+    assert "contains peanut, which Eval user avoids" in message
+    assert "which you avoid" in refused(host.add(pick(has("peanut"))), "ALLERGEN_BLOCKED")
+
+
+def test_diets_are_personal(client):
+    """A vegetarian host does not stop a friend from eating meat, nor the other way round."""
+    host = Host(client, diet="veg")
+    host.start()
+    meat = pick(lambda d: d["veg_type"] == "nonveg" and safe(d))
+    assert "your diet is veg" in refused(host.add(meat), "DIET_BLOCKED")
+    assert Friend(host, "Ravi").add(meat).status_code == 200
+    refused(Friend(host, "Asha", "veg").add(meat), "DIET_BLOCKED")
+    refused(Friend(host, "Jaya", "jain").add(meat), "DIET_BLOCKED")
+
+
+def test_an_unknown_allergy_blocks_by_name(host):
+    dish = pick(safe)
+    friend = Friend(host, "Asha", allergens=[dish["name"].split()[0]])
+    refused(friend.add(dish), "ALLERGEN_BLOCKED")
+
+
+def test_the_menu_marks_exactly_what_adding_would_refuse(client):
+    host = Host(client, diet="veg", allergens=["peanut", "soy"])
+    host.start()
+    friend = Friend(host, "Asha", "eggetarian", ["dairy"])
+    for person, path in ((host, f"{host.path}/menu"), (friend, "friend/menu")):
+        menu = person.ok("GET", path)
+        assert len(menu["dishes"]) == len(MENUS[KITCHEN])
+        assert {d["safe_for_you"] for d in menu["dishes"]} == {True, False}
+        for dish in menu["dishes"]:
+            answer = person.add(dish)
+            assert (answer.status_code == 200) == dish["safe_for_you"], dish["name"]
+            assert bool(dish["blocked_reasons"]) != dish["safe_for_you"]
+    assert all(d["eta_minutes"] is None for d in friend.ok("GET", "friend/menu")["dishes"])
+
+
+def test_two_people_can_have_the_same_dish(host):
+    dish = pick(plain)
+    asha, ravi = Friend(host, "Asha"), Friend(host, "Ravi")
+    asha.add(dish, 2)
+    ravi.add(dish)
+    asha.add(dish)
+    expected = {"Eval user": {}, "Asha": {dish["id"]: 3}, "Ravi": {dish["id"]: 1}}
+    assert who_has_what(host.view()) == who_has_what(ravi.view()) == expected
+    asha.add(dish, 1, mode="set")
+    assert who_has_what(ravi.add(dish, 0, mode="set").json()) == {
+        "Eval user": {},
+        "Asha": {dish["id"]: 1},
+        "Ravi": {},
+    }
+
+
+def test_a_friend_removes_only_their_own_dish_and_the_host_anybodys(host):
+    dish = pick(plain)
+    asha, ravi = Friend(host, "Asha"), Friend(host, "Ravi")
+    asha.add(dish)
+    refused(ravi("DELETE", f"friend/items/{dish['id']}"), "NOT_FOUND", 404)
+    theirs = f"{host.path}/items/{asha.id}/{dish['id']}"
+    refused(ravi("DELETE", theirs), "UNAUTHORIZED", 401)
+    assert who_has_what(host.ok("DELETE", theirs))["Asha"] == {}
+    refused(host("DELETE", theirs), "NOT_FOUND", 404)
+
+
+def test_only_dishes_of_the_groups_restaurant(host):
+    friend = Friend(host)
+    other = next(d for r, menu in MENUS.items() if r != KITCHEN for d in menu if plain(d))
+    refused(friend.add(other), "RESTAURANT_CONFLICT")
+    refused(host.add(other), "RESTAURANT_CONFLICT")
+    refused(friend.add({"id": "D9999"}), "NOT_FOUND", 404)
+
+
+def test_one_dish_at_most_fifty_times_in_the_group(host):
+    dish = pick(plain)
+    asha, ravi = Friend(host, "Asha"), Friend(host, "Ravi")
+    asha.add(dish, 30)
+    assert "51" in refused(ravi.add(dish, 21), "INVALID_INPUT", 422)
+    assert ravi.add(dish, 20).status_code == 200
+    refused(asha.add(dish), "INVALID_INPUT", 422)
+    for wrong in ({"quantity": 0}, {"quantity": -1}, {"quantity": 51}, {"override": True}):
+        body = {"dish_id": dish["id"]} | wrong
+        refused(asha("POST", "friend/items", body), "INVALID_INPUT", 422)
+
+
+def test_a_dish_that_became_unsafe_is_marked_and_only_its_people_learn_why(host):
+    dish = pick(lambda d: has("dairy")(d) and safe(d))
+    asha, ravi = Friend(host, "Asha"), Friend(host, "Ravi")
+    asha.add(dish)
+    asha.ok("PUT", "friend/me", {"diet": "nonveg", "allergens": ["dairy"]})
+
+    def seen_by(person):
+        (item,) = next(m for m in person.view()["members"] if m["name"] == "Asha")["items"]
+        assert item["blocked"]
+        return [r["message"] for r in item["blocked_reasons"]]
+
+    assert "which you avoid" in seen_by(asha)[0]
+    assert "which Asha avoids" in seen_by(host)[0]
+    assert seen_by(ravi) == []
+
+
+def test_a_removed_friends_dishes_go_too(host):
+    asha = Friend(host, "Asha")
+    asha.add(pick(plain))
+    host.ok("DELETE", f"{host.path}/members/{asha.id}")
+    assert who_has_what(host.view()) == {"Eval user": {}}
+    refused(asha.add(pick(plain)), "UNAUTHORIZED", 401)
+
+
+@pytest.mark.parametrize("shut", ["expired", "revoked", "closed"])
+def test_nobody_adds_through_a_shut_link(host, db, shut):
+    friend = Friend(host)
+    friend.add(pick(plain))
+    if shut == "expired":
+        age_link(db, host)
+    else:
+        host.ok("DELETE", f"{host.path}/link" if shut == "revoked" else host.path)
+    code, status = {
+        "expired": ("LINK_EXPIRED", 410),
+        "revoked": ("LINK_REVOKED", 410),
+        "closed": ("GROUP_CLOSED", 409),
+    }[shut]
+    refused(friend.add(pick(plain)), code, status)
+    refused(friend("DELETE", f"friend/items/{pick(plain)['id']}"), code, status)
+    refused(friend("GET", "friend/menu"), code, status)
+    # What was added stays. The host can still change things, unless the group itself is closed.
+    assert who_has_what(host.view())["Asha"] == {pick(plain)["id"]: 1}
+    assert host.add(pick(plain)).status_code == (409 if shut == "closed" else 200)

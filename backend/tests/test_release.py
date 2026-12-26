@@ -1,6 +1,6 @@
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, union
 
-from app.models import CartItem, Dish, OrderItem
+from app.models import CartItem, Dish, GroupItem, OrderItem
 from scripts import release
 from scripts.seed import EXPECTED, current_counts, seed
 
@@ -10,7 +10,7 @@ def test_release_seeds_only_when_data_is_missing(db, monkeypatch):
     calls = []
     monkeypatch.setattr(release, "seed", lambda session: calls.append(1) or seed(session))
     # Other tests may have ordered D0001, so remove a dish that nothing refers to.
-    used = select(CartItem.dish_id).union(select(OrderItem.dish_id))
+    used = union(*(select(table.dish_id) for table in (CartItem, GroupItem, OrderItem)))
     dish_id = db.scalar(select(Dish.id).where(Dish.id.not_in(used)).order_by(Dish.id).limit(1))
     db.execute(delete(Dish).where(Dish.id == dish_id))
     db.commit()
