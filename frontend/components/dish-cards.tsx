@@ -96,7 +96,7 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
                     {rupees(dish.price)}
                   </span>
                   <button
-                    className="btn btn-main"
+                    className={`btn ${added ? "bg-leaf-soft text-leaf opacity-100!" : "btn-main"}`}
                     disabled={added || cartBusy || streaming}
                     aria-label={
                       added
@@ -105,6 +105,11 @@ export function DishCards({ found, text, fresh }: { found: Found; text: string; 
                     }
                     onClick={() => (swap ? ask(dish) : add(dish, false))}
                   >
+                    {added && (
+                      <svg viewBox="0 0 18 18" className="size-4" aria-hidden="true">
+                        <path d="M3 9l4 5 8-10" fill="none" stroke="currentColor" strokeWidth="3" />
+                      </svg>
+                    )}
                     {added ? "Added" : adding === dish.id ? "Adding…" : swap ? "Swap" : "Add"}
                   </button>
                 </div>
