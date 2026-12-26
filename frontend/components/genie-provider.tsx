@@ -20,7 +20,7 @@ import {
   saveChat,
 } from "@/lib/chat-state";
 import { isFinal, toolInputs, toolSummary } from "@/lib/format";
-import type { ApiError, Cart, FoundDish, Order, Placed, Preview } from "@/lib/types";
+import type { ApiError, Cart, FoundDish, Order, Placed, Preview, Reordered } from "@/lib/types";
 
 type Genie = {
   chat: ChatState;
@@ -38,6 +38,8 @@ type Genie = {
   /** The yes to a bill outside the chat. The backend may answer that it has to ask again. */
   placeOrder: (confirmationId: string) => Promise<Placed>;
   cancelOrder: (id: string) => Promise<void>;
+  /** Puts an old order into the cart. Throws CART_NOT_EMPTY unless `replace` is set. */
+  reorder: (id: string, replace: boolean) => Promise<Reordered>;
   loadOrders: (limit: number) => Promise<Order[]>;
   invalidatePreview: () => void;
   /** Words that wait in the message box of the chat. They are never sent by themselves. */
@@ -259,6 +261,21 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
     [keepOrder],
   );
 
+  const reorder = useCallback(async (id: string, replace: boolean) => {
+    setCartBusy(true);
+    try {
+      const done = await call<Reordered>(`orders/${id}/reorder`, "POST", {
+        replace_cart: replace,
+      });
+      setCart(done.cart);
+      setCartError(null);
+      dispatch({ type: "stale" });
+      return done;
+    } finally {
+      setCartBusy(false);
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       chat,
@@ -274,6 +291,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       addDish,
       placeOrder,
       cancelOrder,
+      reorder,
       loadOrders,
       invalidatePreview,
       prepared,
@@ -293,6 +311,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       addDish,
       placeOrder,
       cancelOrder,
+      reorder,
       loadOrders,
       invalidatePreview,
       prepared,

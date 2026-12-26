@@ -7,6 +7,7 @@ import type { ApiError, Order, OrderStatus } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
 import { useGenie } from "./genie-provider";
+import { ReorderButton } from "./reorder";
 import { ProgressLine, TrackingScene } from "./tracking-scene";
 
 const SAYS: Record<OrderStatus, (kitchen: string) => string> = {
@@ -41,6 +42,7 @@ export function OrderCard({ order }: { order: Order }) {
             </p>
           </div>
           {order.can_cancel && <CancelButton id={order.id} />}
+          {isFinal(order) && <ReorderButton id={order.id} name={order.restaurant_name} />}
         </header>
         <ProgressLine order={order} time={time} />
         <div className="border-t-2 border-dashed border-line pt-3">
@@ -73,6 +75,7 @@ export function PastOrder({ order }: { order: Order }) {
           <span className={cancelled ? "text-alert" : "text-leaf"}>{STATUS[order.status]}</span>,{" "}
           {day(order.placed_at)}, {time(order.placed_at)}
         </p>
+        <ReorderButton id={order.id} name={order.restaurant_name} className="btn-quiet mt-2" />
       </div>
       <p className="self-start font-display text-xl font-semibold tabular-nums">
         {rupees(order.total)}
@@ -81,7 +84,7 @@ export function PastOrder({ order }: { order: Order }) {
   );
 }
 
-function CancelButton({ id }: { id: string }) {
+export function CancelButton({ id }: { id: string }) {
   const { cancelOrder } = useGenie();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);

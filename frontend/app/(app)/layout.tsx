@@ -2,6 +2,7 @@ import { GenieProvider } from "@/components/genie-provider";
 import { Header } from "@/components/header";
 import { HeartsProvider } from "@/components/heart";
 import { BottomMenu } from "@/components/menu";
+import { ReorderProvider } from "@/components/reorder";
 import { ScreenSize } from "@/components/screen-size";
 import { Toasts } from "@/components/toasts";
 import { getMe, needsSetup } from "@/lib/server";
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <GenieProvider key={me.id} userId={me.id}>
       <HeartsProvider>
+        <ReorderProvider>
           <div className="shell">
             <ScreenSize />
             <Header me={me} />
@@ -20,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <BottomMenu />
             <Toasts />
           </div>
+        </ReorderProvider>
       </HeartsProvider>
     </GenieProvider>
   );

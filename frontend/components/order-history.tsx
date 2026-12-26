@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { errorOf } from "@/lib/api";
-import { isFinal } from "@/lib/format";
-import type { ApiError } from "@/lib/types";
+import { count, isFinal } from "@/lib/format";
+import type { ApiError, Order } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
+import { Toggle } from "./filters";
 import { useGenie } from "./genie-provider";
 import { OrderCard, PastOrder } from "./order-card";
 import { CardSkeletons, EmptyState } from "./page";
@@ -54,19 +55,70 @@ export function OrderHistory() {
       </EmptyState>
     );
   }
+  const live = list.filter((order) => watched.includes(order.id));
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
-      {list.map((order) =>
-        watched.includes(order.id) ? (
-          <li key={order.id} className="min-w-0 lg:col-span-2">
-            <OrderCard order={order} />
-          </li>
-        ) : (
+    <>
+      {live.map((order) => (
+        <OrderCard key={order.id} order={order} />
+      ))}
+      <PastOrders orders={list.filter((order) => !watched.includes(order.id))} />
+    </>
+  );
+}
+
+const SHOW = [
+  ["", "All"],
+  ["DELIVERED", "Delivered"],
+  ["CANCELLED", "Cancelled"],
+] as const;
+
+function PastOrders({ orders }: { orders: Order[] }) {
+  const [status, setStatus] = useState("");
+  const [place, setPlace] = useState("");
+  if (!orders.length) return null;
+  const places = [...new Map(orders.map((o) => [o.restaurant_id, o.restaurant_name]))].sort(
+    (a, b) => a[1].localeCompare(b[1]),
+  );
+  const shown = orders.filter(
+    (o) => (!status || o.status === status) && (!place || o.restaurant_id === place),
+  );
+  return (
+    <section aria-labelledby="past" className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <h2 id="past" className="heading">
+        Past orders
+      </h2>
+      <div role="group" aria-label="Filter past orders" className="flex flex-wrap gap-2">
+        {SHOW.map(([value, label]) => (
+          <Toggle key={label} on={status === value} onChange={() => setStatus(value)}>
+            {label}
+          </Toggle>
+        ))}
+        {places.length > 1 && (
+          <select
+            aria-label="Restaurant"
+            className="btn btn-quiet max-w-full min-w-0 px-3"
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+          >
+            <option value="">All restaurants</option>
+            {places.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <p role="status" className="text-soft">
+        {shown.length ? count(shown.length, "order") : "No past order matches."}
+      </p>
+      <ul className="grid gap-4 lg:grid-cols-2">
+        {shown.map((order) => (
           <li key={order.id} className="reveal min-w-0">
             <PastOrder order={order} />
           </li>
-        ),
-      )}
-    </ul>
+        ))}
+      </ul>
+    </section>
   );
 }
