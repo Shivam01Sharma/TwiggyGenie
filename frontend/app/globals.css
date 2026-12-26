@@ -191,6 +191,26 @@
   :root[data-keyboard] :is(.bottom-menu, .not-while-typing) {
     display: none !important;
   }
+  /* A row that scrolls sideways by itself. What is cut off at the edge shows that it goes on. */
+  .strip {
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  /* Above the phone menu and its raised Genie button. */
+  .cart-dock {
+    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    box-shadow: 0 6px 24px rgb(10 18 13 / 0.18);
+  }
+  @media (width >= 48rem) {
+    .cart-dock {
+      bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+  /* The picture of something that cannot be ordered now. */
+  .shut-pic > svg {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
   .skeleton {
     background: var(--well);
   }

@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { allergenName, count, itemCount, rupees } from "@/lib/format";
+import { useRef } from "react";
+import { allergenName, itemCount, rupees } from "@/lib/format";
+import { useBounce } from "@/lib/motion";
+import type { Cart } from "@/lib/types";
 import { useAskGenie } from "@/lib/use-ask";
 import { DishArt } from "./art/art";
 import { Allergens, Notices, Problem, Spice, VegMark } from "./bits";
@@ -129,35 +132,47 @@ export function CartPanel({ onReview, bill = true }: { onReview?: () => void; bi
   );
 }
 
-/** The cart on a phone: one row above the message box. The sheet has the details. */
+/** The cart in one line. The sheet has the details. */
+export function CartLine({ cart, onOpen }: { cart: Cart; onOpen: () => void }) {
+  const [first] = cart.items;
+  const items = itemCount(cart.items);
+  const number = useRef<HTMLSpanElement>(null);
+  useBounce(number, items);
+  return (
+    <button
+      className="flex min-h-11 min-w-0 grow items-center gap-2 rounded-xl px-1 text-left"
+      onClick={onOpen}
+    >
+      <span className="sr-only">Open the cart:</span>
+      <span data-lands="any" className="shrink-0">
+        <DishArt dish={first.name} cuisine={cart.restaurant?.cuisine} className="w-12" />
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate text-base">
+          <span ref={number} className="inline-block font-semibold tabular-nums">
+            {items}
+          </span>{" "}
+          {cart.items.length === 1 ? `× ${first.name}` : items === 1 ? "item" : "items"}
+        </span>
+        <span className="font-display text-xl font-semibold">
+          <CountingTotal value={cart.total} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** The cart on a phone in the chat, above the message box. */
 export function CartBar({ onOpen }: { onOpen: () => void }) {
   const { cart, cartBusy, streaming, send } = useGenie();
   if (!cart?.items.length) return null;
-  const [first] = cart.items;
-  const items = itemCount(cart.items);
   const blocked = cart.warnings.some((w) => w.code === "OVER_MAX_TOTAL");
   return (
     <div
       data-cart
       className="flex items-center gap-2 rounded-2xl border border-line bg-card p-1.5 lg:hidden"
     >
-      <button
-        className="flex min-h-11 min-w-0 grow items-center gap-2 rounded-xl px-1 text-left"
-        onClick={onOpen}
-      >
-        <span className="sr-only">Open the cart:</span>
-        <span data-lands="any" className="shrink-0">
-          <DishArt dish={first.name} cuisine={cart.restaurant?.cuisine} className="w-12" />
-        </span>
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-base">
-            {cart.items.length === 1 ? `${items} × ${first.name}` : count(items, "item")}
-          </span>
-          <span className="font-display text-xl font-semibold">
-            <CountingTotal value={cart.total} />
-          </span>
-        </span>
-      </button>
+      <CartLine cart={cart} onOpen={onOpen} />
       {blocked ? (
         <button className="btn btn-saffron shrink-0" onClick={onOpen}>
           Over limit
