@@ -2,6 +2,12 @@
 
 Food ordering over MCP: a commerce API, an MCP server and the Genie web agent.
 
+- **Web app:** https://twiggy-genie-nu-ivory.vercel.app ([try it as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed)
+- **MCP server:** `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token)
+- **API health:** https://twiggy-genie-sg-uyxx.onrender.com/healthz
+
+Both run on free plans. If the server has been asleep, the first request can take about a minute.
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
