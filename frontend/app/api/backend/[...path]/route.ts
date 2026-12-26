@@ -20,6 +20,10 @@ const ALLOWED = [
   /^POST (chat|tokens|cart\/items|recovery-code)$/,
   /^POST orders\/[\w-]+\/cancel$/,
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
+  // An app that asks to connect, and the apps that are connected.
+  /^POST oauth\/requests\/[\w-]+$/,
+  /^GET apps$/,
+  /^DELETE apps\/[\w-]+$/,
   /^GET (restaurants|groups)$/,
   /^POST groups$/,
   /^(GET|DELETE) groups\/[\w-]+$/,

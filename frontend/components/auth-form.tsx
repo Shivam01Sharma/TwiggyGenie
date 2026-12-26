@@ -2,13 +2,23 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { nextPage, withApp } from "@/lib/app-request";
 import { errorOf, request, restartAt } from "@/lib/api";
 import type { ApiError } from "@/lib/types";
 import { useSlow } from "@/lib/motion";
 import { Bowl, Problem } from "./bits";
 import { SaveCode } from "./recovery";
 
-export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?: boolean }) {
+export function AuthForm({
+  mode,
+  expired,
+  app,
+}: {
+  mode: "login" | "signup";
+  expired?: boolean;
+  /** The request of an app that waits for this login. */
+  app?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -32,17 +42,18 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
       });
       const { recovery_code } = await response.json();
       if (recovery_code) setCode(recovery_code);
-      else restartAt("/");
+      else restartAt(nextPage(app));
     } catch (caught) {
       setError(errorOf(caught));
       setBusy(false);
     }
   }
 
-  if (code) return <SaveCode code={code} title="Your account is ready" />;
+  if (code) return <SaveCode code={code} title="Your account is ready" next={nextPage(app)} />;
   return (
     <form onSubmit={submit} className="grid gap-4">
       <h1 className="text-3xl">{signup ? "Create your account" : "Welcome back"}</h1>
+      {app && <p className="text-soft">An app wants to connect. You decide on the next page.</p>}
       {expired && !error && (
         <p className="text-soft">Your session has ended. Please log in again.</p>
       )}
@@ -100,7 +111,7 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
         {signup ? "Already have an account? " : "New here? "}
         <Link
           className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4"
-          href={signup ? "/login" : "/signup"}
+          href={withApp(signup ? "/login" : "/signup", app)}
         >
           {signup ? "Log in" : "Create an account"}
         </Link>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, errorOf, request, restartAt } from "@/lib/api";
+import type { nextPage } from "@/lib/app-request";
 import type { ApiError } from "@/lib/types";
 import { Problem } from "./bits";
 import { Copy } from "./token-manager";
@@ -25,7 +26,15 @@ function Code({ code }: { code: string }) {
 }
 
 /** Shown in place of the form after a signup or a reset. */
-export function SaveCode({ code, title }: { code: string; title: string }) {
+export function SaveCode({
+  code,
+  title,
+  next = "/",
+}: {
+  code: string;
+  title: string;
+  next?: ReturnType<typeof nextPage>;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -34,7 +43,7 @@ export function SaveCode({ code, title }: { code: string; title: string }) {
         {title}
       </h1>
       <Code code={code} />
-      <button className="btn btn-main" onClick={() => restartAt("/")}>
+      <button className="btn btn-main" onClick={() => restartAt(next)}>
         I have saved it, continue
       </button>
     </div>

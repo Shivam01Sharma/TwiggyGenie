@@ -1,3 +1,4 @@
+import type { nextPage } from "./app-request";
 import type { ApiError } from "./types";
 
 export class RequestFailed extends Error {
@@ -31,7 +32,9 @@ export async function request(
   });
   if (response.ok) return response;
   if (response.status === 401 && path.startsWith("/api/backend/")) {
-    restartAt("/login?expired=1");
+    // The approval page sends the user to the login itself, and then back to the waiting app.
+    if (window.location.pathname === "/authorize") window.location.reload();
+    else restartAt("/login?expired=1");
   }
   // The host in front of the app may answer with an error of its own shape.
   const body = await response.json().catch(() => null);
@@ -65,6 +68,8 @@ export async function* readEvents(
 }
 
 /** A full page load on purpose: nothing of the previous session may stay in memory. */
-export function restartAt(path: "/" | "/login" | "/login?expired=1") {
+export function restartAt(
+  path: ReturnType<typeof nextPage> | "/login" | "/login?expired=1",
+) {
   window.location.assign(path);
 }
