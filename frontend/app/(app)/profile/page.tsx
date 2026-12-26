@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const me = await requireMe();
   return (
-    <main className="min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
+    <main className="w-full grow px-4 py-8 sm:px-8">
       <div className="mx-auto grid max-w-2xl gap-8">
         <ProfileSettings me={me} />
       </div>

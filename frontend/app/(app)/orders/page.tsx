@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Orders" };
 export default async function Orders() {
   await requireMe();
   return (
-    <main className="min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
+    <main className="w-full grow px-4 py-8 sm:px-8">
       <div className="mx-auto grid max-w-5xl gap-6">
         <header className="grid gap-2">
           <Art name="scooter" className="w-32" />

@@ -12,7 +12,7 @@ export default async function HostGroup({ params }: PageProps<"/group/[id]">) {
   const group = await getMine<Group>(`groups/${encodeURIComponent(id)}`);
   if (!group) notFound();
   return (
-    <main className="relative min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
+    <main className="relative w-full grow px-4 py-8 sm:px-8">
       <HostRoom key={group.id} first={group} />
     </main>
   );

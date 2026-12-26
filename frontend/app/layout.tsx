@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = {
+  // For the insets of phones with a notch, and so that Android's keyboard makes the page smaller.
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf6ec" },
     { media: "(prefers-color-scheme: dark)", color: "#121813" },

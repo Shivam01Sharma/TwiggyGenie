@@ -16,7 +16,7 @@ const LINKS = [
 export function Header() {
   const path = usePathname();
   return (
-    <header className="flex items-center gap-1 border-b border-line bg-card px-3 py-2 sm:px-8">
+    <header className="sticky top-0 z-20 flex shrink-0 items-center gap-1 border-b border-line bg-card px-3 py-2 sm:px-8">
       <Link href="/" className="mr-auto rounded-lg">
         <Logo compact />
       </Link>

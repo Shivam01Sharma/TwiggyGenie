@@ -10,7 +10,7 @@ export default async function Connect() {
   await requireMe();
   const link = await linkAddress();
   return (
-    <main className="min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
+    <main className="w-full grow px-4 py-8 sm:px-8">
       <div className="mx-auto grid max-w-3xl gap-8">
         <header className="grid gap-2">
           <Art name="key" className="w-32" />

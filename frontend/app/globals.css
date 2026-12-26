@@ -51,6 +51,10 @@
 }
 
 @layer base {
+  html {
+    /* A focused control or a heading never ends up under the sticky header. */
+    scroll-padding-block: 5rem 1rem;
+  }
   body {
     background: var(--page);
     color: var(--ink);
@@ -79,6 +83,19 @@
 }
 
 @layer components {
+  /* Around every page of the app. The page scrolls as a whole, under a header that stays. */
+  .shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  /* Only a page marked data-fill takes exactly the screen. ScreenSize sets the two values. */
+  .shell:has(> [data-fill]) {
+    position: fixed;
+    inset: var(--screen-top, 0px) 0 auto;
+    height: var(--screen-height, 100dvh);
+    min-height: 0;
+  }
   :is([role="region"], aside):focus-visible {
     outline-offset: -3px;
     box-shadow: none;

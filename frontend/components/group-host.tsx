@@ -84,7 +84,7 @@ export function HostRoom({ first }: { first: Group }) {
               onPlaced={() => {
                 void loadOrders(3); // follows the new order
                 void run(() => call<Group>(path)).then(() =>
-                  document.querySelector("main")?.scrollTo(0, 0),
+                  window.scrollTo(0, 0),
                 );
               }}
             />

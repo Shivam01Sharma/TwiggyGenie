@@ -13,7 +13,7 @@ export default async function StartGroup() {
   const open = groups.find((g) => g.status === "open");
   if (open) redirect(`/group/${open.id}`);
   return (
-    <main className="relative min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
+    <main className="relative w-full grow px-4 py-8 sm:px-8">
       <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6">
         <header className="grid gap-2">
           <Art name="tickets" className="w-32" />
