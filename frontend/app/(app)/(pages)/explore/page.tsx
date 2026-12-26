@@ -1,108 +1,79 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
-import { DishArt } from "@/components/art/art";
 import { Notices } from "@/components/bits";
-import { DishCards } from "@/components/dish-cards";
+import { DishGrid } from "@/components/dish-grid";
+import { ExploreShell } from "@/components/explore-shell";
 import { EmptyState, PageHead } from "@/components/page";
-import { foundDish } from "@/lib/found";
+import { PageLinks } from "@/components/page-links";
+import { RestaurantCard } from "@/components/restaurant-card";
+import { StickyCart } from "@/components/sticky-cart";
+import { activeFilters, apiQuery, exploreHref, readFilters } from "@/lib/explore";
 import { getMine, requireReady } from "@/lib/server";
-import type { SearchResult } from "@/lib/types";
+import type { ExploreDishes, ExploreRestaurants } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Explore" };
 
-const one = (value: string | string[] | undefined) =>
-  (typeof value === "string" ? value : "").trim().slice(0, 100);
+const PAGE_SIZE = 24;
 
-/** The search is in the address, so Back and a shared link show the same list. */
+/** Everything in the user's city. The filters are in the address, see lib/explore.ts. */
 export default async function Explore({ searchParams }: PageProps<"/explore">) {
   await requireReady();
   const asked = await searchParams;
-  const [q, cuisine] = [one(asked.q), one(asked.cuisine)];
-  const search = new URLSearchParams({ limit: "12", ...(q && { query: q }), ...(cuisine && { cuisine }) });
-  const found = await getMine<SearchResult>(`restaurants?${search}`);
-  if (!found) throw new Error("GET /api/restaurants answered 404");
-  const { restaurants, total_matches: total } = found;
+  const filters = readFilters((key) => (typeof asked[key] === "string" ? asked[key] : undefined));
+  const search = new URLSearchParams(apiQuery(filters));
+  const page = Math.min(Math.max(Math.floor(Number(asked.page)) || 1, 1), 10_000);
+  if (filters.tab === "dishes") {
+    search.set("page", String(page));
+    search.set("limit", String(PAGE_SIZE));
+  }
+  const found = await getMine<ExploreRestaurants | ExploreDishes>(
+    `explore/${filters.tab || "restaurants"}?${search}`,
+  );
+  if (!found) throw new Error("GET /api/explore answered 404");
+  const filtered = activeFilters(filters).length > 0;
+  const fixed = Object.values(found.searched_as);
   return (
     <main className="wrap page">
       <PageHead
-        art="street"
         title={`Explore ${found.city}`}
-        intro="Restaurants that are open now, with dishes that fit your diet and allergies."
+        intro="Every restaurant and every dish in your city. Order by hand, or let Genie choose."
       />
-      <Form action="/explore" role="search" className="flex items-end gap-2">
-        <label className="grid min-w-0 grow gap-1">
-          <span className="font-semibold">Find a dish or a restaurant</span>
-          <input
-            key={q}
-            className="field"
-            type="search"
-            name="q"
-            defaultValue={q}
-            maxLength={100}
-            placeholder="For example biryani"
-          />
-        </label>
-        {cuisine && <input type="hidden" name="cuisine" value={cuisine} />}
-        <button className="btn btn-main min-h-12">Search</button>
-      </Form>
-      <nav aria-label="Cuisines">
-        <ul className="flex flex-wrap gap-2">
-          {["", ...found.available_cuisines].map((name) => (
-            <li key={name}>
-              <Link
-                className="btn btn-quiet pl-2.5 aria-[current]:border-leaf aria-[current]:bg-leaf-soft aria-[current]:text-leaf"
-                aria-current={name === cuisine ? "true" : undefined}
-                href={{
-                  pathname: "/explore",
-                  query: { ...(q && { q }), ...(name && { cuisine: name }) },
-                }}
-              >
-                {name ? <DishArt dish="" cuisine={name} className="-my-1 w-9" /> : null}
-                {name || "Every cuisine"}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <Notices list={found.warnings} />
-      {restaurants.length ? (
-        <>
-          <p role="status" className="text-soft">
-            {total > restaurants.length
-              ? `The first ${restaurants.length} of ${total} restaurants. Search to see others.`
-              : `${total} ${total === 1 ? "restaurant" : "restaurants"}.`}
-          </p>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-10">
-            {restaurants.map((r) => (
-              <li
-                key={r.id}
-                className="reveal grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 lg:grid-cols-[15rem_minmax(0,1fr)]"
-              >
-                <div>
-                  <h2 className="heading wrap-anywhere">{r.name}</h2>
-                  <p className="text-soft">
-                    {r.cuisine}, rated {r.rating}, from {r.eta_minutes} min
-                  </p>
-                </div>
-                <DishCards
-                  heading="h3"
-                  found={{ avoid: [], dishes: r.dishes.map((dish) => foundDish(r, dish)) }}
-                />
+      <ExploreShell filters={filters} counts={found.counts} cuisines={found.available_cuisines}>
+        <Notices list={found.warnings} />
+        {fixed.length > 0 && <p>Showing results for “{fixed.join(" ")}”.</p>}
+        {"dishes" in found && found.dishes.length > 0 ? (
+          <>
+            <p className="text-soft" role="status">
+              {found.pages > 1 && `Page ${found.page} of ${found.pages}. `}
+              Dishes that you cannot order now come last.
+            </p>
+            <DishGrid dishes={found.dishes} />
+            <PageLinks
+              page={found.page}
+              pages={found.pages}
+              href={(n) => `${exploreHref(filters, n)}#lists`}
+            />
+          </>
+        ) : "restaurants" in found && found.restaurants.length > 0 ? (
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {found.restaurants.map((r) => (
+              <li key={r.id} className="reveal">
+                <RestaurantCard restaurant={r} filtered={filtered} />
               </li>
             ))}
           </ul>
-        </>
-      ) : (
-        <EmptyState art="plate" title="Nothing found">
-          <p className="max-w-prose text-soft" role="status">
-            {found.message}
-          </p>
-          <Link className="btn btn-main" href="/explore">
-            See every restaurant
-          </Link>
-        </EmptyState>
-      )}
+        ) : (
+          <EmptyState art="plate" title="Nothing found">
+            <p className="max-w-prose text-soft" role="status">
+              Nothing in {found.city} matches all of this.
+            </p>
+            <Link className="btn btn-main" href={exploreHref({ tab: filters.tab })}>
+              See everything
+            </Link>
+          </EmptyState>
+        )}
+      </ExploreShell>
+      <StickyCart />
     </main>
   );
 }
