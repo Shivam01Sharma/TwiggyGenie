@@ -112,7 +112,7 @@ def preview(db: Session, user_id: str, group_id: str) -> GroupPreviewOut:
 def place(db: Session, user_id: str, group_id: str, confirmation_id: str) -> PlaceOut:
     """Order for everybody, or ask the host a second time. All of it or none of it."""
     group, host = host_group(db, user_id, group_id)
-    with orders.order_transaction(db):
+    with orders.order_transaction(db, user_id, confirmation_id):
         return _place(db, group, host, confirmation_id.strip())
 
 

@@ -58,7 +58,7 @@
 
 **Budget:** `max_total` is a hard limit the user stated for this order; preview fails above it. `default_budget` is not a hard limit: going over it returns an OVER_DEFAULT_BUDGET warning and needs a second confirmation.
 
-**Confirmation:** preview creates an id valid for 10 minutes, bound to user + cart_hash (items, quantities, prices, address, restrictions). Any change invalidates it. Single use, consumed by an atomic conditional UPDATE in the same transaction that creates the order. Repeating a used id never creates a second order.
+**Confirmation:** preview creates an id valid for 10 minutes, bound to user + cart_hash (items, quantities, prices, address, restrictions). Any change invalidates it. Single use, consumed by an atomic conditional UPDATE in the same transaction that creates the order. Repeating a used id never creates a second order: the error is CONFIRMATION_INVALID and carries the `order_id` of the order it led to, also for the first of two ids and for the losers of a race.
 
 **Above ₹2,000 or above `default_budget` (both strictly >):** place_order with a stage-1 id does not order. It returns `status:"needs_second_confirmation"`, a new stage-2 id, and text telling the agent to ask the user again. Only the stage-2 id places the order. `second_confirmation_reason` says why. Both limits together still mean two confirmations, never three.
 
@@ -115,7 +115,7 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 
 `mode="set"` handles "make it two"; `quantity=0` with set removes an item. A swap is remove + add.
 
-Unknown arguments (an address, an override, a misspelt allergy) return INVALID_INPUT, except the fillers some clients add (`random_string`, `dummy`, `reason`, `explanation`), which are ignored. A null argument counts as not given. `/mcp` and `/mcp/` both answer directly, without a redirect. The server is stateless and replies with JSON.
+Unknown arguments (an address, an override, a misspelt allergy) return INVALID_INPUT, except the fillers some clients add (`random_string`, `dummy`, `reason`, `explanation`), which are ignored. The error names the argument that was meant (`qty` → `quantity`, `item_id` → `dish_id`), or says that notes to the kitchen are not supported (`special_instructions`) or that the address comes from the profile. A null argument counts as not given. `/mcp` and `/mcp/` both answer directly, without a redirect. The server is stateless and replies with JSON.
 
 Business errors return a tool error (`isError: true`) with `{code, message, suggestion}` as JSON in the text content. There is no structuredContent on errors, because some clients validate it against the output schema. INVALID_INPUT also carries `errors`. An unexpected failure is a JSON-RPC internal error without details. Codes: ALLERGEN_BLOCKED, DIET_BLOCKED, RESTAURANT_CLOSED, RESTAURANT_CONFLICT, OVER_MAX_TOTAL, CART_EMPTY, CONFIRMATION_INVALID, CONFIRMATION_EXPIRED, CART_CHANGED, NOT_FOUND, NOT_CANCELLABLE, INVALID_INPUT.
 

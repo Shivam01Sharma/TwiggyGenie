@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 from starlette.types import Receive, Scope, Send
 
+from app.argument_hints import explain_unknown
 from app.db import get_sessionmaker
 from app.errors import AppError, error_body, validation_body
 from app.schemas_commerce import (
@@ -208,7 +209,13 @@ def _run(spec: ToolSpec, user_id: str, arguments: dict[str, Any]) -> CallToolRes
         with get_sessionmaker()() as db:
             result = spec.run(db, user_id, body)
     except ValidationError as exc:
-        return _tool_error(validation_body(exc.errors()))
+        errors = [
+            {**e, "msg": explain_unknown(str(e["loc"][-1]), spec.input.model_fields)}
+            if e["type"] == "extra_forbidden"
+            else e
+            for e in exc.errors()
+        ]
+        return _tool_error(validation_body(errors))
     except AppError as exc:
         return _tool_error(error_body(exc))
     return CallToolResult(

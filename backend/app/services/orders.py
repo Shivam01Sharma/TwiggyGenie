@@ -38,6 +38,7 @@ from app.services.common import invalid, is_id, not_found, restaurant_out, trave
 from app.services.guardrails import enforce
 
 CONFIRMATION_TTL = timedelta(minutes=10)
+_LOST_A_RACE = ("CART_CHANGED", "CONFIRMATION_INVALID")
 SECOND_CONFIRMATION_ABOVE = 2000
 CHARGES_NOTE = "The total is item prices only. No delivery fee or tax is charged."
 STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
@@ -161,6 +162,30 @@ def cart_changed() -> AppError:
     )
 
 
+def _already_used(db: Session, confirmation: Confirmation) -> AppError:
+    """Names the order it led to, directly or through the second confirmation of the same cart."""
+    order_id = db.scalar(
+        select(Order.id)
+        .join(Confirmation, Confirmation.id == Order.confirmation_id)
+        .where(
+            Confirmation.cart_id == confirmation.cart_id,
+            Confirmation.user_id == confirmation.user_id,
+        )
+    )
+    if order_id is None:
+        return _invalid_confirmation(
+            "This confirmation id was already used to ask for a second confirmation. "
+            "Nothing was ordered with it."
+        )
+    return AppError(
+        "CONFIRMATION_INVALID",
+        f"This confirmation id was already used for order {order_id}. No second order was made.",
+        "The order exists: use track_order with this order_id. Do not order again.",
+        409,
+        details={"order_id": order_id},
+    )
+
+
 def usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Confirmation:
     confirmation = None
     if is_id(confirmation_id):
@@ -172,9 +197,7 @@ def usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Conf
     if confirmation is None:
         raise _invalid_confirmation("This confirmation id is not valid.")
     if confirmation.used_at is not None:
-        order_id = db.scalar(select(Order.id).where(Order.confirmation_id == confirmation.id))
-        used_for = f" for order {order_id}" if order_id else ""
-        raise _invalid_confirmation(f"This confirmation id was already used{used_for}.")
+        raise _already_used(db, confirmation)
     if confirmation.expires_at <= utcnow():
         raise AppError(
             "CONFIRMATION_EXPIRED",
@@ -190,20 +213,22 @@ def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
 
     The id is consumed and the order created in one transaction: all of it or none of it.
     """
-    with order_transaction(db):
+    with order_transaction(db, user_id, confirmation_id):
         return _place(db, user_id, confirmation_id.strip())
 
 
 @contextmanager
-def order_transaction(db: Session) -> Iterator[None]:
-    """Nothing stays half done, and a database refusal of a second order reads like any other."""
+def order_transaction(db: Session, user_id: str, confirmation_id: str) -> Iterator[None]:
+    """Nothing stays half done. Whoever loses a race with the same id learns about the order."""
     try:
         yield
-    except IntegrityError:  # orders.confirmation_id is UNIQUE: the last line of defence
+    except (IntegrityError, AppError) as exc:  # orders.confirmation_id is UNIQUE, as a last line
         db.rollback()
-        raise _invalid_confirmation("This confirmation id was already used.") from None
-    except AppError:
-        db.rollback()
+        lost = isinstance(exc, IntegrityError) or exc.code in _LOST_A_RACE
+        if lost and "order_id" not in getattr(exc, "details", {}):
+            usable_confirmation(db, user_id, confirmation_id.strip())  # raises if it is used now
+        if isinstance(exc, IntegrityError):
+            raise _invalid_confirmation("This confirmation id was already used.") from None
         raise
 
 

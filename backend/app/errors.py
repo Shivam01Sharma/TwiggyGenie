@@ -16,6 +16,7 @@ class AppError(Exception):
         suggestion: str,
         status: int = 400,
         headers: dict[str, str] | None = None,
+        details: dict[str, str] | None = None,
     ):
         super().__init__(message)
         self.code = code
@@ -23,10 +24,16 @@ class AppError(Exception):
         self.suggestion = suggestion
         self.status = status
         self.headers = headers
+        self.details = details or {}  # further fields of the body
 
 
 def error_body(exc: AppError) -> dict[str, str]:
-    return {"code": exc.code, "message": exc.message, "suggestion": exc.suggestion}
+    return {
+        "code": exc.code,
+        "message": exc.message,
+        "suggestion": exc.suggestion,
+        **exc.details,
+    }
 
 
 def validation_body(errors: Sequence[Any], skip: int = 0) -> dict[str, Any]:

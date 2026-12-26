@@ -94,6 +94,52 @@ async def test_invalid_input(live_server):
         assert cart["items"][0]["quantity"] == 1
 
 
+@pytest.mark.parametrize(
+    ("tool", "argument", "expected"),
+    [
+        ("add_to_cart", "qty", 'Use "quantity"'),
+        ("add_to_cart", "item_id", 'Use "dish_id"'),
+        ("add_to_cart", "allergies", 'Use "avoid_allergens"'),
+        ("add_to_cart", "budget", 'Use "max_total"'),
+        ("add_to_cart", "quantty", 'Use "quantity"'),
+        ("add_to_cart", "special_instructions", "Notes to the kitchen are not supported"),
+        ("place_order", "cookingNotes", "Notes to the kitchen are not supported"),
+        ("place_order", "delivery_address", "only from the user's profile"),
+        ("place_order", "preview_id", 'Use "confirmation_id"'),
+        ("search_restaurants", "allergies", 'Use "exclude_allergens"'),
+        ("search_restaurants", "budget", 'Use "max_price"'),
+        ("search_restaurants", "colour", "query, cuisine"),
+        ("track_order", "id", 'Use "order_id"'),
+        ("view_cart", "colour", "takes no arguments"),
+    ],
+)
+async def test_unknown_arguments_name_the_right_one(live_server, tool, argument, expected):
+    async with new_user(live_server) as agent:
+        body = await agent.fails("INVALID_INPUT", tool, **{argument: "secret value"})
+        message = next(e["message"] for e in body["errors"] if e["field"] == argument)
+        assert expected in message and expected in body["message"]
+        assert "secret" not in str(body)
+        assert (await agent("view_cart"))["items"] == []
+
+
+async def test_a_used_confirmation_names_its_order_and_makes_no_other(live_server):
+    async with new_user(live_server) as agent:
+        dish = await agent.dish("R007")
+        await agent("add_to_cart", dish_id=dish["id"], quantity=2001 // dish["price"] + 1)
+        first = (await agent("preview_order"))["confirmation_id"]
+        second = (await agent("place_order", confirmation_id=first))["confirmation_id"]
+        body = await agent.fails("CONFIRMATION_INVALID", "place_order", confirmation_id=first)
+        assert "order_id" not in body and "second" in body["message"]  # nothing was ordered yet
+        order = (await agent("place_order", confirmation_id=second))["order"]["id"]
+        for used in (first, second):
+            body = await agent.fails("CONFIRMATION_INVALID", "place_order", confirmation_id=used)
+            assert body["order_id"] == order and order in body["message"]
+            assert "track_order" in body["suggestion"] and "Preview" not in body["suggestion"]
+    with get_sessionmaker()() as session:
+        user = session.get(Order, order).user_id
+        assert session.scalar(select(func.count()).where(Order.user_id == user)) == 1
+
+
 async def test_client_fillers_are_ignored_but_misspelt_limits_are_not(live_server):
     async with new_user(live_server) as agent:
         assert (await agent("view_cart", random_string="x", reason="checking"))["items"] == []
@@ -204,6 +250,9 @@ async def test_parallel_places_create_one_order(live_server):
         calls = (agent("place_order", confirmation_id=confirmation) for _ in range(5))
         results = await asyncio.gather(*calls, return_exceptions=True)
         assert sum(isinstance(r, dict) for r in results) == 1, results
+        order = next(r["order"]["id"] for r in results if isinstance(r, dict))
+        # Every loser of the race learns which order was made.
+        assert all(r.body["order_id"] == order for r in results if not isinstance(r, dict))
         with get_sessionmaker()() as session:
             query = select(func.count()).where(Order.confirmation_id == confirmation)
             assert session.scalar(query) == 1
