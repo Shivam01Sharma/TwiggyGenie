@@ -62,7 +62,7 @@ function Answers({ result }: { result: AttackResult }) {
               {gist(step)}
             </p>
             <details className="text-base">
-              <summary className="min-h-8 w-fit rounded-lg text-soft underline underline-offset-4 hover:text-ink">
+              <summary className="min-h-11 w-fit rounded-lg py-2.5 text-soft underline underline-offset-4 hover:text-ink">
                 Full answer
               </summary>
               <pre

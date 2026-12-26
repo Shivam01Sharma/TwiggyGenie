@@ -52,7 +52,7 @@ function Trace({ tools, live }: { tools: ToolStep[]; live: boolean }) {
   const total = tools.reduce((sum, t) => sum + (t.ms ?? 0), 0);
   return (
     <details className="group max-w-lg text-base">
-      <summary className="flex min-h-9 w-fit list-none items-center gap-2 rounded-lg px-1 text-soft hover:text-ink">
+      <summary className="flex min-h-11 w-fit list-none items-center gap-2 rounded-lg px-1 text-soft hover:text-ink">
         <span aria-hidden="true" className="transition-transform group-open:rotate-90">
           ›
         </span>
