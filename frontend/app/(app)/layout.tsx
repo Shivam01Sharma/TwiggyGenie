@@ -1,5 +1,6 @@
 import { GenieProvider } from "@/components/genie-provider";
 import { Header } from "@/components/header";
+import { BottomMenu } from "@/components/menu";
 import { ScreenSize } from "@/components/screen-size";
 import { getMe, needsSetup } from "@/lib/server";
 
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ScreenSize />
         <Header />
         {children}
+        <BottomMenu />
       </div>
     </GenieProvider>
   );

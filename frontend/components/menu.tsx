@@ -13,6 +13,8 @@ const DEALS: Item = { href: "/deals", label: "Deals", icon: "deals" };
 const ORDERS: Item = { href: "/orders", label: "Orders", icon: "orders" };
 const TOGETHER: Item = { href: "/group", label: "Together", icon: "together" };
 
+/** The order on a phone: Genie in the middle, where a thumb finds it. */
+const PHONE = [HOME, EXPLORE, GENIE, ORDERS, DEALS];
 const WIDE = [HOME, EXPLORE, GENIE, DEALS, ORDERS, TOGETHER];
 
 /** The index of the page that is open, or -1. */
@@ -55,6 +57,44 @@ export function TopMenu() {
           </li>
         ))}
       </ul>
+    </nav>
+  );
+}
+
+/**
+ * The menu on a phone. It is the last thing in the page and sticks to the bottom of the screen, so
+ * it keeps its own space and the end of a page is never under it.
+ */
+export function BottomMenu() {
+  const open = useOpen(PHONE);
+  return (
+    <nav
+      aria-label="Main"
+      className="bottom-menu sticky bottom-0 z-20 shrink-0 border-t border-line bg-card px-[max(0.25rem,env(safe-area-inset-left))] pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="relative [--items:5]">
+        <Marker at={open} />
+        <ul className="grid grid-cols-5">
+          {PHONE.map((item, i) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={i === open ? "page" : undefined}
+                className="lively relative flex min-h-15 flex-col items-center justify-end gap-0.5 rounded-xl pb-1.5 text-sm leading-tight font-semibold aria-[current]:text-leaf"
+              >
+                {item === GENIE ? (
+                  <span className="absolute -top-4 grid size-13 place-items-center rounded-full border-4 border-card bg-saffron text-on-saffron">
+                    <Icon name={item.icon} className="size-7" />
+                  </span>
+                ) : (
+                  <Icon name={item.icon} />
+                )}
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </nav>
   );
 }

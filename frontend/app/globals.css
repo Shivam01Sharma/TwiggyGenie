@@ -55,6 +55,11 @@
     /* A focused control or a heading never ends up under the sticky header. */
     scroll-padding-block: 5rem 1rem;
   }
+  @media (width < 48rem) {
+    html:has(.bottom-menu) {
+      scroll-padding-bottom: 7rem;
+    }
+  }
   body {
     background: var(--page);
     color: var(--ink);
@@ -181,6 +186,10 @@
     height: 100%;
     border-radius: 0.75rem;
     background: var(--leaf-soft);
+  }
+  /* The keyboard needs the room. */
+  :root[data-keyboard] .bottom-menu {
+    display: none;
   }
   .skeleton {
     background: var(--well);

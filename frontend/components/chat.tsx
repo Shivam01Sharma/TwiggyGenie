@@ -235,7 +235,7 @@ export function Chat({ name }: { name: string | null }) {
           )}
         </div>
 
-        <div className="border-t border-line bg-page px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8">
+        <div className="border-t border-line bg-page px-4 pt-3 pb-5 sm:px-8 md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-2">
             <CartBar onOpen={openCart} />
             {voice && <VoiceStatus state={voice} onStop={listening ? stopListening : hush} />}
