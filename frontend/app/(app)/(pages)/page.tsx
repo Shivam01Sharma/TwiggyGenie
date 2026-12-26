@@ -23,7 +23,7 @@ export default async function Home() {
       <ul className="grid gap-4 sm:grid-cols-3">
         {PLACES.map(([href, art, title, text]) => (
           <li key={href} className="reveal">
-            <Link href={href} className="card dish flex h-full items-center gap-4 hover:border-leaf">
+            <Link href={href} className="card dish flex h-full items-center gap-4 sm:max-lg:flex-col sm:max-lg:items-start sm:max-lg:gap-2 hover:border-leaf">
               <span className="dish-pic shrink-0">
                 <Art name={art} className="w-20" />
               </span>
