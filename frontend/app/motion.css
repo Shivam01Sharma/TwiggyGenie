@@ -509,6 +509,23 @@ li:nth-child(even) > .visa {
   }
 }
 
+/* --- The taste story: told once, when the card is first looked at (useFirstLook) --- */
+[data-look="waiting"] :is(.told, .told-art) {
+  opacity: 0;
+}
+[data-look="first"] .told {
+  animation: step-in 0.4s ease-out backwards;
+}
+[data-look="first"] .told-art {
+  animation: told-art 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+@keyframes told-art {
+  from {
+    transform: rotate(-24deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
 /* --- The tracking scene. data-stage is the real order status. --- */
 .s-night {
   opacity: 0;

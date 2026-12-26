@@ -26,6 +26,31 @@ export function useOnScreen(ref: RefObject<Element | null>): boolean {
   return seen;
 }
 
+/**
+ * Holds the animations of a card back until it is really looked at, then plays them once.
+ * The attribute is only set here, so without scripts or movement everything is simply visible.
+ */
+export function useFirstLook(ref: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || calm()) return;
+    box.dataset.look = "waiting";
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        box.dataset.look = "first";
+        watcher.disconnect();
+      },
+      { threshold: 0.3 },
+    );
+    watcher.observe(box);
+    return () => {
+      watcher.disconnect();
+      delete box.dataset.look;
+    };
+  }, [ref]);
+}
+
 /** True once something has been going on for a while, to explain a long wait. */
 export function useSlow(active: boolean, ms: number): boolean {
   const [slow, setSlow] = useState(false);

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { dishArt } from "@/lib/art";
 import { count, rupees, spiceWord } from "@/lib/format";
+import { skipMotion, useFirstLook } from "@/lib/motion";
 import { tasteImage } from "@/lib/taste-image";
 import type { Taste, Told } from "@/lib/types";
 import { Art, DishArt } from "./art/art";
@@ -43,6 +44,8 @@ function Beginning() {
 
 function Story({ story }: { story: Told }) {
   const { dish, cuisine } = story;
+  const card = useRef<HTMLDivElement>(null);
+  useFirstLook(card);
   const facts: [label: string, value: React.ReactNode, more: React.ReactNode][] = [
     [
       "Favourite cuisine",
@@ -53,15 +56,19 @@ function Story({ story }: { story: Told }) {
     ["Total spent", rupees(story.total_spent), `in ${count(story.orders, "order")}`],
   ];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl bg-[#1b4d37] text-[#fffdf8] md:grid-cols-[17rem_minmax(0,1fr)]">
+    <div
+      ref={card}
+      className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl bg-[#1b4d37] text-[#fffdf8] md:grid-cols-[17rem_minmax(0,1fr)]"
+      onPointerDown={(e) => skipMotion(e.currentTarget)}
+    >
       <div
         className="grid place-items-center p-4"
         style={{ background: dishArt(dish.name, dish.cuisine).background }}
       >
-        <DishArt dish={dish.name} cuisine={dish.cuisine} className="w-44" />
+        <DishArt dish={dish.name} cuisine={dish.cuisine} className="told-art w-44" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-5 sm:p-7">
-        <div>
+        <div className="told">
           <p className="text-[#c9dccb]">Most ordered</p>
           <p className="font-display text-3xl leading-tight font-semibold wrap-anywhere">
             {dish.name}
@@ -71,8 +78,12 @@ function Story({ story }: { story: Told }) {
           </p>
         </div>
         <dl className="grid gap-4 sm:grid-cols-3">
-          {facts.map(([label, value, more]) => (
-            <div key={label}>
+          {facts.map(([label, value, more], i) => (
+            <div
+              key={label}
+              className="told"
+              style={{ animationDelay: `${250 + i * 150}ms` }}
+            >
               <dt className="text-[#c9dccb]">{label}</dt>
               <dd className="font-display text-2xl leading-tight font-semibold">{value}</dd>
               <dd className="text-[#c9dccb]">{more}</dd>
