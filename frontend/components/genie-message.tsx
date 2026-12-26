@@ -12,7 +12,7 @@ import { useGenie } from "./genie-provider";
 import { OrderCard } from "./order-card";
 import { type Outcome, PreviewCard } from "./preview-card";
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const seconds = (ms: number) => (ms < 100 ? "under 0.1 s" : `${(ms / 1000).toFixed(1)} s`);
 
 /** What Genie found out so far, one ticked line per fact of a real result. */
 function Steps({ tools, live }: { tools: ToolStep[]; live: boolean }) {
