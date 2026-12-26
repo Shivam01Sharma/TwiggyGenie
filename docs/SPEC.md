@@ -23,6 +23,10 @@
 - `orders`, `order_items`: price and address snapshots, status, placed_at, cancelled_at, `confirmation_id` UNIQUE
 - `order_events`: order_id, status, at
 - `conversations`, `messages`: Genie history, per user
+- `group_orders`: id, host_id, restaurant_id, cart_id (unique), order_id (unique, null until ordered), token_hash (SHA-256 of the link's secret), status(open|ordered|closed), version (+1 on every change to dishes or to somebody's rules), link_expires_at, link_revoked_at, created_at. One open group per host
+- `group_members`: id, group_id, name, is_host, diet, allergens[], token_hash (null for the host), joined_at. The host's diet and allergens stay empty here: they are read from the profile every time
+- `group_items`: group_id, member_id (this is who added it), dish_id, quantity. Unique (member_id, dish_id)
+- A group's `carts` row only ties its confirmations to it. It is never `active`, so no cart route, MCP tool or chat can see or change it
 - Money is integer rupees. Times are UTC. Every user-owned query filters by user_id; another user's id returns NOT_FOUND.
 
 ## 3. Business rules
