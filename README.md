@@ -15,6 +15,20 @@ Restaurants, deliveries and payments are simulated: nothing is really cooked or 
 
 The full contract is in [docs/SPEC.md](docs/SPEC.md).
 
+## What it looks like
+
+| Ask, and see the bill | Follow the order |
+|---|---|
+| ![Chat with the steps Genie took, the bill with a Confirm button, and the cart](docs/images/bill.png) | ![Live order status with the kitchen, the scooter and the five steps](docs/images/tracking.png) |
+
+| Attack the server | Start page | Above ₹2,000: a second yes |
+|---|---|---|
+| ![Seven attacks, all held, with the server's answers](docs/images/attacks.png) | ![Start page of the web app](docs/images/landing.png) | <img src="docs/images/second-bill.png" width="240" alt="Second bill on a phone in dark mode, asking to check ₹8,575 again"> |
+
+Taken from the production build on a local server on 26 December 2026. Dishes, prices, bills and order
+status come from the app. For these pictures the AI model was replaced by a script, so the wording of the
+chat replies and the step times are not those of the real model.
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
