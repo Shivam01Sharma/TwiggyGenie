@@ -294,6 +294,12 @@ The second creates one eval user per task on that server and places small simula
 - **Home, favourites, bell, order again:** built from the user's own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes
   (`test_home.py`, `test_favourites.py`, `test_notifications.py`, `test_reorder.py`).
 - **Help and search:** `/help` shows what can be done about a real order, and says that no human support exists. Ctrl+K searches food, pages and help.
+- **Rub the lamp:** Home grants one safe dish inside your budget and says why it was chosen. Code decides, not a model (`test_wish.py`).
+- **Feast planner:** on Explore, up to three real baskets for a table, with who can eat what and the cost per person.
+  If nothing fits, it says so and names the lowest total that would (`test_feast.py`).
+- **Safety passport:** "Why is this safe for me?" shows every check of a dish. It relies on the restaurants' labels and is
+  not a medical guarantee, and what the data cannot know is marked "Ask" and never "Passed" (`test_passport.py`).
+- **Taste story:** your own orders in one card, to save as an image without any private details (`test_taste.py`).
 - **Order by hand:** Explore lists every restaurant and dish of your city, with search as you type, filters and pages.
   A dish that breaks your diet or allergies is locked with the reason, and a closed restaurant can only be looked at.
   It is the same cart, confirmation and second question as with Genie (`test_explore.py`, `test_hand_order.py`).
