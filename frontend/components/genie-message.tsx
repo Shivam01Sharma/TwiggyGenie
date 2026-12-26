@@ -181,7 +181,7 @@ export function GenieReply({
           </p>
         )}
         {text && (
-          <div className="max-w-prose space-y-3 break-words [&_p]:whitespace-pre-line [&_ol]:list-decimal [&_ul]:list-disc [&_:is(ul,ol)]:space-y-1 [&_:is(ul,ol)]:pl-5">
+          <div className="max-w-prose min-w-0 space-y-3 wrap-anywhere [&_p]:whitespace-pre-line [&_ol]:list-decimal [&_ul]:list-disc [&_:is(ul,ol)]:space-y-1 [&_:is(ul,ol)]:pl-5">
             {/* Raw HTML is not parsed, and links and images are dropped: the text is a model's. */}
             <Markdown
               allowedElements={["p", "strong", "em", "ul", "ol", "li", "br"]}
