@@ -106,6 +106,44 @@ npm run build
 The tests need no key and no database server. If Windows Smart App Control blocks `uv run ruff`, use
 `uv run python -m ruff check .`.
 
+## Get a test token
+
+`POST /api/eval/token` makes a new user who can order at once, and returns a bearer token for `/mcp` and `/api`.
+No login is needed. `diet` and `city` are required, `allergens` and `budget` (whole rupees) are optional.
+
+- **diet:** `veg`, `eggetarian`, `jain`, `nonveg`
+- **city:** `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`
+- **allergens:** any words. `gluten`, `tree_nut`, `peanut`, `soy`, `dairy`, `egg`, `shellfish` and `fish` are checked against the data
+
+**curl (Mac, Linux, Git Bash)**
+
+```bash
+curl -s -X POST https://twiggy-genie-sg-uyxx.onrender.com/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+**PowerShell**
+
+```powershell
+$body = @{ diet = "veg"; allergens = @("peanut"); city = "Bengaluru"; budget = 500 } | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri "https://twiggy-genie-sg-uyxx.onrender.com/api/eval/token" -ContentType "application/json" -Body $body).token
+$token
+```
+
+The answer is `{"token":"tg_..."}`. The token is valid for 7 days. To use your own account instead of a test
+user, create a token on the **Connect** page of the web app.
+
+**List the tools without any client**
+
+```bash
+curl -s -X POST https://twiggy-genie-sg-uyxx.onrender.com/mcp \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
