@@ -20,6 +20,12 @@ const ALLOWED = [
   /^POST orders(\/preview)?$/,
   /^POST orders\/[\w-]+\/cancel$/,
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
+  /^POST orders\/[\w-]+\/reorder$/,
+  /^GET explore\/(restaurants|dishes)$/,
+  /^GET favourites\/ids$/,
+  /^(PUT|DELETE) favourites\/(dishes|restaurants)\/[\w-]+$/,
+  /^GET notifications$/,
+  /^POST notifications\/read$/,
   // An app that asks to connect, and the apps that are connected.
   /^POST oauth\/requests\/[\w-]+$/,
   /^GET apps$/,

@@ -16,7 +16,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
           strokeLinecap="round"
         />
       </svg>
-      <span className={compact ? "md:max-xl:sr-only" : ""}>Twiggy Genie</span>
+      <span className={`whitespace-nowrap ${compact ? "max-md:text-lg max-[23rem]:sr-only md:max-xl:sr-only" : ""}`}>Twiggy Genie</span>
     </span>
   );
 }

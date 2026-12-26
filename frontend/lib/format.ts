@@ -20,6 +20,10 @@ export const place = ({ address_text, city }: { address_text: string; city: stri
     ? address_text
     : `${address_text}, ${city}`;
 
+/** "₹80 below the usual price in Pune", or nothing when the dish is not cheaper. */
+export const below = (saving: number, city: string) =>
+  saving > 0 ? `${rupees(saving)} below the usual price in ${city}` : undefined;
+
 export const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 export const day = (iso: string) =>

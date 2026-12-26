@@ -279,3 +279,42 @@
     transform: translateY(40%);
   }
 }
+
+/* Short messages under the header: in the middle on a phone, at the right end on a wide screen. */
+.toasts {
+  position: fixed;
+  z-index: 40;
+  inset: calc(4.5rem + env(safe-area-inset-top)) max(1rem, 50% - 35.5rem) auto auto;
+  display: grid;
+  gap: 0.5rem;
+  width: min(24rem, calc(100% - 2rem));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+}
+.heart[aria-pressed="true"] {
+  color: var(--alert);
+}
+.heart[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .heart[aria-pressed="true"] svg {
+    animation: beat 0.35s ease-out;
+  }
+}
+@keyframes toast {
+  from {
+    transform: translateY(-24px) scale(0.94);
+    opacity: 0;
+  }
+}
+@keyframes beat {
+  50% {
+    transform: scale(1.35);
+  }
+}

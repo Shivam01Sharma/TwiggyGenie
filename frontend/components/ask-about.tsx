@@ -4,6 +4,33 @@ import { useRouter } from "next/navigation";
 import { useGenie } from "./genie-provider";
 import { Icon } from "./icons";
 
+/** Opens the chat with these words in the message box. They are not sent. */
+export function AskWith({
+  text,
+  className = "btn-main",
+  children = "Ask Genie",
+}: {
+  text: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const router = useRouter();
+  const { prepare } = useGenie();
+  return (
+    <button
+      type="button"
+      className={`btn lively ${className}`}
+      onClick={() => {
+        prepare(text);
+        router.push("/genie");
+      }}
+    >
+      <Icon name="genie" />
+      {children}
+    </button>
+  );
+}
+
 /** Opens the chat with the restaurant's name in the message box. The user writes the rest. */
 export function AskAbout({ name }: { name: string }) {
   const router = useRouter();

@@ -71,6 +71,7 @@ export type OrderStatus =
 export type Order = {
   id: string;
   status: OrderStatus;
+  restaurant_id: string;
   restaurant_name: string;
   items: { dish_id: string; name: string; quantity: number; line_total: number }[];
   total: number;
@@ -267,6 +268,86 @@ export type ExploreRestaurant = Kitchen & {
 export type ExploreRestaurants = ExploreList & { restaurants: ExploreRestaurant[] };
 export type ExploreDish = MenuDish & { restaurant: Restaurant & { is_open: boolean } };
 export type ExploreDishes = ExploreList & { page: number; pages: number; dishes: ExploreDish[] };
+
+/** A dish next to the usual price of its name in the city. The numbers change no total. */
+export type DealDish = ExploreDish & {
+  usual_price: number;
+  saving: number;
+  prices_compared: number;
+};
+export type Deals = {
+  city: string;
+  how: string;
+  deals: DealDish[];
+  top_rated: DealDish[];
+  fast: DealDish[];
+  best_value: DealDish[];
+  budget: number;
+  warnings: Notice[];
+};
+export type FavouriteIds = { dish_ids: string[]; restaurant_ids: string[] };
+/** `problems` say why it cannot be ordered now. Checked again at every look. */
+export type FavouriteDish = ExploreDish & { can_order_now: boolean; problems: Notice[] };
+export type FavouriteRestaurant = Omit<ExploreRestaurant, "eta_minutes" | "price_from"> & {
+  eta_minutes: number | null;
+  price_from: number | null;
+  can_order_now: boolean;
+  problems: Notice[];
+};
+export type Favourites = {
+  city: string;
+  dishes: FavouriteDish[];
+  restaurants: FavouriteRestaurant[];
+  warnings: Notice[];
+};
+export type BellEntry = {
+  id: string;
+  kind: "order" | "reopened";
+  title: string;
+  text: string;
+  at: string;
+  read: boolean;
+  status: OrderStatus | null;
+  order_id: string | null;
+  restaurant_id: string;
+  can_reorder: boolean;
+};
+export type BellList = {
+  unread: number;
+  notifications: BellEntry[];
+  open_now: { id: string; name: string }[];
+};
+/** An old order in the cart again. Nothing is ordered by it. */
+export type Reordered = {
+  cart: Cart;
+  price_changes: { dish_id: string; name: string; price_then: number; price_now: number }[];
+  left_out: { dish_id: string; name: string; quantity: number; reasons: Notice[] }[];
+};
+export type OrderAgain = {
+  order_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  placed_at: string;
+  items: { dish_id: string; name: string; quantity: number }[];
+  times_ordered: number;
+  total_then: number;
+  total_now: number;
+  can_order_now: boolean;
+  problems: string[];
+};
+export type HomeData = {
+  city: string;
+  meal: Suggestions["meal"];
+  weather: Suggestions["weather"];
+  picks: { dish: DealDish; because: "weather" | "time" }[];
+  usual: OrderAgain[];
+  again: OrderAgain[];
+  deals: DealDish[];
+  restaurants: ExploreRestaurant[];
+  favourite_dishes: FavouriteDish[];
+  favourite_restaurants: FavouriteRestaurant[];
+  warnings: Notice[];
+};
 
 export type Attack = { id: string; title: string; attempt: string };
 export type AttackResult = {

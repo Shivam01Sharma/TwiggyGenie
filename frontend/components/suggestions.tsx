@@ -3,24 +3,10 @@
 import { useEffect, useState } from "react";
 import { call } from "@/lib/api";
 import { rupees } from "@/lib/format";
+import { MEALS, WEATHER } from "@/lib/moment";
 import type { Suggestions as Found } from "@/lib/types";
 import { DishArt } from "./art/art";
 import { Notices } from "./bits";
-
-const MEALS: Record<Found["meal"], string> = {
-  breakfast: "Breakfast ideas",
-  lunch: "Lunch ideas",
-  snack: "Snack ideas",
-  dinner: "Dinner ideas",
-  late: "Late-night ideas",
-};
-
-const WEATHER: Record<NonNullable<Found["weather"]>["kind"], [now: string, reason: string]> = {
-  rain: ["and raining", "for the rain"],
-  hot: ["and hot", "for the heat"],
-  cold: ["and cold", "for the cold"],
-  mild: ["", ""],
-};
 
 /** Dishes that suit this moment. An extra: without an answer from the server nothing is shown. */
 export function Suggestions({ onPick }: { onPick: (message: string) => void }) {
@@ -74,14 +60,19 @@ export function Ideas({ found, onPick }: { found: Found; onPick: (message: strin
         ))}
       </ul>
       <Notices list={found.warnings} />
-      {found.weather && (
-        <p className="text-sm text-soft">
-          Weather data by{" "}
-          <a className="underline underline-offset-4" href="https://open-meteo.com/">
-            Open-Meteo.com
-          </a>
-        </p>
-      )}
+      {found.weather && <WeatherCredit />}
     </section>
+  );
+}
+
+/** The licence of the weather data asks for it. */
+export function WeatherCredit() {
+  return (
+    <p className="text-sm text-soft">
+      Weather data by{" "}
+      <a className="underline underline-offset-4" href="https://open-meteo.com/">
+        Open-Meteo.com
+      </a>
+    </p>
   );
 }
