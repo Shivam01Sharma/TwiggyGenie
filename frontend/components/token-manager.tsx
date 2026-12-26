@@ -167,28 +167,33 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
       </section>
 
       <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
-        <h2 className="text-2xl">Active tokens</h2>
-        <p className="text-soft">“session” is a browser that is logged in, like this one.</p>
+        <h2 className="text-2xl">Who can use your account</h2>
+        <p className="text-soft">
+          Your tokens and the browsers that are logged in, this one included.
+        </p>
         <ul className="grid gap-2">
-          {tokens?.map((token) => (
+          {tokens?.map((token) => {
+            const name = token.label === "session" ? "Logged-in browser" : token.label;
+            return (
             <li
               key={token.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"
             >
               <span className="min-w-0">
-                <span className="block font-semibold break-words">{token.label}</span>
+                <span className="block font-semibold wrap-anywhere">{name}</span>
                 <span className="text-base text-soft">Expires {day(token.expires_at)}</span>
               </span>
               <button
                 className="btn btn-alert"
                 disabled={busy}
-                aria-label={`Revoke ${token.label}`}
+                aria-label={`Revoke ${name}`}
                 onClick={() => run(() => call(`tokens/${token.id}`, "DELETE"))}
               >
                 Revoke
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </section>
     </>
