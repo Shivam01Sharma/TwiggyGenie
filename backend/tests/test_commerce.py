@@ -810,3 +810,9 @@ def test_search_says_why_dishes_were_left_out(make):
     assert "left out" in message and " with tree_nut" in message and "not veg" not in message
     message = make(diet="veg", city="Delhi").search(query="butter chicken")["message"]
     assert "not veg" in message and " with " not in message
+
+
+def test_search_names_the_closed_restaurant(make):
+    message = make(diet="veg", city="Chennai").search(query="Tadka Junction 78")["message"]
+    assert "Closed right now, so not listed: Tadka Junction 78 (R078)." in message
+    assert "left out" not in message  # its unsafe dishes are not the reason

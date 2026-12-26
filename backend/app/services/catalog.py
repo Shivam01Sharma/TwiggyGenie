@@ -32,6 +32,7 @@ from app.services.normalise import (
 
 DISHES_PER_RESULT = 3
 SIMILAR_NAMES = 3
+CLOSED_NAMES = 3
 VEG_WORDS = {"veg", "vegetarian"}
 
 
@@ -129,8 +130,9 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     known = {w for r in restaurants for w in words(f"{r.name} {r.cuisine}")}
     typos = correct_typos(tokens, known, vocabulary)
     tokens = {typos.get(t, t) for t in tokens}
-    text_matches = closed = 0
+    text_matches = 0
     blocked: list[Dish] = []
+    closed: list[Restaurant] = []
     found: list[tuple[tuple, SearchResult]] = []
     for restaurant in restaurants:
         if not cuisine <= set(words(restaurant.cuisine)):
@@ -141,12 +143,12 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
             continue
         travel = travel_minutes(profile, restaurant)
         candidates = [d for d in candidates if _passes(q, d, travel)]
+        if candidates and not restaurant.is_open and not q.include_closed:
+            closed.append(restaurant)
+            continue
         safe = [d for d in candidates if not check_dish(rules, d)]
         blocked += [d for d in candidates if d not in safe]
         if not safe:
-            continue
-        if not restaurant.is_open and not q.include_closed:
-            closed += 1
             continue
         safe.sort(key=lambda d: (-d.rating, d.price, d.id))
         result = SearchResult(
@@ -174,7 +176,9 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
     if blocked:
         message += f" {left_out_note(rules, blocked)}"
     if closed:
-        message += f" {closed} matching restaurants are closed right now."
+        names = ", ".join(f"{r.name} ({r.id})" for r in closed[:CLOSED_NAMES])
+        more = f" and {len(closed) - CLOSED_NAMES} more" if len(closed) > CLOSED_NAMES else ""
+        message += f" Closed right now, so not listed: {names}{more}."
     return SearchOut(
         city=profile.city,
         total_matches=len(found),
