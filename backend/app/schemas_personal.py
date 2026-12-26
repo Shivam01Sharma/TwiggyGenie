@@ -1,8 +1,11 @@
 """Output models of the pages made for one user: deals, favourites, the bell, home. REST only."""
 
+from datetime import datetime
+from typing import Annotated, Literal
+
 from pydantic import BaseModel, Field
 
-from app.schemas_commerce import ReasonOut, RestaurantOut, WarningOut
+from app.schemas_commerce import ReasonOut, RestaurantOut, StrictIn, WarningOut
 from app.schemas_explore import ExploreDish
 
 
@@ -51,3 +54,33 @@ class FavouritesOut(BaseModel):
     dishes: list[FavouriteDish]
     restaurants: list[FavouriteRestaurant]
     warnings: list[WarningOut]
+
+
+class NotificationOut(BaseModel):
+    id: str
+    kind: Literal["order", "reopened"]
+    title: str
+    text: str
+    at: datetime
+    read: bool
+    status: str | None = Field(description="The order's status, for kind order")
+    order_id: str | None
+    restaurant_id: str
+    can_reorder: bool
+
+
+class OpenPlace(BaseModel):
+    id: str
+    name: str
+
+
+class NotificationsOut(BaseModel):
+    unread: int
+    notifications: list[NotificationOut]
+    open_now: list[OpenPlace] = Field(description="Favourite restaurants open now. Not counted")
+
+
+class ReadIn(StrictIn):
+    ids: list[Annotated[str, Field(max_length=100)]] | None = Field(
+        default=None, max_length=100, description="Which ones; null means all"
+    )

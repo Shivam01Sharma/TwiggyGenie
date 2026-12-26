@@ -6,8 +6,8 @@ from fastapi import APIRouter, Query
 
 from app.deps import Auth, Db
 from app.schemas import Budget
-from app.schemas_personal import DealsOut, FavouriteIds, FavouritesOut
-from app.services import deals, favourites
+from app.schemas_personal import DealsOut, FavouriteIds, FavouritesOut, NotificationsOut, ReadIn
+from app.services import deals, favourites, notifications
 
 router = APIRouter(prefix="/api")
 
@@ -35,3 +35,13 @@ def add_favourite(kind: favourites.Kind, item_id: str, auth: Auth, db: Db) -> Fa
 @router.delete("/favourites/{kind}/{item_id}")
 def remove_favourite(kind: favourites.Kind, item_id: str, auth: Auth, db: Db) -> FavouriteIds:
     return favourites.remove_favourite(db, auth.user.id, kind, item_id)
+
+
+@router.get("/notifications")
+def list_notifications(auth: Auth, db: Db) -> NotificationsOut:
+    return notifications.list_notifications(db, auth.user.id)
+
+
+@router.post("/notifications/read")
+def mark_read(body: ReadIn, auth: Auth, db: Db) -> NotificationsOut:
+    return notifications.mark_read(db, auth.user.id, body.ids)
