@@ -8,7 +8,7 @@ One Python server holds all rules. The web app, Genie and outside MCP clients ar
 flowchart LR
     person([Person]) --> web["Web app<br/>Next.js on Vercel"]
     friend([Friend with a link]) --> web
-    client["Outside MCP client<br/>Inspector, Cursor, Claude"] -- "bearer token" --> mcp
+    client["Outside MCP client<br/>Inspector, Cursor, Claude"] -- "bearer token or OAuth" --> mcp
 
     subgraph server["Backend: one FastAPI process on Render"]
         rest["REST routes<br/>/api"]
@@ -37,6 +37,9 @@ flowchart LR
   list of calls (`frontend/app/api/backend/[...path]/route.ts`). Preview and place of a normal cart are not on that
   list, so it is ordered only through the chat and its checks. A group order has its own preview and place, for the
   host alone. Friends go through a second small list (`frontend/app/api/g/[link]/[...path]/route.ts`).
+- **A connected app can only order.** OAuth tokens live in their own tables and are checked only by `/mcp`, so an app
+  can never reach the account, its tokens or its profile. The protocol is the official SDK's (`app/oauth.py`), the
+  decisions are in `services/oauth.py`.
 - **The MCP server keeps no session.** Each HTTP request is authenticated on its own, so a revoked token stops at once.
 
 ## Data model
@@ -45,6 +48,8 @@ flowchart LR
 erDiagram
     users ||--|| profiles : has
     users ||--o{ api_tokens : "logs in with"
+    users ||--o{ oauth_grants : "connects apps"
+    oauth_grants ||--o{ oauth_tokens : has
     users ||--o{ carts : owns
     users ||--o{ conversations : owns
     conversations ||--o{ messages : contains
