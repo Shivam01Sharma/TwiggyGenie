@@ -7,6 +7,7 @@ import { ThemeButton } from "./theme-button";
 
 const LINKS = [
   ["/", "Chat"],
+  ["/group", "Together"],
   ["/orders", "Orders"],
   ["/profile", "Profile"],
   ["/connect", "Connect"],
@@ -24,8 +25,10 @@ export function Header() {
           <Link
             key={href}
             href={href}
-            aria-current={path === href ? "page" : undefined}
-            className="flex min-h-11 items-center rounded-xl px-2.5 font-semibold text-ink hover:text-leaf aria-[current]:bg-leaf-soft aria-[current]:text-leaf sm:px-3"
+            aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
+            // A small screen has no room for a fifth link. There it is on the chat and orders pages.
+            data-wide={href === "/group" ? "" : undefined}
+            className="flex min-h-11 max-md:data-wide:hidden items-center rounded-xl px-2.5 font-semibold text-ink hover:text-leaf aria-[current]:bg-leaf-soft aria-[current]:text-leaf sm:px-3"
           >
             {label}
           </Link>
