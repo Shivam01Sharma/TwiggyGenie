@@ -69,6 +69,20 @@ Failures:
 - None in this run.
 <!-- evals:final:end -->
 
+### Remaining failures and limits
+
+No case failed in the final run, but the score does not show these:
+
+- **Intent 34, "a dessert under 150":** Genie says that nothing fits and offers safe dishes above the
+  limit, which is all the check asks for. It then asks for a new limit again after "the first option is
+  fine", so no order is placed until the user states a new limit
+- **One run per case:** the model varies, so another run may fail a case that passed here
+- **Same model as judge:** the judge is the agent's own model. It is used for one check only, and was
+  right on all of its test replies before the run
+- **Latency:** measured with a local server and SQLite, on different days, so the difference to the
+  baseline can come from the provider and not from our changes
+- **Not run:** the evals against the deployed site, a second model, and the backup model
+
 ### Baseline, before the fixes
 
 The baseline stopped at the provider's daily limit. All 40 dataset intents are in it. The extra cases
