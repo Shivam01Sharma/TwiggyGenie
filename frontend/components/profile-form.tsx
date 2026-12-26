@@ -85,7 +85,7 @@ export function ProfileForm({
     <form onSubmit={submit} onChange={() => setStatus("idle")} className="grid gap-8">
       <section className="panel grid gap-4 p-4 sm:p-6">
         <Art name="house" className="-mb-2 w-24" />
-        <h2 className="text-2xl">Where should food come?</h2>
+        <h2 className="text-2xl">Where should the food go?</h2>
         <label className="grid gap-1">
           <span className="font-semibold">City</span>
           <select
@@ -166,7 +166,7 @@ export function ProfileForm({
             />
           </span>
           <span id="budget-hint" className="text-base text-soft">
-            Genie warns you above this amount.
+            Above this amount Genie asks you twice before it orders.
           </span>
         </label>
         <label className="grid content-start gap-1">
