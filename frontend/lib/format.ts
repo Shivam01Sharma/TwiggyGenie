@@ -6,7 +6,10 @@ export const withCommas = (text: string) =>
   text.replace(/₹(\d{4,})(?!\d)/g, (_, amount) => rupees(Number(amount)));
 /** Codes of the data that are not words. */
 export const inWords = (text: string) =>
-  text.replaceAll("tree_nut", "tree nuts").replace(/\bnonveg\b/g, "non-veg");
+  text
+    .replaceAll("tree_nut", "tree nuts")
+    .replace(/\bnonveg\b/g, "non-veg")
+    .replace(/ is egg;/g, " contains egg;");
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const itemCount = (items: { quantity: number }[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);
