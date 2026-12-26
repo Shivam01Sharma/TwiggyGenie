@@ -6,7 +6,10 @@ import math
 import secrets
 import threading
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -15,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import utcnow
 from app.errors import AppError
-from app.models import Cart, Confirmation, Order, OrderEvent, OrderItem, Restaurant
+from app.models import Cart, Confirmation, Dish, Order, OrderEvent, OrderItem, Profile, Restaurant
 from app.schemas_commerce import (
     AddressOut,
     OrderEventOut,
@@ -31,7 +34,7 @@ from app.services.cart import (
     load_state,
     state_warnings,
 )
-from app.services.common import invalid, is_id, not_found, restaurant_out
+from app.services.common import invalid, is_id, not_found, restaurant_out, travel_minutes
 from app.services.guardrails import enforce
 
 CONFIRMATION_TTL = timedelta(minutes=10)
@@ -47,16 +50,23 @@ order_placed = threading.Event()
 # --- Preview and place ---
 
 
+def check_address(profile: Profile, restaurant: Restaurant) -> int:
+    """The restaurant must deliver to the address in the profile. Returns the travel minutes."""
+    check_delivery_area(profile, restaurant)
+    travel = travel_minutes(profile, restaurant)
+    if not profile.address_text or travel is None:
+        raise invalid(
+            "Your profile has no delivery address.", "Add an address in the profile first."
+        )
+    return travel
+
+
 def _check(state: CartState) -> None:
     """Every rule an order must pass. Runs at preview and again at place."""
     if not state.lines:
         raise AppError("CART_EMPTY", "Your cart is empty.", "Add a dish first.", 409)
     enforce(state.restaurant, [dish for _, dish in state.lines], state.rules)
-    check_delivery_area(state.profile, state.restaurant)
-    if not state.profile.address_text or state.travel is None:
-        raise invalid(
-            "Your profile has no delivery address.", "Add an address in the profile first."
-        )
+    check_address(state.profile, state.restaurant)
     if state.over_max_total:
         raise AppError(
             "OVER_MAX_TOTAL",
@@ -75,17 +85,22 @@ def _cart_hash(state: CartState) -> str:
         "address": [profile.address_text, profile.city, profile.lat, profile.lng],
         "rules": [state.rules.diet, sorted(state.rules.allergens)],
     }
+    return fingerprint(content)
+
+
+def fingerprint(content: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
-def _new_confirmation(db: Session, state: CartState, stage: int) -> Confirmation:
-    profile = state.profile
+def add_confirmation(
+    db: Session, profile: Profile, cart_id: str, cart_hash: str, total: int, stage: int
+) -> Confirmation:
     confirmation = Confirmation(
         id=secrets.token_urlsafe(24),
         user_id=profile.user_id,
-        cart_id=state.cart.id,
-        cart_hash=_cart_hash(state),
-        total=state.total,
+        cart_id=cart_id,
+        cart_hash=cart_hash,
+        total=total,
         address_text=profile.address_text,
         city=profile.city,
         lat=profile.lat,
@@ -97,23 +112,24 @@ def _new_confirmation(db: Session, state: CartState, stage: int) -> Confirmation
     return confirmation
 
 
-def second_confirmation_reason(state: CartState) -> str | None:
+def second_confirmation_reason(total: int, budget: int | None) -> str | None:
     """Why this order needs a second yes, or None. Two reasons still mean one extra question."""
     limits = []
-    if state.total > SECOND_CONFIRMATION_ABOVE:
+    if total > SECOND_CONFIRMATION_ABOVE:
         limits.append(f"₹{SECOND_CONFIRMATION_ABOVE}")
-    budget = state.profile.default_budget
-    if budget is not None and state.total > budget:
+    if budget is not None and total > budget:
         limits.append(f"your usual budget of ₹{budget}")
-    return f"The total ₹{state.total} is above {' and '.join(limits)}." if limits else None
+    return f"The total ₹{total} is above {' and '.join(limits)}." if limits else None
 
 
 def preview_order(db: Session, user_id: str) -> PreviewOut:
     state = load_state(db, user_id)
     _check(state)
-    confirmation = _new_confirmation(db, state, stage=1)
+    confirmation = add_confirmation(
+        db, state.profile, state.cart.id, _cart_hash(state), state.total, stage=1
+    )
     db.commit()
-    reason = second_confirmation_reason(state)
+    reason = second_confirmation_reason(state.total, state.profile.default_budget)
     return PreviewOut(
         confirmation_id=confirmation.id,
         expires_at=confirmation.expires_at,
@@ -135,7 +151,7 @@ def _invalid_confirmation(message: str) -> AppError:
     )
 
 
-def _cart_changed() -> AppError:
+def cart_changed() -> AppError:
     return AppError(
         "CART_CHANGED",
         "The cart, prices, address or restrictions changed after the preview.",
@@ -144,7 +160,7 @@ def _cart_changed() -> AppError:
     )
 
 
-def _usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Confirmation:
+def usable_confirmation(db: Session, user_id: str, confirmation_id: str) -> Confirmation:
     confirmation = None
     if is_id(confirmation_id):
         confirmation = db.scalar(
@@ -173,8 +189,15 @@ def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
 
     The id is consumed and the order created in one transaction: all of it or none of it.
     """
-    try:
+    with order_transaction(db):
         return _place(db, user_id, confirmation_id.strip())
+
+
+@contextmanager
+def order_transaction(db: Session) -> Iterator[None]:
+    """Nothing stays half done, and a database refusal of a second order reads like any other."""
+    try:
+        yield
     except IntegrityError:  # orders.confirmation_id is UNIQUE: the last line of defence
         db.rollback()
         raise _invalid_confirmation("This confirmation id was already used.") from None
@@ -184,42 +207,23 @@ def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
 
 
 def _place(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
-    confirmation = _usable_confirmation(db, user_id, confirmation_id)
+    confirmation = usable_confirmation(db, user_id, confirmation_id)
     state = load_state(db, user_id, lock=True)
     if state.cart is None or state.cart.id != confirmation.cart_id or not state.lines:
-        raise _cart_changed()
+        raise cart_changed()
     _check(state)  # before the hash, so an unsafe dish is reported as unsafe
     if _cart_hash(state) != confirmation.cart_hash:
-        raise _cart_changed()
+        raise cart_changed()
 
     now = utcnow()
-    consumed = db.execute(
-        update(Confirmation)
-        .where(
-            Confirmation.id == confirmation.id,
-            Confirmation.user_id == user_id,
-            Confirmation.used_at.is_(None),
-            Confirmation.expires_at > now,
-        )
-        .values(used_at=now)
-        .execution_options(synchronize_session=False)
-    )
-    if consumed.rowcount != 1:
-        raise _invalid_confirmation("This confirmation id was already used.")
-
-    reason = second_confirmation_reason(state)
+    use_up(db, confirmation, now)
+    reason = second_confirmation_reason(state.total, state.profile.default_budget)
     if reason and confirmation.stage == 1:
-        second = _new_confirmation(db, state, stage=2)
-        db.commit()
-        return PlaceOut(
-            status="needs_second_confirmation",
-            message=f"NOT ordered yet. {reason} Ask the user to confirm again, then place the "
-            "order with this new confirmation_id.",
-            second_confirmation_reason=reason,
-            confirmation_id=second.id,
-            expires_at=second.expires_at,
-            total=state.total,
+        second = add_confirmation(
+            db, state.profile, state.cart.id, confirmation.cart_hash, state.total, stage=2
         )
+        db.commit()
+        return ask_again(second, reason)
 
     # Fails if the cart was changed, or ordered with another id, since it was read above.
     closed = db.execute(
@@ -233,14 +237,57 @@ def _place(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
         .execution_options(synchronize_session=False)
     )
     if closed.rowcount != 1:
-        raise _cart_changed()
+        raise cart_changed()
+    order, items = add_order(
+        db, confirmation, state.restaurant, [(dish, i.quantity) for i, dish in state.lines], now
+    )
+    db.commit()
+    return placed(order, state.restaurant, items, now)
 
+
+def use_up(db: Session, confirmation: Confirmation, now: datetime) -> None:
+    """Atomic, so that of two requests with one id only one goes on."""
+    consumed = db.execute(
+        update(Confirmation)
+        .where(
+            Confirmation.id == confirmation.id,
+            Confirmation.user_id == confirmation.user_id,
+            Confirmation.used_at.is_(None),
+            Confirmation.expires_at > now,
+        )
+        .values(used_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if consumed.rowcount != 1:
+        raise _invalid_confirmation("This confirmation id was already used.")
+
+
+def ask_again(second: Confirmation, reason: str) -> PlaceOut:
+    return PlaceOut(
+        status="needs_second_confirmation",
+        message=f"NOT ordered yet. {reason} Ask the user to confirm again, then place the "
+        "order with this new confirmation_id.",
+        second_confirmation_reason=reason,
+        confirmation_id=second.id,
+        expires_at=second.expires_at,
+        total=second.total,
+    )
+
+
+def add_order(
+    db: Session,
+    confirmation: Confirmation,
+    restaurant: Restaurant,
+    lines: list[tuple[Dish, int]],
+    now: datetime,
+) -> tuple[Order, list[OrderItem]]:
+    """The caller has checked everything, and commits."""
     order = Order(
-        user_id=user_id,
-        restaurant_id=state.restaurant.id,
+        user_id=confirmation.user_id,
+        restaurant_id=restaurant.id,
         confirmation_id=confirmation.id,
         status="PLACED",
-        total=state.total,
+        total=sum(dish.price * quantity for dish, quantity in lines),
         address_text=confirmation.address_text,
         city=confirmation.city,
         lat=confirmation.lat,
@@ -255,17 +302,21 @@ def _place(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
             dish_id=dish.id,
             name=dish.name,
             price=dish.price,
-            quantity=item.quantity,
+            quantity=quantity,
         )
-        for item, dish in state.lines
+        for dish, quantity in lines
     ]
     db.add_all([*items, OrderEvent(order_id=order.id, status="PLACED", at=now)])
-    db.commit()
+    return order, items
+
+
+def placed(order: Order, restaurant: Restaurant, items: list[OrderItem], now: datetime) -> PlaceOut:
+    """Call after the commit: it wakes the ticker."""
     order_placed.set()
     return PlaceOut(
         status="placed",
         message="Order placed.",
-        order=_order_out(order, state.restaurant.name, items, now),
+        order=_order_out(order, restaurant.name, items, now),
         total=order.total,
     )
 
