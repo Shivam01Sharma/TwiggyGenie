@@ -289,6 +289,11 @@ The second creates one eval user per task on that server and places small simula
 
 ## Web app extras
 
+- **Order by hand:** Explore lists every restaurant and dish of your city, with search as you type, filters and pages.
+  A dish that breaks your diet or allergies is locked with the reason, and a closed restaurant can only be looked at.
+  It is the same cart, confirmation and second question as with Genie (`test_explore.py`, `test_hand_order.py`).
+
+  ![A restaurant's menu in groups, with a dish in the cart and the cart bar at the bottom](docs/images/explore.png)
 - **Voice:** speak in English or Hindi and hear the answers, where the browser supports it. What was heard
   is a draft to correct and send, and a spoken yes meets the same confirmation check as a typed one. Test
   it with [docs/voice-checklist.md](docs/voice-checklist.md)
