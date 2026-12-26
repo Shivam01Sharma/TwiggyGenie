@@ -49,6 +49,11 @@ export function ProfileMenu({ name, account }: { name: string | null; account: s
               <Icon name="heart" /> Favourites
             </Link>
           </li>
+          <li>
+            <Link className={ROW} href="/help" onClick={close}>
+              <Icon name="help" /> Help
+            </Link>
+          </li>
           {/* The bar at the bottom of a phone has no room for it. */}
           <li className="md:hidden">
             <Link className={ROW} href="/group" onClick={close}>

@@ -4,6 +4,7 @@ import { Logo } from "./bits";
 const LINKS = [
   ["/explore", "Explore"],
   ["/genie", "Genie"],
+  ["/help", "Help"],
   ["/try-to-break-it", "Try to break it"],
   ["/evals", "Evals"],
 ];
