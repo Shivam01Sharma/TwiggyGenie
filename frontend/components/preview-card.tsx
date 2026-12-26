@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { rupees, withCommas } from "@/lib/format";
+import { place, rupees, withCommas } from "@/lib/format";
 import type { FirstPreview, Preview } from "@/lib/types";
 import { Allergens, Notices, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
@@ -174,7 +174,7 @@ function Lines({ bill, second }: { bill: FirstPreview; second: boolean }) {
         <div>
           <dt className="shrink-0">Deliver to</dt>
           <dd className="min-w-0 break-words">
-            {bill.address.address_text}, {bill.address.city}
+            {place(bill.address)}
           </dd>
         </div>
         <div>

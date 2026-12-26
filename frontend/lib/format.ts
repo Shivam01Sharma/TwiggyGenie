@@ -8,6 +8,12 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n ===
 export const itemCount = (items: { quantity: number }[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);
 
+/** A guest's address is "City Centre, Pune": do not name the city twice. */
+export const place = ({ address_text, city }: { address_text: string; city: string }) =>
+  address_text.trim().toLowerCase().endsWith(city.toLowerCase())
+    ? address_text
+    : `${address_text}, ${city}`;
+
 export const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 export const day = (iso: string) =>

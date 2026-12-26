@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { errorOf } from "@/lib/api";
-import { day, isFinal, rupees, STATUS, time } from "@/lib/format";
+import { day, isFinal, place, rupees, STATUS, time } from "@/lib/format";
 import type { ApiError, Order, OrderStatus } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
@@ -51,7 +51,7 @@ export function OrderCard({ order }: { order: Order }) {
             </span>
           </p>
           <p className="text-base break-words text-soft">
-            {order.restaurant_name} to {order.address.address_text}, {order.address.city}.{" "}
+            {order.restaurant_name} to {place(order.address)}.{" "}
             {day(order.placed_at)}, {time(order.placed_at)}
           </p>
         </div>
