@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from pydantic import Field
 
 from app.deps import Auth, Db
-from app.schemas import Budget
+from app.schemas import Allergens, Budget
 from app.schemas_commerce import CartOut
 from app.schemas_personal import (
     DealsOut,
@@ -17,12 +17,13 @@ from app.schemas_personal import (
     FeastOut,
     HomeOut,
     NotificationsOut,
+    PassportOut,
     ReadIn,
     ReorderIn,
     ReorderOut,
     WishOut,
 )
-from app.services import deals, favourites, feast, home, notifications, reorder, wish
+from app.services import deals, favourites, feast, home, notifications, passport, reorder, wish
 from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
@@ -51,6 +52,13 @@ def plan_feast(body: FeastIn, auth: Auth, db: Db) -> FeastOut:
 @router.post("/feasts/cart")
 def feast_to_cart(body: FeastCartIn, auth: Auth, db: Db) -> CartOut:
     return feast.feast_to_cart(db, auth.user.id, body)
+
+
+@router.get("/passport/{dish_id}")
+def get_passport(
+    dish_id: str, auth: Auth, db: Db, avoid: Annotated[Allergens, Query()] = ()
+) -> PassportOut:
+    return passport.get_passport(db, auth.user.id, dish_id, avoid)
 
 
 @router.get("/deals")

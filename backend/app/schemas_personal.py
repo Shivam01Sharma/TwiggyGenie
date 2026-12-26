@@ -236,3 +236,24 @@ class FeastOut(BaseModel):
     your_diet: str | None
     your_allergens: list[str]
     warnings: list[WarningOut]
+
+
+class PassportCheck(BaseModel):
+    kind: Literal["diet", "allergy", "open", "area", "budget"]
+    label: str | None = Field(description="The diet or the allergen that was checked")
+    status: Literal["pass", "fail", "unsure", "not_set"] = Field(
+        description="unsure: the data cannot settle it, or it needs a second yes"
+    )
+    text: str
+
+
+class PassportOut(BaseModel):
+    """What was checked for this user and this dish. An explanation, never a permission."""
+
+    dish_id: str
+    dish_name: str
+    restaurant_name: str
+    listed_allergens: list[str]
+    safe_for_you: bool = Field(description="Diet and allergies only, as on every menu")
+    checks: list[PassportCheck]
+    relies_on: str
