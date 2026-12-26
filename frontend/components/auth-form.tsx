@@ -76,6 +76,14 @@ export function AuthForm({ mode, expired }: { mode: "login" | "signup"; expired?
           </span>
         )}
       </label>
+      {!signup && (
+        <Link
+          className="w-fit font-semibold text-leaf underline underline-offset-4"
+          href="/reset"
+        >
+          Forgot your password?
+        </Link>
+      )}
       <Problem error={error} />
       <button className="btn btn-main" disabled={busy}>
         {signup ? (busy ? "Creating account…" : "Create account") : busy ? "Logging in…" : "Log in"}

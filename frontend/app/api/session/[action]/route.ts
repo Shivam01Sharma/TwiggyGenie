@@ -9,7 +9,7 @@ import {
 } from "@/lib/server";
 
 /**
- * Signs in, up or out or starts a guest visit. The token goes into an httpOnly
+ * Signs in, up or out, starts a guest visit or resets a password. The token goes into an httpOnly
  * cookie and never into the response. A new recovery code does, because the user must save it.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/session/[action]">) {
@@ -28,7 +28,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[ac
     }
     return Response.json({ ok: true });
   }
-  if (!["login", "signup", "guest"].includes(action)) {
+  if (!["login", "signup", "guest", "reset"].includes(action)) {
     return Response.json({ code: "NOT_FOUND", message: "Not found." }, { status: 404 });
   }
 
