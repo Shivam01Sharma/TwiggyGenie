@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { place, rupees, withCommas } from "@/lib/format";
 import type { FirstPreview, Preview } from "@/lib/types";
+import { useSecondsLeft } from "./bill";
 import { Allergens, Notices, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
 
@@ -18,16 +19,6 @@ const whyTwice = (reason: string | null | undefined) =>
   reason
     ? `Genie asks twice because ${withCommas(reason).replace(/^The total ₹[\d,]+ is/, "this is")}`
     : "Genie asks twice for this order.";
-
-function useSecondsLeft(until: string, active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return Math.max(0, Math.ceil((Date.parse(until) - now) / 1000));
-}
 
 /**
  * Confirm only says "yes" in the chat. Whether that places the order is decided by the backend;
@@ -51,7 +42,7 @@ export function PreviewCard({
   onEdit: () => void;
 }) {
   const { chat, cartBusy, send } = useGenie();
-  const left = useSecondsLeft(preview.expires_at, latest);
+  const left = useSecondsLeft(latest ? preview.expires_at : undefined);
   const [before] = useState(outcome);
   const second = preview.stage === 2;
   const open = latest && !chat.previewStale && left > 0;
@@ -91,7 +82,7 @@ export function PreviewCard({
                 </p>
               )}
             </header>
-            {details && <Lines bill={details} second={second} />}
+            {details && <BillLines bill={details} second={second} />}
             {placed ? (
               <p
                 role="status"
@@ -142,7 +133,13 @@ export function PreviewCard({
   );
 }
 
-function Lines({ bill, second }: { bill: FirstPreview; second: boolean }) {
+export function BillLines({
+  bill,
+  second,
+}: {
+  bill: Omit<FirstPreview, "stage">;
+  second: boolean;
+}) {
   const quiet = second ? "" : "text-soft";
   return (
     <>
