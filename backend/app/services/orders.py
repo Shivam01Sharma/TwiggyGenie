@@ -432,6 +432,10 @@ def track_order(db: Session, user_id: str, order_id: str | None = None) -> Order
     if order_id is None or is_id(order_id):
         if orders := list_orders(db, user_id, order_id=order_id, limit=1):
             return orders[0]
+    if order_id is None:
+        raise AppError(
+            "NOT_FOUND", "This user has no orders yet.", "Nothing was ordered, so say so.", 404
+        )
     raise not_found("Order", "Check the order id, or leave it out to track the latest order.")
 
 

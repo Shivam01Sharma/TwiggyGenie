@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 
 from app.constants import CITY_CENTRES
 from app.db import get_sessionmaker, utcnow
+from app.errors import AppError
 from app.models import Confirmation, Dish, Order, OrderEvent, Restaurant
 from app.services import orders
 from app.services.ticker import Ticker
@@ -883,3 +884,10 @@ def test_late_allergy_says_the_dish_must_leave_the_cart(make):
     fresh = make(city="Mumbai", allergens=["shellfish"]).add("D0780")
     assert_error(fresh, "ALLERGEN_BLOCKED")
     assert "still in the cart" not in fresh.text
+
+
+def test_track_without_orders_does_not_ask_for_an_id(make, db):
+    with pytest.raises(AppError) as error:
+        orders.track_order(db, make().user_id)
+    assert error.value.code == "NOT_FOUND" and "no orders yet" in error.value.message
+    assert "order id" not in error.value.suggestion
