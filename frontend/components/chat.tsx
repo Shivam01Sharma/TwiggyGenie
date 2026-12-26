@@ -54,9 +54,9 @@ function firstBillOf(messages: ChatMessage[], i: number): FirstPreview | null {
 }
 
 export function Chat({ name }: { name: string | null }) {
-  const { chat, streaming, orders, send, stop, newChat } = useGenie();
+  const { chat, streaming, orders, send, stop, newChat, prepared, prepare } = useGenie();
   const { messages } = chat;
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(prepared);
   const typed = useRef(""); // what was in the box before the microphone was pressed
   const onHeard = useCallback(
     (heard: string) =>
@@ -80,6 +80,14 @@ export function Chat({ name }: { name: string | null }) {
   const goal = useRef(0); // where following the answer has last put the view
   const seen = useRef({ count: 0, placed: "", holdUntil: 0 });
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // Another page left words in the box: put the cursor behind them, once.
+  useEffect(() => {
+    if (!prepared) return;
+    prepare("");
+    input.current?.focus();
+    input.current?.setSelectionRange(prepared.length, prepared.length);
+  }, [prepared, prepare]);
 
   // Follow the answer, unless the reader has scrolled up. A new message always counts as new.
   useEffect(() => {

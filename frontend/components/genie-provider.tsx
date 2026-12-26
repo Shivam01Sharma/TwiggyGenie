@@ -40,6 +40,9 @@ type Genie = {
   cancelOrder: (id: string) => Promise<void>;
   loadOrders: (limit: number) => Promise<Order[]>;
   invalidatePreview: () => void;
+  /** Words that wait in the message box of the chat. They are never sent by themselves. */
+  prepared: string;
+  prepare: (text: string) => void;
 };
 export type AddResult = "added" | "conflict" | ApiError;
 const Context = createContext<Genie | null>(null);
@@ -87,6 +90,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
   const [cartBusy, setCartBusy] = useState(false);
   const [cartError, setCartError] = useState<ApiError | null>(null);
   const [orders, setOrders] = useState<Record<string, Order>>({});
+  const [prepared, prepare] = useState("");
   const known = useRef(new Set<string>()); // order ids seen so far
   const running = useRef<AbortController | null>(null);
   const loaded = useRef(false);
@@ -272,6 +276,8 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       cancelOrder,
       loadOrders,
       invalidatePreview,
+      prepared,
+      prepare,
     }),
     [
       chat,
@@ -289,6 +295,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       cancelOrder,
       loadOrders,
       invalidatePreview,
+      prepared,
     ],
   );
   // Browsers allow about six connections per site, so only the newest orders are followed.
