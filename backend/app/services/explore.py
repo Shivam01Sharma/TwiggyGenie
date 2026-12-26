@@ -19,6 +19,8 @@ from app.schemas_explore import (
     ExploreDishesIn,
     ExploreDishesOut,
     ExploreIn,
+    ExploreRestaurant,
+    ExploreRestaurantsOut,
 )
 from app.services.common import (
     active_cart,
@@ -26,6 +28,7 @@ from app.services.common import (
     effective_rules,
     get_profile,
     invalid,
+    restaurant_out,
     rule_warnings,
     travel_minutes,
 )
@@ -148,6 +151,32 @@ def _shared(city: City, restaurants: int, dishes: int) -> dict:
         "searched_as": city.typos,
         "warnings": rule_warnings(city.rules),
     }
+
+
+def explore_restaurants(db: Session, user_id: str, q: ExploreIn) -> ExploreRestaurantsOut:
+    """All matching restaurants. Those that cannot serve this user now come last."""
+    city = _load(db, user_id, q)
+    kitchens, dishes = _listed(city, q)
+    found = []
+    for kitchen in kitchens:
+        safe = [d for d in kitchen.dishes if not check_dish(city.rules, d)]
+        shown = safe or kitchen.dishes  # price and time of what the user may have, if anything
+        found.append(
+            ExploreRestaurant(
+                **restaurant_out(kitchen.restaurant).model_dump(),
+                eta_minutes=min(kitchen.eta(d) for d in shown),
+                price_from=min(d.price for d in shown),
+                matching_dish_count=len(kitchen.dishes),
+                safe_dish_count=len(safe),
+            )
+        )
+    first = {
+        "rating": lambda r: (-r.rating, r.eta_minutes),
+        "time": lambda r: (r.eta_minutes, -r.rating),
+        "price": lambda r: (r.price_from, -r.rating),
+    }[q.sort]
+    found.sort(key=lambda r: (not (r.is_open and r.safe_dish_count), *first(r), r.id))
+    return ExploreRestaurantsOut(**_shared(city, len(kitchens), len(dishes)), restaurants=found)
 
 
 def explore_dishes(db: Session, user_id: str, q: ExploreDishesIn) -> ExploreDishesOut:

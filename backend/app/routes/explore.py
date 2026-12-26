@@ -8,10 +8,17 @@ from app.deps import Auth, Db
 from app.schemas_explore import (
     ExploreDishesIn,
     ExploreDishesOut,
+    ExploreIn,
+    ExploreRestaurantsOut,
 )
 from app.services import explore
 
 router = APIRouter(prefix="/api/explore")
+
+
+@router.get("/restaurants")
+def list_restaurants(q: Annotated[ExploreIn, Query()], auth: Auth, db: Db) -> ExploreRestaurantsOut:
+    return explore.explore_restaurants(db, auth.user.id, q)
 
 
 @router.get("/dishes")

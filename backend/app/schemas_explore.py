@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.schemas import Budget
 from app.schemas_commerce import (
     DishOut,
+    RestaurantOut,
     SearchText,
     Spice,
     StrictIn,
@@ -51,6 +52,17 @@ class ExploreOut(BaseModel):
     available_cuisines: list[str]
     searched_as: dict[str, str] = Field(description="Corrected words: {typed: meant}")
     warnings: list[WarningOut]
+
+
+class ExploreRestaurant(RestaurantOut):
+    eta_minutes: int = Field(description="Fastest matching dish, delivered")
+    price_from: int = Field(description="Cheapest matching dish")
+    matching_dish_count: int
+    safe_dish_count: int = Field(description="Matching dishes that fit the user's rules")
+
+
+class ExploreRestaurantsOut(ExploreOut):
+    restaurants: list[ExploreRestaurant]
 
 
 class DishKitchen(BaseModel):

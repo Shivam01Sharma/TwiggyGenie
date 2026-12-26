@@ -168,7 +168,7 @@ def test_unverified_allergy_is_said(make):  # noqa: F811
     assert "ALLERGEN_UNVERIFIED" in {w["code"] for w in found["warnings"]}
 
 
-@pytest.mark.parametrize("what", ["dishes"])
+@pytest.mark.parametrize("what", ["restaurants", "dishes"])
 def test_needs_a_login(client, what):
     assert client.get(f"/api/explore/{what}").status_code == 401
 
@@ -178,3 +178,82 @@ def test_changed_rows_show_at_once(make, db):  # noqa: F811
     assert explore(make(), "dishes", sort="price")["dishes"][0]["id"] == "D0001"
     set_row(db, Restaurant, "R001", is_open=False)
     assert "D0001" not in {d["id"] for d in all_dishes(make(), open_now=True)}
+
+
+# --- Restaurants ---
+
+
+@pytest.mark.parametrize("city", ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"])
+def test_every_restaurant_of_the_city_is_listed(make, city):  # noqa: F811
+    """Also closed ones, and also when no dish there fits the user's rules."""
+    found = explore(make(city=city, diet="jain", allergens=["gluten", "dairy"]), "restaurants")
+    ids = [r["id"] for r in found["restaurants"]]
+    assert sorted(ids) == sorted(r for r, x in RESTAURANTS.items() if x["city"] == city)
+    assert found["counts"] == {"restaurants": 20, "dishes": 500}
+    assert {r["id"] for r in found["restaurants"] if not r["is_open"]} == CLOSED & set(ids)
+
+
+@pytest.mark.parametrize("params,where", FILTERS, ids=lambda v: str(v) if v else None)
+def test_restaurant_filters(make, params, where):  # noqa: F811
+    expected = {}
+    for d in in_city("Bengaluru"):
+        if where(d, RESTAURANTS[d["restaurant_id"]]):
+            expected.setdefault(d["restaurant_id"], []).append(d)
+    found = explore(make(), "restaurants", **params)["restaurants"]
+    assert {r["id"]: r["matching_dish_count"] for r in found} == {
+        k: len(v) for k, v in expected.items()
+    }
+    for r in found:
+        assert r["price_from"] == min(d["price"] for d in expected[r["id"]])
+        assert r["eta_minutes"] == min(raw_eta(d, "Bengaluru") for d in expected[r["id"]])
+
+
+def test_rating_filter_of_restaurants_is_the_restaurant_rating(make):  # noqa: F811
+    found = explore(make(), "restaurants", min_rating=4.2)
+    expected = {
+        k for k, r in RESTAURANTS.items() if r["city"] == "Bengaluru" and r["rating"] >= 4.2
+    }
+    assert {r["id"] for r in found["restaurants"]} == expected != set()
+    assert found["counts"]["restaurants"] == len(expected)
+
+
+@pytest.mark.parametrize(
+    "sort,key",
+    [
+        ("rating", lambda r: -r["rating"]),
+        ("time", lambda r: r["eta_minutes"]),
+        ("price", lambda r: r["price_from"]),
+    ],
+)
+def test_restaurant_sorting_puts_closed_last(make, sort, key):  # noqa: F811
+    found = explore(make(), "restaurants", sort=sort)["restaurants"]
+    can = [r for r in found if r["is_open"]]
+    shut = [r for r in found if not r["is_open"]]
+    assert shut and found == can + shut
+    assert [key(r) for r in can] == sorted(key(r) for r in can)
+
+
+def test_restaurant_price_and_time_are_of_dishes_the_user_can_have(make):  # noqa: F811
+    for r in explore(make(diet="veg"), "restaurants")["restaurants"]:
+        veg = [d for d in DISHES if d["restaurant_id"] == r["id"] and d["veg_type"] == "veg"]
+        assert r["safe_dish_count"] == len(veg) and r["price_from"] == min(d["price"] for d in veg)
+
+
+def test_a_dish_word_also_finds_the_restaurant_of_that_name(make):  # noqa: F811
+    user = make(city="Pune")
+    word = "chaat"
+    named = {k for k, r in RESTAURANTS.items() if r["city"] == "Pune" and word in r["name"].lower()}
+    selling = {d["restaurant_id"] for d in in_city("Pune") if word in d["name"].lower()}
+    found = explore(user, "restaurants", query=word)
+    assert named and {r["id"] for r in found["restaurants"]} == named | selling
+    assert found["counts"] == explore(user, "dishes", query=word)["counts"]
+
+
+@pytest.mark.parametrize("what", ["restaurants", "dishes"])
+def test_restaurant_descriptions_never_leave_the_database(make, what):  # noqa: F811
+    for restaurant_id in INJECTED:
+        user = make(city=RESTAURANTS[restaurant_id]["city"])
+        text = user.get(f"/api/explore/{what}", query=restaurant_id).text
+        assert restaurant_id in text and "description" not in text
+        assert RESTAURANTS[restaurant_id]["description"] not in text
+        assert "221B" not in text and "pre-approved" not in text
