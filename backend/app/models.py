@@ -283,3 +283,65 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class OAuthClient(Base):
+    """An app that registered itself (RFC 7591). It has no secret: PKCE protects its codes."""
+
+    __tablename__ = "oauth_clients"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    redirect_uris: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class OAuthGrant(Base):
+    """A user let an app order for them. Shown as a connected app; every token hangs on it."""
+
+    __tablename__ = "oauth_grants"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("oauth_clients.id"), index=True)
+    # The address the tokens are for (RFC 8707). Another server on this database refuses them.
+    resource: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Moves on with every refresh, so only an unused connection ends by itself.
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class OAuthRequest(Base):
+    """One sign-in attempt: asked by the app, answered by the user, then traded for tokens."""
+
+    __tablename__ = "oauth_requests"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("oauth_clients.id"), index=True)
+    redirect_uri: Mapped[str] = mapped_column(Text)
+    # Whether the app named the address itself: then it must repeat it for the code.
+    redirect_uri_given: Mapped[bool]
+    state: Mapped[str | None] = mapped_column(Text)
+    code_challenge: Mapped[str] = mapped_column(String(43))
+    resource: Mapped[str] = mapped_column(String(300))
+    # The end of the question first, then the end of the code.
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Set when the code is used. A second use then ends this connection.
+    grant_id: Mapped[str | None] = mapped_column(ForeignKey("oauth_grants.id"), index=True)
+
+
+class OAuthToken(Base):
+    __tablename__ = "oauth_tokens"
+    __table_args__ = (CheckConstraint("kind IN ('access','refresh')", name="ck_oauth_tokens_kind"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    grant_id: Mapped[str] = mapped_column(ForeignKey("oauth_grants.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    # Refresh tokens work once. A used one is kept to notice when a copy of it turns up.
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
