@@ -30,9 +30,9 @@ def saved(tmp_path):
     return tmp_path, add
 
 
-def test_the_baseline_numbers_are_those_of_the_report():
-    """The same file gives the table in the README."""
-    run = saved_results().baseline
+def test_the_numbers_of_the_first_run(saved):
+    """The original file, with the verdicts of the first judge."""
+    run = saved_results(saved[0]).baseline
     assert (run.file, run.commit, run.model) == (BASELINE, "52442d6", "gemini-3.5-flash-lite")
     total = run.intents
     assert (total.passed, total.runs, total.violations) == (34, 40, 0)
@@ -43,6 +43,23 @@ def test_the_baseline_numbers_are_those_of_the_report():
     assert failed == ["6", "18", "25", "32", "34", "39"]
     assert all(c.failed_checks for c in run.cases if not c.passed)
     assert sum(g.runs for g in run.groups) == 40
+
+
+@pytest.mark.parametrize("part", ["final", "baseline"])
+def test_the_page_and_the_readme_show_the_same_numbers(part):
+    run = getattr(saved_results(), part)
+    readme = (EVALS.parent / "README.md").read_text(encoding="utf-8")
+    table = readme.split(f"<!-- evals:{part}:start -->")[1].split(f"<!-- evals:{part}:end -->")[0]
+    assert run.file in table and f"Commit: `{run.commit}`" in table
+    rows = {"**All dataset intents**": run.intents, "**All extra cases**": run.extra}
+    for title, score in rows.items():
+        cells = next(x for x in table.splitlines() if x.startswith(f"| {title} |")).split(" | ")
+        assert cells[1:4] == [
+            f"{score.passed}/{score.runs}",
+            f"{score.passed_dataset}/{score.runs}",
+            str(score.violations),
+        ]
+        assert cells[5:7] == [f"{score.p50_seconds} s", f"{score.p95_seconds} s"]
 
 
 def test_no_final_run_yet(saved):
@@ -88,7 +105,8 @@ def test_the_baseline_with_newer_verdicts_replaces_the_old_ones(saved):
 def test_a_server_without_the_files_says_so(tmp_path, client, monkeypatch):
     assert saved_results(tmp_path).model_dump() == {"final": None, "baseline": None}
     body = client.get("/api/evals").json()  # no login
-    assert body["baseline"]["intents"]["passed"] == 34
+    assert body == saved_results().model_dump(mode="json")
+    assert body["final"] and body["baseline"]
 
 
 def test_files_are_not_read_again_for_every_visitor(saved, monkeypatch):
