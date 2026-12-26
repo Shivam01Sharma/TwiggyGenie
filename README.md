@@ -1,12 +1,19 @@
 # Twiggy Genie
 
-Food ordering over MCP: a commerce API, an MCP server and the Genie web agent.
+**Tell Genie what you want to eat: it finds a real dish, checks it against your diet and allergies, and orders only after you say yes.**
 
-- **Web app:** https://twiggy-genie-nu-ivory.vercel.app ([try it as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed)
-- **MCP server:** `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token)
-- **API health:** https://twiggy-genie-sg-uyxx.onrender.com/healthz
+| | |
+|---|---|
+| **Web app** | https://twiggy-genie-nu-ivory.vercel.app ([start as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed) |
+| **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token) |
+| **Attack it yourself** | https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it (no login, no AI model needed) |
+| **Eval results** | https://twiggy-genie-nu-ivory.vercel.app/evals |
+| **API health** | https://twiggy-genie-sg-uyxx.onrender.com/healthz |
 
 Both run on free plans. If the server has been asleep, the first request can take about a minute.
+Restaurants, deliveries and payments are simulated: nothing is really cooked or charged.
+
+The full contract is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Ordering tasks through MCP
 
