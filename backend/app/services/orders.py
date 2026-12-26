@@ -39,6 +39,7 @@ from app.services.guardrails import enforce
 
 CONFIRMATION_TTL = timedelta(minutes=10)
 SECOND_CONFIRMATION_ABOVE = 2000
+CHARGES_NOTE = "The total is item prices only. No delivery fee or tax is charged."
 STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 CANCELLABLE = ("PLACED", "ACCEPTED")
 FINAL = ("DELIVERED", "CANCELLED")
@@ -136,7 +137,7 @@ def preview_order(db: Session, user_id: str) -> PreviewOut:
         restaurant=restaurant_out(state.restaurant),
         items=items_out(state),
         total=state.total,
-        charges_note="The total is item prices only. No delivery fee or tax is charged.",
+        charges_note=CHARGES_NOTE,
         address=AddressOut(address_text=confirmation.address_text, city=confirmation.city),
         eta_minutes=state.eta_minutes,
         requires_second_confirmation=reason is not None,

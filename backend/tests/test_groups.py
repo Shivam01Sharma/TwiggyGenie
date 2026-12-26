@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.db import get_sessionmaker, utcnow
-from app.models import Cart, GroupOrder, Restaurant
+from app.models import Cart, Confirmation, Dish, GroupOrder, Restaurant
 from app.services.auth import hash_token
 from scripts.seed import DATA_DIR, seed
 
@@ -87,6 +87,12 @@ class Host(Http):
     def view(self):
         return self.ok("GET", self.path)
 
+    def bill(self):
+        return self.ok("POST", f"{self.path}/preview")
+
+    def place(self, confirmation_id):
+        return self("POST", f"{self.path}/orders", {"confirmation_id": confirmation_id})
+
     def add(self, dish, quantity=1, **more):
         body = {"dish_id": dish["id"], "quantity": quantity, **more}
         return self("POST", f"{self.path}/items", body)
@@ -112,6 +118,25 @@ def age_link(db, host):
         update(GroupOrder).where(GroupOrder.id == host.group["id"]).values(link_expires_at=past)
     )
     db.commit()
+
+
+_changed = []
+
+
+def set_dish(db, dish, **values):
+    db.execute(update(Dish).where(Dish.id == dish["id"]).values(**values))
+    db.commit()
+    _changed.append(dish["id"])
+
+
+@pytest.fixture(autouse=True)
+def restore_dataset(dataset):
+    """Undo the changes made through set_dish and shut_kitchen."""
+    yield
+    if _changed:
+        with get_sessionmaker()() as session:
+            seed(session)
+        _changed.clear()
 
 
 # --- The host and the link ---
@@ -514,3 +539,198 @@ def test_nobody_adds_through_a_shut_link(host, db, shut):
     # What was added stays. The host can still change things, unless the group itself is closed.
     assert who_has_what(host.view())["Asha"] == {pick(plain)["id"]: 1}
     assert host.add(pick(plain)).status_code == (409 if shut == "closed" else 200)
+
+
+# --- Shares, the bill and the order ---
+
+
+def orders_of(host):
+    return host.ok("GET", "orders")
+
+
+@pytest.fixture
+def table(client):
+    """A host and two friends with dishes, some of them the same."""
+    host = Host(client)
+    host.start()
+    one, two = pick(plain), pick(lambda d: d["veg_type"] == "nonveg" and safe(d))
+    host.add(one)
+    host.asha, host.ravi = Friend(host, "Asha", "veg"), Friend(host, "Ravi")
+    host.asha.add(one, 2)
+    host.ravi.add(two)
+    host.prices = one["price"], two["price"]
+    host.dishes = one, two
+    return host
+
+
+def test_shares_add_up_to_the_total(table):
+    one, two = table.prices
+    for person in (table, table.asha, table.ravi):
+        group = person.view()
+        assert [m["share"] for m in group["members"]] == [one, 2 * one, two]
+        assert group["total"] == 3 * one + two
+
+
+def test_the_host_sees_the_bill_and_places_one_order_for_everybody(table):
+    one, two = table.dishes
+    bill = table.bill()
+    assert [(m["name"], m["share"]) for m in bill["members"]] == [
+        ("Eval user", one["price"]),
+        ("Asha", 2 * one["price"]),
+        ("Ravi", two["price"]),
+    ]
+    assert bill["total"] == 3 * one["price"] + two["price"]
+    assert bill["address"]["address_text"] == "City Centre, Bengaluru"
+    assert bill["eta_minutes"] > max(one["prep_minutes"], two["prep_minutes"])
+    assert orders_of(table) == []
+
+    placed = table.place(bill["confirmation_id"]).json()
+    assert (placed["status"], placed["total"]) == ("placed", bill["total"])
+    # The kitchen gets every dish once, with everybody's quantities together.
+    assert {i["dish_id"]: i["quantity"] for i in placed["order"]["items"]} == {
+        one["id"]: 3,
+        two["id"]: 1,
+    }
+    assert [o["id"] for o in orders_of(table)] == [placed["order"]["id"]]
+    group = table.view()
+    assert (group["status"], group["order_id"]) == ("ordered", placed["order"]["id"])
+    refused(table.add(one), "GROUP_CLOSED")
+    refused(table("POST", f"{table.path}/preview"), "GROUP_CLOSED")
+
+
+def test_friends_see_what_was_ordered_but_never_the_address(table, db):
+    before = table.asha.view()
+    table.place(table.bill()["confirmation_id"])
+    price = table.dishes[0]["price"]
+    set_dish(db, table.dishes[0], price=price + 100)
+    after = table.asha.view()
+    assert (after["status"], after["order_status"]) == ("ordered", "PLACED")
+    assert after["members"] == before["members"]  # shares keep the prices of the order
+    assert after["order_id"] is None
+    assert "City Centre" not in str(before) + str(after)
+    assert "budget" not in str(before) + str(after)
+    age_link(db, table)
+    assert table.asha.view() == after | {
+        "link_status": "expired",
+        "link_expires_at": table.view()["link_expires_at"],
+    }
+    refused(table.asha.add(table.dishes[0]), "GROUP_CLOSED")
+
+
+def test_a_guest_cannot_order(table, client):
+    """Not with their own session, not with the host's bill, not with an account of their own."""
+    bill = table.bill()["confirmation_id"]
+    body = {"confirmation_id": bill}
+    stranger = Host(client)
+    for path, json_body in (
+        (f"{table.path}/preview", None),
+        (f"{table.path}/orders", body),
+        ("orders/preview", None),
+        ("orders", body),
+    ):
+        refused(table.asha("POST", path, json_body), "UNAUTHORIZED", 401)
+        refused(table.asha("POST", path, json_body, token=table.link), "UNAUTHORIZED", 401)
+    refused(stranger("POST", f"{table.path}/preview"), "NOT_FOUND", 404)
+    refused(stranger("POST", f"{table.path}/orders", body), "NOT_FOUND", 404)
+    refused(stranger("POST", "orders", body), "CONFIRMATION_INVALID")
+    for path in ("friend/preview", "friend/orders", "friend/order"):
+        assert table.asha("POST", path, body).status_code in (404, 405)
+    assert orders_of(table) == orders_of(stranger) == []
+    assert table.place(bill).json()["status"] == "placed"  # the bill was not used up
+
+
+def test_an_empty_group_has_no_bill(host):
+    Friend(host)
+    refused(host("POST", f"{host.path}/preview"), "CART_EMPTY")
+
+
+def test_a_bill_works_once(table):
+    bill = table.bill()["confirmation_id"]
+    assert table.place(bill).json()["status"] == "placed"
+    refused(table.place(bill), "CONFIRMATION_INVALID")
+    refused(table.place("made-up-id"), "CONFIRMATION_INVALID")
+    assert len(orders_of(table)) == 1
+
+
+def test_a_bill_expires(table, db):
+    bill = table.bill()["confirmation_id"]
+    past = utcnow() - timedelta(seconds=1)
+    db.execute(update(Confirmation).where(Confirmation.id == bill).values(expires_at=past))
+    db.commit()
+    refused(table.place(bill), "CONFIRMATION_EXPIRED")
+
+
+def _add_and_take_back(table, db):
+    table.ravi.add(table.dishes[0])
+    table.ravi.ok("DELETE", f"friend/items/{table.dishes[0]['id']}")
+
+
+CHANGES = {
+    "a friend adds": lambda t, db: t.ravi.add(t.dishes[0]),
+    "added and taken back": _add_and_take_back,
+    "a friend's rules": lambda t, db: t.ravi.ok(
+        "PUT", "friend/me", {"diet": "nonveg", "allergens": ["mustard"]}
+    ),
+    "a friend is removed": lambda t, db: t.ok("DELETE", f"{t.path}/members/{t.ravi.id}"),
+    "a price": lambda t, db: set_dish(db, t.dishes[0], price=t.prices[0] + 1),
+    "the address": lambda t, db: t.ok("PUT", "profile", {"address_text": "Another door"}),
+    "the host's allergies": lambda t, db: t.ok("PUT", "profile", {"allergens": ["mustard"]}),
+}
+
+
+@pytest.mark.parametrize("change", CHANGES)
+def test_any_change_after_the_bill_needs_a_new_bill(table, db, change):
+    bill = table.bill()["confirmation_id"]
+    CHANGES[change](table, db)
+    refused(table.place(bill), "CART_CHANGED")
+    assert orders_of(table) == []
+    assert table.place(table.bill()["confirmation_id"]).json()["status"] == "placed"
+
+
+def test_joining_and_link_changes_keep_the_bill(table):
+    """Nothing that is ordered changes, so the host is not asked again for nothing."""
+    bill = table.bill()["confirmation_id"]
+    Friend(table, "Late")
+    table.ok("DELETE", f"{table.path}/link")
+    assert table.place(bill).json()["status"] == "placed"
+
+
+@pytest.mark.parametrize("limit", ["budget", "2000"])
+def test_a_large_order_needs_a_second_yes(client, limit):
+    host = Host(client, budget=1 if limit == "budget" else None)
+    host.start()
+    dish = pick(plain)
+    quantity = 1 if limit == "budget" else 2000 // dish["price"] + 1
+    Friend(host).add(dish, quantity)
+    bill = host.bill()
+    assert bill["requires_second_confirmation"]
+    first = host.place(bill["confirmation_id"]).json()
+    assert first["status"] == "needs_second_confirmation"
+    assert orders_of(host) == [] and host.view()["status"] == "open"
+    refused(host.place(bill["confirmation_id"]), "CONFIRMATION_INVALID")
+    assert host.place(first["confirmation_id"]).json()["status"] == "placed"
+
+
+def test_a_change_between_the_two_yeses_is_noticed(client):
+    host = Host(client, budget=1)
+    host.start()
+    friend = Friend(host)
+    friend.add(pick(plain))
+    second = host.place(host.bill()["confirmation_id"]).json()["confirmation_id"]
+    friend.add(pick(plain))
+    refused(host.place(second), "CART_CHANGED")
+
+
+def test_a_group_and_the_normal_cart_never_mix(table):
+    """Two carts of one user: neither bill works for the other, and ordering one keeps the other."""
+    dish = table.dishes[1]
+    table.ok("POST", "cart/items", {"dish_id": dish["id"]})
+    cart = table.ok("GET", "cart")
+    own = table.ok("POST", "orders/preview")["confirmation_id"]
+    group = table.bill()["confirmation_id"]
+    refused(table.place(own), "CART_CHANGED")
+    refused(table("POST", "orders", {"confirmation_id": group}), "CART_CHANGED")
+    assert table.place(group).json()["status"] == "placed"
+    assert table.ok("GET", "cart") == cart
+    assert table.ok("POST", "orders", {"confirmation_id": own})["status"] == "placed"
+    assert len(orders_of(table)) == 2

@@ -16,7 +16,16 @@ from sqlalchemy.orm import Session
 
 from app.db import utcnow
 from app.errors import AppError
-from app.models import Cart, Dish, GroupItem, GroupMember, GroupOrder, Profile, Restaurant
+from app.models import (
+    Cart,
+    Dish,
+    GroupItem,
+    GroupMember,
+    GroupOrder,
+    OrderItem,
+    Profile,
+    Restaurant,
+)
 from app.schemas_commerce import ReasonOut, WarningOut
 from app.schemas_groups import (
     FriendJoined,
@@ -46,6 +55,7 @@ from app.services.common import (
     unverified_warnings,
 )
 from app.services.guardrails import Rules, check_dish, check_open, dish_allergens, enforce_each
+from app.services.orders import track_order
 
 LIST_LIMIT = 20
 MAX_FRIENDS = 20
@@ -61,27 +71,35 @@ class GroupState:
     restaurant: Restaurant
     members: list[GroupMember]  # the host first
     lines: dict[str, list[tuple[GroupItem, Dish]]]  # by member id
+    ordered: dict[str, OrderItem]  # by dish id: names and prices as they were ordered
 
     @property
     def host(self) -> GroupMember:
         return self.members[0]
 
 
-def load_state(db: Session, group: GroupOrder) -> GroupState:
+def load_state(db: Session, group: GroupOrder, *, lock: bool = False) -> GroupState:
+    """`lock` keeps the profile, restaurant and dishes unchanged until the transaction ends."""
     fresh = {"populate_existing": True}
-    lines = defaultdict(list)
-    for item, dish in db.execute(
+    query = (
         select(GroupItem, Dish)
         .join(Dish, Dish.id == GroupItem.dish_id)
         .where(GroupItem.group_id == group.id)
         .order_by(GroupItem.dish_id)
         .execution_options(**fresh)
-    ):
+    )
+    restaurant = select(Restaurant).where(Restaurant.id == group.restaurant_id)
+    if lock:
+        query = query.with_for_update(read=True, of=Dish)
+        restaurant = restaurant.with_for_update(read=True)
+    lines = defaultdict(list)
+    for item, dish in db.execute(query):
         lines[item.member_id].append((item, dish))
+    ordered = select(OrderItem).where(OrderItem.order_id == group.order_id)
     return GroupState(
         group=group,
-        profile=get_profile(db, group.host_id),
-        restaurant=db.get_one(Restaurant, group.restaurant_id, **fresh),
+        profile=get_profile(db, group.host_id, lock=lock),
+        restaurant=db.scalars(restaurant.execution_options(**fresh)).one(),
         members=list(
             db.scalars(
                 select(GroupMember)
@@ -91,6 +109,7 @@ def load_state(db: Session, group: GroupOrder) -> GroupState:
             )
         ),
         lines=lines,
+        ordered={i.dish_id: i for i in db.scalars(ordered)} if group.order_id else {},
     )
 
 
@@ -100,22 +119,19 @@ def view(db: Session, group: GroupOrder, viewer_id: str) -> GroupOut:
     viewer = next((m for m in state.members if m.id == viewer_id), None)
     if viewer is None:
         raise not_a_member()
+    members = members_out(state, viewer)
     return GroupOut(
         id=group.id,
         status=group.status,
         restaurant=restaurant_out(state.restaurant),
         link_status=link_status(group),
         link_expires_at=group.link_expires_at,
-        members=[
-            MemberOut(
-                id=m.id,
-                name=m.name,
-                is_host=m.is_host,
-                is_you=m.id == viewer.id,
-                items=[_item_out(state, m, viewer, item, dish) for item, dish in state.lines[m.id]],
-            )
-            for m in state.members
-        ],
+        members=members,
+        total=sum(m.share for m in members),
+        order_id=group.order_id if viewer.is_host else None,
+        order_status=(
+            track_order(db, group.host_id, group.order_id).status if group.order_id else None
+        ),
         your_rules=(
             None if viewer.is_host else RulesOut(diet=viewer.diet, allergens=viewer.allergens)
         ),
@@ -142,18 +158,39 @@ def rules_for(state: GroupState, member: GroupMember, viewer: GroupMember) -> li
     return rules
 
 
+def members_out(state: GroupState, viewer: GroupMember) -> list[MemberOut]:
+    """Everybody with their dishes and share. There are no fees to split."""
+    result = []
+    for m in state.members:
+        items = [_item_out(state, m, viewer, item, dish) for item, dish in state.lines[m.id]]
+        result.append(
+            MemberOut(
+                id=m.id,
+                name=m.name,
+                is_host=m.is_host,
+                is_you=m.id == viewer.id,
+                items=items,
+                share=sum(i.line_total for i in items),
+            )
+        )
+    return result
+
+
 def _item_out(
     state: GroupState, member: GroupMember, viewer: GroupMember, item: GroupItem, dish: Dish
 ) -> GroupItemOut:
-    reasons = [r for rules in rules_for(state, member, viewer) for r in check_dish(rules, dish)]
+    sold = state.ordered.get(dish.id, dish)  # an order keeps its names and prices
+    # Nothing is blocked any more once it is ordered.
+    everybody = [] if state.ordered else rules_for(state, member, viewer)
+    reasons = [r for rules in everybody for r in check_dish(rules, dish)]
     # Why somebody else's dish is blocked is about their health, so other friends are not told.
     told = viewer.is_host or viewer.id == member.id
     return GroupItemOut(
         dish_id=dish.id,
-        name=dish.name,
-        price=dish.price,
+        name=sold.name,
+        price=sold.price,
         quantity=item.quantity,
-        line_total=dish.price * item.quantity,
+        line_total=sold.price * item.quantity,
         veg_type=dish.veg_type,
         spice_level=dish.spice_level,
         allergens=dish_allergens(dish),
@@ -163,6 +200,8 @@ def _item_out(
 
 
 def warnings_for(state: GroupState, viewer: GroupMember) -> list[WarningOut]:
+    if state.group.status != "open":
+        return []
     warnings = rule_warnings(own_rules(state, viewer))
     if viewer.is_host:  # who orders must know what could not be checked for the others
         for friend in state.members[1:]:
@@ -429,7 +468,9 @@ def join(db: Session, raw: str | None, body: JoinIn) -> FriendJoined:
     return FriendJoined(group=view(db, group, friend.id), token=token)
 
 
-def friend_group(db: Session, raw: str | None) -> tuple[GroupOrder, GroupMember]:
+def friend_group(
+    db: Session, raw: str | None, *, looking: bool = False
+) -> tuple[GroupOrder, GroupMember]:
     """The friend behind a session token, while the link is open."""
     row = None
     if raw:
@@ -442,12 +483,14 @@ def friend_group(db: Session, raw: str | None) -> tuple[GroupOrder, GroupMember]
     if row is None:
         raise not_a_member()
     group, member = row
-    check_link(group)
+    # After ordering, friends can still look up their share, unless the host revoked the link.
+    if not (looking and group.status == "ordered" and group.link_revoked_at is None):
+        check_link(group)
     return group, member
 
 
 def view_as_friend(db: Session, raw: str | None) -> GroupOut:
-    group, member = friend_group(db, raw)
+    group, member = friend_group(db, raw, looking=True)
     return view(db, group, member.id)
 
 

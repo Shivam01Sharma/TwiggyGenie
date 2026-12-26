@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from app.deps import Auth, Db, RawToken
-from app.schemas_commerce import MenuOut
+from app.schemas_commerce import MenuOut, PlaceIn, PlaceOut
 from app.schemas_groups import (
     FriendJoined,
     FriendRulesIn,
@@ -11,12 +11,13 @@ from app.schemas_groups import (
     GroupIn,
     GroupItemIn,
     GroupOut,
+    GroupPreviewOut,
     GroupSummary,
     JoinIn,
     LinkIn,
     LinkOut,
 )
-from app.services import group_items, groups
+from app.services import group_checkout, group_items, groups
 
 router = APIRouter(prefix="/api")
 
@@ -74,6 +75,16 @@ def host_removes(group_id: str, member_id: str, dish_id: str, auth: Auth, db: Db
     """The host may remove anybody's dish."""
     group, host = groups.host_group(db, auth.user.id, group_id)
     return group_items.remove_item(db, group, host, member_id, dish_id)
+
+
+@router.post("/groups/{group_id}/preview")
+def preview(group_id: str, auth: Auth, db: Db) -> GroupPreviewOut:
+    return group_checkout.preview(db, auth.user.id, group_id)
+
+
+@router.post("/groups/{group_id}/orders")
+def place(group_id: str, body: PlaceIn, auth: Auth, db: Db) -> PlaceOut:
+    return group_checkout.place(db, auth.user.id, group_id, body.confirmation_id)
 
 
 # --- Friends. The bearer token is the link's secret until they join, then their own ---

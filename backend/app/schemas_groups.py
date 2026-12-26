@@ -6,7 +6,15 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas import Allergens, Clean, Diet
-from app.schemas_commerce import Id, Mode, ReasonOut, RestaurantOut, StrictIn, WarningOut
+from app.schemas_commerce import (
+    AddressOut,
+    Id,
+    Mode,
+    ReasonOut,
+    RestaurantOut,
+    StrictIn,
+    WarningOut,
+)
 
 PersonName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40), Clean
@@ -73,6 +81,7 @@ class MemberOut(BaseModel):
     is_host: bool
     is_you: bool
     items: list[GroupItemOut]
+    share: int = Field(description="What this person's dishes cost. The shares add up to the total")
 
 
 class GroupOut(BaseModel):
@@ -84,6 +93,9 @@ class GroupOut(BaseModel):
     link_status: LinkStatus
     link_expires_at: datetime
     members: list[MemberOut] = Field(description="The host first, then in order of joining")
+    total: int
+    order_id: str | None = Field(description="Only for the host, once it is ordered")
+    order_status: str | None = Field(description="How far the order is, for everybody")
     your_rules: RulesOut | None = Field(description="A friend's own. The host's are the profile")
     warnings: list[WarningOut]
 
@@ -96,6 +108,22 @@ class GroupCreated(BaseModel):
 class FriendJoined(BaseModel):
     group: GroupOut
     token: str
+
+
+class GroupPreviewOut(BaseModel):
+    """The bill, person by person. For the host only."""
+
+    confirmation_id: str
+    expires_at: datetime
+    restaurant: RestaurantOut
+    members: list[MemberOut] = Field(description="Everybody who has a dish")
+    total: int
+    charges_note: str
+    address: AddressOut
+    eta_minutes: int
+    requires_second_confirmation: bool
+    second_confirmation_reason: str | None
+    warnings: list[WarningOut]
 
 
 class GroupSummary(BaseModel):
