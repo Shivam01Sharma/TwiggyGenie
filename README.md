@@ -22,7 +22,7 @@ The second creates one eval user per task on that server and places small simula
 - **Ideas:** dishes for the hour in India and the weather (Open-Meteo), within the user's diet and allergies
 - **`/try-to-break-it`:** seven fixed attacks on the running server, each with a new test user, and the
   server's own answers. No login, and rate limited
-- **`/evals`:** the saved eval results, "Pending" until the final run is complete
+- **`/evals`:** the saved eval results, with every case of the final run and of the baseline
 
 ## Evals
 
@@ -72,8 +72,8 @@ Failures:
 ### Baseline, before the fixes
 
 The baseline stopped at the provider's daily limit. All 40 dataset intents are in it. The extra cases
-listed as not run were left out for good, so they have no "before" number. The verdicts of the new
-judge on the baseline are pending unless they are shown below.
+listed as not run were left out for good, so they have no "before" number. The numbers below use the
+verdicts of the new judge; the ones it changed are listed.
 
 <!-- evals:baseline:start -->
 - Model: `gemini-3.5-flash-lite`
