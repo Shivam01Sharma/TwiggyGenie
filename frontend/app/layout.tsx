@@ -14,8 +14,11 @@ const mukta = Mukta({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Twiggy Genie", template: "%s · Twiggy Genie" },
-  description: "Order food by telling Genie what you feel like eating.",
+  title: { default: "Twiggy Genie: make a wish, get it cooking", template: "%s · Twiggy Genie" },
+  description:
+    "Tell Genie what you feel like eating. It checks your diet and allergies, and orders only after you say yes.",
+  openGraph: { siteName: "Twiggy Genie", type: "website", locale: "en_IN" },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = {
   themeColor: [
