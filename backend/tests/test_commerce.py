@@ -863,3 +863,10 @@ def test_cheapest_is_an_order_and_not_a_name(make):
         for r in found:
             shown = [d["price"] for d in r["dishes"]]
             assert shown == sorted(shown)
+
+
+def test_menu_understands_cheapest(make):
+    user = make(city="Chennai")
+    dishes = user.get("/api/restaurants/R048/menu", query="cheapest fish fry").json()["dishes"]
+    prices = [d["price"] for d in dishes]
+    assert len(prices) == 8 and prices == sorted(prices)

@@ -212,7 +212,8 @@ def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOu
     profile = get_profile(db, user_id)
     rules = effective_rules(profile, active_cart(db, user_id))
     travel = travel_minutes(profile, restaurant)
-    tokens = set(words(q.query or ""))
+    text, cheapest = split_cheap(q.query or "")
+    tokens = set(words(text))
     query = select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
     menu = list(db.scalars(query))
     matching = [
@@ -224,6 +225,8 @@ def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOu
     ]
     hidden = [d for d in matching if check_dish(rules, d)] if q.only_safe else []
     shown = [d for d in matching if d not in hidden]
+    if cheapest:
+        shown.sort(key=lambda d: (d.price, d.id))
     message = f"Showing {len(shown)} of {len(menu)} dishes."
     if not matching:
         message = f"None of the {len(menu)} dishes here match. Leave out the filters to see all."
