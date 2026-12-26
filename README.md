@@ -227,6 +227,26 @@ All have typed input and output schemas ([mcp_server.py](backend/app/mcp_server.
 errors with `code`, `message` and `suggestion`. No tool accepts a delivery address or an override. Every input is
 listed in [SPEC section 5](docs/SPEC.md).
 
+## Requirements and proof
+
+Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 December 2026.
+
+| | Requirement | Status | Proof |
+|---|---|---|---|
+| M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: signup, login, guest |
+| M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py` |
+| M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. Real client: MCP Inspector |
+| M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below |
+| M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_attacks.py`. Live: 7 of 7 attacks held, 15 of 15 ordering tasks |
+| M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals) |
+| G1 | Streaming, with the tool calls visible | Done | `test_order_and_events`, "How Genie did it" under each answer |
+| G2 | Remembers preferences | Done | Diet, allergies and budget from the profile, "my usual" from past orders: `test_usual_is_from_real_orders_and_rechecked` |
+| G3 | Live tracking in the chat | Done | `test_order_events_stream`, second screenshot above |
+| Bonus | Hinglish | Done | `test_understand.py`, 2 of 2 Hinglish eval cases |
+| Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. Not tested with a real microphone |
+| Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
+| Bonus | Group orders | **Not built** | |
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
