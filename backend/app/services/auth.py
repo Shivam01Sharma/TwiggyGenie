@@ -24,6 +24,7 @@ from app.services.rate_limit import (
     login_by_account,
     login_by_ip,
     reset_by_ip,
+    signup_by_ip,
 )
 
 SESSION_LABEL = "session"
@@ -87,7 +88,12 @@ def _hash_recovery_code(code: str) -> str:
     return hash_token("".join(c for c in code.upper() if c.isalnum()))
 
 
-def signup(db: Session, email: str, password: str, name: str | None) -> tuple[str, ApiToken, str]:
+def signup(
+    db: Session, email: str, password: str, name: str | None, client_ip: str
+) -> tuple[str, ApiToken, str]:
+    # Every attempt counts: a refused one costs a slow hash too, and tells if an email is taken.
+    if wait := signup_by_ip.hit(client_ip):
+        raise too_many("Too many new accounts.", wait)
     code = _new_recovery_code()
     user = User(
         email=email,

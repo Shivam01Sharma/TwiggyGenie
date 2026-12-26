@@ -13,7 +13,7 @@ from app.db import engine_args, utcnow
 from app.models import ApiToken, User
 from app.services import auth
 from app.services.auth import hash_token
-from app.services.rate_limit import RateLimiter, login_by_ip
+from app.services.rate_limit import RateLimiter, login_by_ip, signup_by_ip
 
 PASSWORD = "correct horse battery"
 
@@ -58,6 +58,21 @@ def test_duplicate_email(client, account):
     body = {"email": account[0].upper(), "password": PASSWORD}
     response = client.post("/api/auth/signup", json=body)
     assert (response.status_code, response.json()["code"]) == (409, "EMAIL_TAKEN")
+
+
+def test_signups_are_limited_per_visitor(client, account, monkeypatch):
+    monkeypatch.setattr("app.routes.auth.client_ip", lambda request: "192.0.2.1")
+    monkeypatch.setattr(signup_by_ip, "limit", 2)
+
+    def signup(email):
+        return client.post("/api/auth/signup", json={"email": email, "password": PASSWORD})
+
+    assert signup(f"{uuid4().hex}@example.com").status_code == 201
+    assert signup(account[0]).status_code == 409  # a taken email counts too
+    refused = signup(f"{uuid4().hex}@example.com")
+    assert refused.status_code == 429 and refused.json()["code"] == "RATE_LIMITED"
+    monkeypatch.setattr("app.routes.auth.client_ip", lambda request: "192.0.2.2")
+    assert signup(f"{uuid4().hex}@example.com").status_code == 201
 
 
 def test_wrong_password_and_unknown_user_look_the_same(client, account):

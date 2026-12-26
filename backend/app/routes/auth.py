@@ -40,8 +40,10 @@ def _me(auth: Auth) -> MeOut:
 
 
 @router.post("/auth/signup", status_code=201)
-def signup(body: SignupIn, db: Db) -> AuthWithCodeOut:
-    raw, token, code = auth_service.signup(db, body.email, body.password, body.name)
+def signup(body: SignupIn, request: Request, db: Db) -> AuthWithCodeOut:
+    raw, token, code = auth_service.signup(
+        db, body.email, body.password, body.name, client_ip(request)
+    )
     return AuthWithCodeOut(token=raw, expires_at=token.expires_at, recovery_code=code)
 
 

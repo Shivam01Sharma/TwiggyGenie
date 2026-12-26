@@ -34,6 +34,7 @@ from app.services.rate_limit import (  # noqa: E402
     login_by_account,
     login_by_ip,
     reset_by_ip,
+    signup_by_ip,
 )
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -97,6 +98,7 @@ def fresh_rate_limits():
     login_by_account.clear()
     login_by_ip.clear()
     reset_by_ip.clear()
+    signup_by_ip.clear()
     guest_by_ip.clear()
     guest_total.clear()
     attack_by_ip.clear()
