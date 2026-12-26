@@ -210,6 +210,23 @@ Keep `Authorization:${AUTH_HEADER}` without a space. Then quit Claude Desktop co
 the arguments above. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
 their documentation.
 
+## The 8 MCP tools
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Finds open restaurants in the user's city, with ETA and up to 3 matching dishes that are safe for the user |
+| `get_menu` | One restaurant's dishes, with allergens, `safe_for_you` and the reasons for a block |
+| `add_to_cart` | Adds a dish, or sets its exact quantity (0 removes it). Can add an allergy or a spending limit, never remove an allergy |
+| `view_cart` | Items, total, ETA and warnings |
+| `preview_order` | Checks everything and returns the bill with a `confirmation_id`. Does not order |
+| `place_order` | Orders with that id, once. Above ₹2,000 or the usual budget it first returns a second id and orders nothing |
+| `track_order` | Status, timeline and ETA of one order, or of the latest |
+| `cancel_order` | Cancels while the order is PLACED or ACCEPTED |
+
+All have typed input and output schemas ([mcp_server.py](backend/app/mcp_server.py)). Refusals come back as tool
+errors with `code`, `message` and `suggestion`. No tool accepts a delivery address or an override. Every input is
+listed in [SPEC section 5](docs/SPEC.md).
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
