@@ -102,7 +102,7 @@ export function PreviewCard({
               <>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    className={`btn grow ${second ? "bg-[#2a1b02] text-white hover:opacity-90" : "btn-saffron"}`}
+                    className={`btn grow-[3] ${second ? "bg-[#2a1b02] text-white hover:opacity-90" : "btn-saffron"}`}
                     disabled={cartBusy}
                     onClick={() => send(CONFIRM)}
                   >
@@ -111,7 +111,7 @@ export function PreviewCard({
                       : `Confirm ${rupees(preview.total)}`}
                   </button>
                   <button
-                    className={`btn ${second ? "border-[#2a1b02]" : "btn-quiet"}`}
+                    className={`btn grow ${second ? "border-[#2a1b02]" : "btn-quiet"}`}
                     onClick={onEdit}
                   >
                     Edit
