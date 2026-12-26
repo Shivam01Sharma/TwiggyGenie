@@ -44,8 +44,9 @@ def test_every_saving_is_the_distance_to_the_median(make, city):  # noqa: F811
             assert dish["price"] == RAW[dish["id"]]["price"]
             assert dish["prices_compared"] == len(prices)
             assert dish["usual_price"] == int(median(prices))
-            enough = len(prices) >= 3
-            assert dish["saving"] == (max(0, dish["usual_price"] - dish["price"]) if enough else 0)
+            below = dish["usual_price"] - dish["price"]
+            clear = len(prices) >= 3 and below >= max(10, dish["usual_price"] * 0.1)
+            assert dish["saving"] == (below if clear else 0)
     for dish in found["deals"] + found["best_value"]:
         assert dish["prices_compared"] >= 3
         assert dish["saving"] >= max(10, dish["usual_price"] * 0.1)

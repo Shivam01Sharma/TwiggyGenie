@@ -82,7 +82,7 @@ def deal_out(city: City, offer: Offer) -> DealDish:
         **dish_out(offer.dish, city.rules, kitchen.travel).model_dump(),
         restaurant=DishKitchen.model_validate(kitchen.restaurant, from_attributes=True),
         usual_price=offer.usual,
-        saving=offer.saving,
+        saving=offer.saving if offer.is_deal else 0,  # ₹3 less is not worth a mention
         prices_compared=offer.compared,
     )
 

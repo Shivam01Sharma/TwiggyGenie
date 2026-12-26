@@ -20,7 +20,7 @@ class DealDish(ExploreDish):
     """`price` is what the dish costs. The other numbers only compare it, and change no total."""
 
     usual_price: int = Field(description="Median price of this dish in the city, rounded down")
-    saving: int = Field(description="How far the price is below the usual price, in ₹; 0 if not")
+    saving: int = Field(description="₹ below the usual price; 0 when it is no deal")
     prices_compared: int = Field(description="Menu prices the median was taken from")
 
 
