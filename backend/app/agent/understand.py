@@ -215,20 +215,36 @@ def stated_max_total(text: str) -> int | None:
 
 _COUNTS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
-    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "a dozen": 12,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
 }  # fmt: skip
 # "do" and "char" are also English words, so Hindi numbers count only in clearly Hindi phrases.
 _HINDI_COUNTS = {
     "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "panch": 5, "paanch": 5, "chhe": 6,
     "saat": 7, "aath": 8, "nau": 9, "das": 10,
 }  # fmt: skip
+# At the start of a message "do" is a number only if English could not go on like this.
+_HINDI_N = (
+    r"(do(?! (?:you|we|they|i|it|not|the|this|that|a|an|your|as|whatever|something|anything|"
+    r"please|let|me|order|have|kar|na|de|give)\b)|"
+    rf"{'|'.join(c for c in _HINDI_COUNTS if c != 'do')})\b"
+)
+# Written as digits first, so that every pattern below knows them.
+_HALF_DOZEN = re.compile(r"\b(?:half (?:a )?|aadha )(?:dozen|darjan|darzan)\b")
+_DOZENS = re.compile(
+    rf"\b(?:(an?|\d|{'|'.join([*_COUNTS, *_HINDI_COUNTS])}) )?(?:dozen|darjan|darzan)\b"
+)
+_COUPLE = re.compile(r"\b(?:a )?(?:couple|pair) of\b|\ba couple\b")
 _N = rf"(\d{{1,2}}|{'|'.join(_COUNTS)})\b"
 _ANY_N = rf"(\d{{1,2}}|{'|'.join([*_COUNTS, *_HINDI_COUNTS])})\b"
+_NOT_FOOD = (
+    r"option|question|thing|moment|sec|minute|time\b|idea|suggestion|place|restaurant|friend|guest|"
+    r"kid|us\b|log\b|dost|baar|baat|kaam|cheez|din\b|jagah|chance|try\b"
+)
 # Numbers that measure something else: time, money, people, ratings; and "one more option".
 _NOT_A_COUNT = (
     r"(?!\s*(?:[.,:/%₹-]\s*\d|%|₹|-?\s*(?:min|hour|hr|day|week|km|rs\b|inr|rupee|rupay|k\b|hundred|"
-    r"thousand|people|person|star|am\b|pm\b|more\b|other\b|option|question|thing|moment|sec|that\b|"
-    r"which\b|with\b|under\b|of (?:the|your|my)\b)))"
+    r"thousand|people|person|star|am\b|pm\b|more\b|aur\b|other\b|that\b|which\b|with\b|under\b|"
+    rf"of (?:the|your|my)\b|{_NOT_FOOD})))"
 )
 _UNIT = r"(?:x\b|plates?|portions?|pieces?|pcs|servings?|of (?:them|it|those|these|each)\b)"
 _VERB = r"(?:order|get|want|need|send|add|buy|bring|take|have|give)"
@@ -240,17 +256,44 @@ _QUANTITIES = [
     re.compile(rf"^(?:i'll have |i want )?{_N}{_NOT_A_COUNT}(?=\s+[a-z])"),
     re.compile(rf"(?<![\d.₹])\b{_ANY_N}\s*{_UNIT}"),
     re.compile(rf"(?<![\d.₹])\b{_ANY_N}{_NOT_A_COUNT} (?:[a-z]+ ){{0,4}}?{_HINDI_VERB}"),
+    # "teen biryani", "mujhe do dosa": at the start, unless "do" is the English word.
+    re.compile(
+        rf"^(?:(?:mujhe|mujhko|hume|hamein|humko|bhai|yaar|haan|ji|acha|accha|aaj) )*{_HINDI_N}"
+        rf"{_NOT_A_COUNT}(?= [a-z])"
+    ),
+    re.compile(rf"\b(?:ke|mere|hamare|humare|apne|sabke) liye {_ANY_N}{_NOT_A_COUNT}"),
+    # A second dish with its own number: "two dosas and one vada".
+    re.compile(rf"(?:,|\band|\bplus|\+) ?{_N}{_NOT_A_COUNT}(?= [a-z])"),
+    re.compile(rf"\baur {_HINDI_N}{_NOT_A_COUNT}(?= [a-z])"),
 ]
+_MORE = re.compile(
+    rf"(?<![\d.₹])\b{_ANY_N} (?:more|aur|extra)\b"
+    rf"(?! (?:{_NOT_FOOD}|than\b|min|hour|people|person))"
+)
+
+
+def _count(word: str) -> int:
+    return int(word) if word.isdigit() else (_COUNTS | _HINDI_COUNTS)[word]
+
+
+def _with_digits(text: str) -> str:
+    """ "half a dozen samosas" as "6 samosas"."""
+    folded = _COUPLE.sub("2", _HALF_DOZEN.sub("6", " ".join(_fold(text).split())))
+    return _DOZENS.sub(
+        lambda m: str(12 * (1 if m[1] in (None, "a", "an") else _count(m[1]))), folded
+    )
+
+
+def stated_more(text: str) -> int | None:
+    """How many on top of what is there: "one more", "do aur"."""
+    found = {_count(m[1]) for m in _MORE.finditer(_with_digits(text))}
+    return found.pop() if len(found) == 1 else None
 
 
 def stated_quantity(text: str) -> int | None:
     """How many the user wants, or None. Two different numbers belong to two dishes: also None."""
-    folded = " ".join(_fold(text).split())
-    found = set()
-    for pattern in _QUANTITIES:
-        for match in pattern.finditer(folded):
-            word = match[1]
-            found.add(int(word) if word.isdigit() else (_COUNTS | _HINDI_COUNTS)[word])
+    folded = _with_digits(text)
+    found = {_count(m[1]) for pattern in [*_QUANTITIES, _MORE] for m in pattern.finditer(folded)}
     count = found.pop() if len(found) == 1 else 0
     return count if 1 <= count <= 50 else None
 

@@ -30,6 +30,7 @@ from app.agent.understand import (
     reply_language,
     stated_allergens,
     stated_max_total,
+    stated_more,
     stated_quantity,
 )
 from app.models import Dish
@@ -476,11 +477,20 @@ class Turn:
             self._avoid(normalise_allergens(_strings(arguments.get("avoid_allergens"))))
             arguments["avoid_allergens"] = self._with_avoid(None)
             self._limit(arguments)
+            self._add_more(arguments)
             # The first dish after "make it two" gets that quantity, even if the model forgot it.
             empty = not (self._cart or {}).get("items")
             if self._carried and empty and arguments.get("quantity") in (None, 1):
                 arguments["quantity"] = self._carried
         return None
+
+    def _add_more(self, arguments: dict[str, Any]) -> None:
+        """ "One more" is added to what is there, even if the model sets the quantity to one."""
+        more = stated_more(self.text)
+        if more and arguments.get("mode") == "set" and arguments.get("quantity") == more:
+            items = (self._cart or {}).get("items", [])
+            if any(i["dish_id"] == arguments.get("dish_id") for i in items):
+                arguments["mode"] = "add"
 
     def _leaves_restaurant(self, arguments: dict[str, Any]) -> bool:
         """Dropping a filled cart needs the user's word, even if the model emptied it first."""

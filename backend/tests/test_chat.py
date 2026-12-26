@@ -442,6 +442,23 @@ async def test_quantity_waits_for_a_dish(talk, texts, sent, expected):
     assert cart_of(events) == [(dish.id, expected)]
 
 
+@pytest.mark.parametrize(
+    ("text", "sent", "expected"),
+    [
+        ("one more", {"mode": "set", "quantity": 1}, 3),  # the model would have taken one away
+        ("ek aur", {}, 3),
+        ("a couple more", {"mode": "set", "quantity": 4}, 4),  # the model did the sum itself
+        ("just one", {"mode": "set", "quantity": 1}, 1),
+    ],
+)
+async def test_more_is_added_to_what_is_there(talk, text, sent, expected):
+    chat, dish = await talk(), cheap_dish()
+    await preview(chat, dish, 2)
+    events = await chat(text, [call("add_to_cart", dish_id=dish.id, **sent)], "Done")
+    assert cart_of(events) == [(dish.id, expected)]
+    assert await chat.orders() == []
+
+
 async def test_waiting_quantity_is_used_once_and_told_to_the_model(talk):
     chat, dish = await talk(), cheap_dish()
     other = find_dish(Dish.restaurant_id == dish.restaurant_id, Dish.id != dish.id)

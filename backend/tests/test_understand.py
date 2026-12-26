@@ -42,6 +42,18 @@ def test_not_a_clear_yes(text):
     assert not is_clear_yes(text)
 
 
+AMOUNTS = (
+    "do", "teen", "ek", "ek aur", "do aur", "one more", "two", "2", "a couple", "a couple of dosas",
+    "half a dozen", "teen biryani", "mere liye do", "do dosa", "make it do", "x2",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("amount", AMOUNTS)
+@pytest.mark.parametrize("words", ["{}", "yes {}", "{} yes", "haan {}", "ok {}", "{} kar do"])
+def test_an_amount_is_never_a_yes(amount, words):
+    assert not is_clear_yes(words.format(amount))
+
+
 @pytest.mark.parametrize(
     ("text", "labels"),
     [
@@ -216,7 +228,32 @@ def test_split_taste(query, rest, low, high):
         ("do kar do", 2),
         ("teen plate chahiye", 3),
         ("bhai ek chicken biryani mangwa do", 1),
+        ("a couple of dosas", 2),
+        ("get me a couple of vadas", 2),
+        ("half a dozen samosas", 6),
+        ("make it half a dozen", 6),
+        ("order two dozen idlis", 24),
+        ("a dozen idlis", 12),
+        ("teen biryani", 3),
+        ("mujhe do dosa", 2),
+        ("one more", 1),
+        ("2 more please", 2),
+        ("ek aur", 1),
+        ("mere liye do", 2),
+        ("mere liye teen dosa", 3),
         # Not a quantity
+        ("in a couple of minutes", None),
+        ("a couple of friends are coming", None),
+        ("show me a couple of options", None),
+        ("ek aur option dikhao", None),
+        ("one more thing", None),
+        ("mere liye order kar do", None),
+        ("do it", None),
+        ("do not order", None),
+        ("teen log hain", None),
+        ("ek minute ruko", None),
+        ("ek dosa aur do vada", None),
+        ("two dosas and one vada", None),
         ("order kar do", None),
         ("haan kar do", None),
         ("do you have dosa", None),
