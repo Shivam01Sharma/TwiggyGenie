@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { request } from "@/lib/api";
-import { allergenName, rupees, STATUS, time } from "@/lib/format";
+import { errorOf, pageError, request } from "@/lib/api";
+import { allergenName, rupees, STATUS, time, inWords } from "@/lib/format";
 import type { ApiError, Group, GroupLink, Menu } from "@/lib/types";
-import { groupError, inWords, myself, people, useGroup } from "@/lib/use-group";
+import { myself, people, useGroup } from "@/lib/use-group";
 import { Art, DishArt } from "./art/art";
 import { Notices, Problem } from "./bits";
 import { AllergyField, DietField, useAllergens } from "./food-fields";
@@ -93,7 +93,7 @@ function JoinForm({
       onJoined(await response.json());
       window.scrollTo(0, 0);
     } catch (caught) {
-      setError(groupError(caught));
+      setError(pageError(errorOf(caught)));
       setBusy(false);
     }
   }
@@ -181,7 +181,7 @@ function Room({
       show(await (await request(`${base}/${path}`, { method, json })).json());
       return true;
     } catch (caught) {
-      const why = groupError(caught);
+      const why = pageError(errorOf(caught));
       if (OUT.includes(why.code)) onOut(why);
       else setError(why);
       return false;

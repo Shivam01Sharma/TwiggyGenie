@@ -1,4 +1,5 @@
 import type { nextPage } from "./app-request";
+import { inWords } from "./format";
 import type { ApiError } from "./types";
 
 export class RequestFailed extends Error {
@@ -18,6 +19,25 @@ export const OFFLINE: ApiError = {
 
 export const errorOf = (error: unknown): ApiError =>
   error instanceof RequestFailed ? error.body : OFFLINE;
+
+/** The server's advice is also written for AI clients. These are the same steps on our pages. */
+const ADVICE: Record<string, string> = {
+  ALLERGEN_BLOCKED: "Please choose another dish.",
+  DIET_BLOCKED: "Please choose another dish.",
+  RESTAURANT_CLOSED: "Nothing can be ordered until it opens again.",
+  OVER_MAX_TOTAL: "Take something out, or tell Genie a new limit.",
+  CART_EMPTY: "Add a dish first.",
+  CART_CHANGED: "Look at the new bill first.",
+  CONFIRMATION_INVALID: "Look at the new bill first.",
+  CONFIRMATION_EXPIRED: "Look at the new bill first.",
+};
+export function pageError(error: ApiError): ApiError {
+  return {
+    ...error,
+    message: inWords(error.message),
+    suggestion: ADVICE[error.code] ?? error.suggestion,
+  };
+}
 
 /** A same-origin call. Throws RequestFailed with the backend's own message. */
 export async function request(

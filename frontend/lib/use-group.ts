@@ -92,26 +92,5 @@ function whatIsNew(before: Group, now: Group): string {
   return lines.join(" ");
 }
 
-/** The server's advice is also written for AI clients. These are the same steps on our pages. */
-const ADVICE: Record<string, string> = {
-  ALLERGEN_BLOCKED: "Please choose another dish.",
-  DIET_BLOCKED: "Please choose another dish.",
-  RESTAURANT_CLOSED: "Nothing can be ordered until it opens again.",
-  CART_CHANGED: "Look at the new bill first.",
-  CONFIRMATION_INVALID: "Look at the new bill first.",
-  CONFIRMATION_EXPIRED: "Look at the new bill first.",
-};
-export function groupError(caught: unknown): ApiError {
-  const error = errorOf(caught);
-  return {
-    ...error,
-    message: inWords(error.message),
-    suggestion: ADVICE[error.code] ?? error.suggestion,
-  };
-}
-
-/** The data's one allergen code that is not a word. */
-export const inWords = (text: string) => text.replaceAll("tree_nut", "tree nuts");
-
 export const people = (group: Group) => count(group.members.length, "person", "people");
 export const myself = (group: Group) => group.members.find((m) => m.is_you)!;

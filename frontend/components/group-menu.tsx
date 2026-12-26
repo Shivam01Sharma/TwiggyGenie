@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { dishArt } from "@/lib/art";
-import { allergenName, count, rupees } from "@/lib/format";
+import { allergenName, count, rupees, inWords } from "@/lib/format";
 import type { GroupMember, Menu, MenuDish } from "@/lib/types";
-import { inWords } from "@/lib/use-group";
 import { DishArt } from "./art/art";
 import { Bowl, Spice, VegMark } from "./bits";
 import { AddOrStep } from "./stepper";

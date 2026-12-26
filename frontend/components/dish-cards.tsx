@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import { dishArt } from "@/lib/art";
-import { allergenName, count, itemCount, rupees } from "@/lib/format";
-import { flyToCart } from "@/lib/motion";
-import type { ApiError, Found, FoundDish } from "@/lib/types";
-import { Art, DishArt } from "./art/art";
+import { allergenName, count, rupees } from "@/lib/format";
+import type { Found, FoundDish } from "@/lib/types";
+import { DishArt } from "./art/art";
 import { Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
+import { useAdd } from "./use-add";
 
 const FIRST = 3;
 
@@ -33,42 +33,21 @@ export function DishCards({
   first?: number;
   heading?: "h2" | "h3";
 }) {
-  const { cart, cartBusy, streaming, addDish } = useGenie();
+  const { cart, cartBusy, streaming } = useGenie();
   const [all, setAll] = useState(false);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [asking, setAsking] = useState<FoundDish | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  const { add, adding, swaps, error, dialog } = useAdd(found.avoid);
   const pictures = useRef(new Map<string, HTMLElement>());
-  const dialog = useRef<HTMLDialogElement>(null);
 
   const sorted = byMention(found.dishes, text);
   const dishes = all ? sorted : sorted.slice(0, first);
   const inCart = new Set(cart?.items.map((i) => i.dish_id));
-  const home = cart?.items.length ? cart.restaurant : null;
-
-  function ask(dish: FoundDish) {
-    setAsking(dish);
-    dialog.current?.showModal();
-  }
-  async function add(dish: FoundDish, replace: boolean) {
-    setError(null);
-    setAdding(dish.id);
-    const result = await addDish(dish, found.avoid, replace);
-    setAdding(null);
-    if (result === "conflict") ask(dish);
-    else if (result !== "added") setError(result);
-    else {
-      const picture = pictures.current.get(dish.id)?.querySelector("svg");
-      if (picture) void flyToCart(picture, dish.id);
-    }
-  }
 
   return (
     <div data-options className="grid gap-3">
       <ul className="grid gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))]">
         {dishes.map((dish, i) => {
           const added = inCart.has(dish.id);
-          const swap = home != null && home.id !== dish.restaurant.id;
+          const swap = swaps(dish);
           return (
             <li
               key={dish.id}
@@ -116,7 +95,9 @@ export function DishCards({
                         ? `Added: ${dish.name} is in your cart`
                         : `${swap ? "Swap to" : "Add"} ${dish.name} from ${dish.restaurant.name}`
                     }
-                    onClick={() => (swap ? ask(dish) : add(dish, false))}
+                    onClick={() =>
+                      add(dish, pictures.current.get(dish.id)?.querySelector("svg") ?? null)
+                    }
                   >
                     {added && (
                       <svg viewBox="0 0 18 18" className="size-4" aria-hidden="true">
@@ -137,48 +118,7 @@ export function DishCards({
           Show {count(sorted.length - first, "more dish", "more dishes")}
         </button>
       )}
-
-      <dialog
-        ref={dialog}
-        aria-labelledby={`swap-${found.dishes[0].id}`}
-        className="ask m-auto w-[min(26rem,calc(100%-2rem))] rounded-3xl bg-card p-6 text-ink"
-        onClose={() => setAsking(null)}
-      >
-        {asking && (
-          <div className="grid gap-4">
-            <Art name="shut" className="w-28" />
-            <h2 id={`swap-${found.dishes[0].id}`} className="text-2xl">
-              Change kitchens?
-            </h2>
-            <p>
-              One order comes from one kitchen. Your cart has{" "}
-              {home && cart
-                ? `${count(itemCount(cart.items), "item")} from ${home.name}`
-                : "items from another kitchen"}
-              . Adding {asking.name} from {asking.restaurant.name} empties it first.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn btn-quiet grow"
-                autoFocus
-                onClick={() => dialog.current?.close()}
-              >
-                Keep my cart
-              </button>
-              <button
-                className="btn btn-saffron grow"
-                onClick={() => {
-                  const dish = asking;
-                  dialog.current?.close();
-                  void add(dish, true);
-                }}
-              >
-                Change kitchens
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
+      {dialog}
     </div>
   );
 }

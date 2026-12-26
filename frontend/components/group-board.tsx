@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { rupees } from "@/lib/format";
+import { rupees, inWords } from "@/lib/format";
 import type { Group, GroupItem, GroupMember } from "@/lib/types";
-import { inWords } from "@/lib/use-group";
 import { Notices, VegMark } from "./bits";
 import { CountingTotal } from "./motion";
 

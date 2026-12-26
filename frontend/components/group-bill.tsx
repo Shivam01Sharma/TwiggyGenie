@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { call } from "@/lib/api";
+import { call, errorOf, pageError } from "@/lib/api";
 import { place, rupees, withCommas } from "@/lib/format";
 import type { ApiError, Group, GroupBill as Bill, Placed } from "@/lib/types";
-import { groupError } from "@/lib/use-group";
 import { Notices, Problem } from "./bits";
 
 type Asked = { id: string; until: string; second: boolean; reason: string | null };
@@ -28,7 +27,7 @@ export function GroupBill({ group, onPlaced }: { group: Group; onPlaced: () => v
     try {
       await action();
     } catch (caught) {
-      setError(groupError(caught));
+      setError(pageError(errorOf(caught)));
       setAsked(null); // whatever was refused, the next yes needs a fresh bill
     } finally {
       setBusy(false);

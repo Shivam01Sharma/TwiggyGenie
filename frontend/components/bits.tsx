@@ -1,4 +1,4 @@
-import { allergenName, withCommas } from "@/lib/format";
+import { allergenName, inWords, withCommas } from "@/lib/format";
 import type { ApiError, Notice, VegType } from "@/lib/types";
 
 /** `compact` hides the name where the menu needs the room. */
@@ -137,7 +137,7 @@ export function Notices({ list }: { list: Notice[] }) {
           key={notice.code + notice.message}
           className="rounded-lg border-l-4 border-saffron bg-saffron-soft px-3 py-1.5 text-base"
         >
-          {withCommas(notice.message)}
+          {withCommas(inWords(notice.message))}
         </li>
       ))}
     </ul>

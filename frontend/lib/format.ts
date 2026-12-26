@@ -4,6 +4,9 @@ export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`
 /** Amounts inside a text of the server or the model, written like all others: ₹3087 is ₹3,087. */
 export const withCommas = (text: string) =>
   text.replace(/₹(\d{4,})(?!\d)/g, (_, amount) => rupees(Number(amount)));
+/** Codes of the data that are not words. */
+export const inWords = (text: string) =>
+  text.replaceAll("tree_nut", "tree nuts").replace(/\bnonveg\b/g, "non-veg");
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const itemCount = (items: { quantity: number }[]) =>
   items.reduce((sum, item) => sum + item.quantity, 0);

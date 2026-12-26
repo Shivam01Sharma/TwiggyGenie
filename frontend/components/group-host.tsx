@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { call } from "@/lib/api";
+import { call, errorOf, pageError } from "@/lib/api";
 import type { ApiError, Group, Menu } from "@/lib/types";
-import { groupError, myself, people, useGroup } from "@/lib/use-group";
+import { myself, people, useGroup } from "@/lib/use-group";
 import { Art } from "./art/art";
 import { Notices, Problem } from "./bits";
 import { useGenie } from "./genie-provider";
@@ -34,7 +34,7 @@ export function HostRoom({ first }: { first: Group }) {
       try {
         show(await action());
       } catch (caught) {
-        setError(groupError(caught));
+        setError(pageError(errorOf(caught)));
       } finally {
         setBusy(false);
       }
