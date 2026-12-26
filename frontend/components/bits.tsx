@@ -4,7 +4,7 @@ import type { ApiError, Notice, VegType } from "@/lib/types";
 /** `compact` hides the name on a phone, where the header has no room for it. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-xl font-semibold text-leaf">
+    <span className="flex min-h-11 min-w-11 items-center gap-2 font-display text-xl font-semibold text-leaf">
       <svg viewBox="0 0 32 32" className="size-9 shrink-0" aria-hidden="true">
         <rect width="32" height="32" rx="8" fill="#1b4d37" />
         <path d="M5 17h22c0 5-4.500 8-11 8S5 22 5 17Z" fill="#fffdf8" />
