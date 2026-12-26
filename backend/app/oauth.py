@@ -7,16 +7,25 @@ PUBLIC_URL and WEB_URL are set.
 """
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
+from anyio.to_thread import run_sync
 from mcp.server.auth.handlers.metadata import MetadataHandler, ProtectedResourceMetadataHandler
+from mcp.server.auth.handlers.register import RegistrationHandler
+from mcp.server.auth.provider import RegistrationError
 from mcp.server.auth.routes import cors_middleware
-from mcp.shared.auth import OAuthMetadata, ProtectedResourceMetadata
+from mcp.server.auth.settings import ClientRegistrationOptions
+from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, ProtectedResourceMetadata
+from pydantic import AnyUrl
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from app.client_ip import client_ip
 from app.config import get_settings
+from app.db import get_sessionmaker
+from app.services import oauth
 
 SCOPE = "orders"
 # offline_access is how some clients ask for a refresh token. Every connection gets one.
@@ -54,6 +63,7 @@ async def server_metadata(request: Request) -> Response:
         issuer=url,
         authorization_endpoint=f"{url}/authorize",
         token_endpoint=f"{url}/token",
+        registration_endpoint=f"{url}/register",
         scopes_supported=SCOPES,
         response_types_supported=["code"],
         grant_types_supported=["authorization_code", "refresh_token"],
@@ -62,6 +72,51 @@ async def server_metadata(request: Request) -> Response:
         authorization_response_iss_parameter_supported=True,
     )
     return await MetadataHandler(metadata).handle(request)
+
+
+class Provider:
+    """What the SDK's handlers ask of us, answered by services/oauth.py in a worker thread."""
+
+    async def _run[T](self, work: Callable[..., T], *args: Any) -> T:
+        def with_db() -> T:
+            with get_sessionmaker()() as db:
+                return work(db, *args)
+
+        return await run_sync(with_db)
+
+    async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        """RFC 7591 lets us change what the app asked for; the answer tells it so.
+
+        No app gets a secret, addresses that we would never send a code to are left out, and
+        every scope we have is allowed.
+        """
+        uris = [str(uri) for uri in client_info.redirect_uris or []]
+        allowed = [uri for uri in dict.fromkeys(uris) if oauth.redirect_allowed(uri)]
+        if not allowed or len(allowed) > oauth.MAX_REDIRECT_URIS:
+            raise RegistrationError(
+                "invalid_redirect_uri",
+                "redirect_uris must be https, or http on localhost, without a fragment",
+            )
+        client_info.redirect_uris = [AnyUrl(uri) for uri in allowed]
+        client_info.client_name = oauth.clean_name(client_info.client_name)
+        client_info.token_endpoint_auth_method = "none"
+        client_info.client_secret = client_info.client_secret_expires_at = None
+        client_info.scope = " ".join(SCOPES)
+        await self._run(
+            oauth.register_client, client_info.client_id, client_info.client_name, allowed
+        )
+
+
+_provider = Provider()
+
+
+async def register(request: Request) -> Response:
+    if wait := oauth.check_client_limit(client_ip(request)):
+        body = {"error": "too_many_requests", "error_description": f"Try again in {wait} seconds."}
+        return JSONResponse(body, 429, {"Retry-After": str(wait)})
+    return await RegistrationHandler(_provider, ClientRegistrationOptions(enabled=True)).handle(
+        request
+    )
 
 
 def _route(path: str, handler: Handler, method: str, cors: bool = True) -> Route:
@@ -81,4 +136,5 @@ ROUTES = [
     _route(f"{RESOURCE_METADATA}/mcp", resource_metadata, "GET"),
     _route(RESOURCE_METADATA, resource_metadata, "GET"),
     _route("/.well-known/oauth-authorization-server", server_metadata, "GET"),
+    _route("/register", register, "POST"),
 ]

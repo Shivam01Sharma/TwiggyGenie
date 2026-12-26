@@ -55,3 +55,6 @@ guest_total = RateLimiter(limit=100, window=3600)
 # Every attack of the public page makes a user and up to five calls. All seven, three times.
 attack_by_ip = RateLimiter(limit=21, window=600)
 attack_total = RateLimiter(limit=140, window=3600)
+# Apps register themselves without a login. A hosted assistant does so for all of its users.
+oauth_client_by_ip = RateLimiter(limit=60, window=3600)
+oauth_client_total = RateLimiter(limit=200, window=3600)

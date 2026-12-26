@@ -33,6 +33,8 @@ from app.services.rate_limit import (  # noqa: E402
     guest_total,
     login_by_account,
     login_by_ip,
+    oauth_client_by_ip,
+    oauth_client_total,
     reset_by_ip,
     signup_by_ip,
 )
@@ -103,6 +105,8 @@ def fresh_rate_limits():
     guest_total.clear()
     attack_by_ip.clear()
     attack_total.clear()
+    oauth_client_by_ip.clear()
+    oauth_client_total.clear()
 
 
 @pytest.fixture
