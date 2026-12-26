@@ -38,6 +38,7 @@ _LOOKUP = {word: labels for labels, words in _SYNONYMS.items() for word in words
 _LOOKUP["tree nut"] = ("tree_nut",)
 _LOOKUP["ground nut"] = ("peanut",)
 _LOOKUP["shell fish"] = ("shellfish",)
+_LONG_WORDS = [word for word in _LOOKUP if len(word) >= 5]
 
 
 VEGAN = "vegan"
@@ -87,16 +88,26 @@ def _normalise_one(phrase: str) -> list[str]:
         return ["dairy", "egg", VEGAN, *(_normalise_one(rest) if rest else [])]
     if labels := _find(phrase):
         return list(labels)
-    # Not an exact synonym, e.g. "peanut butter": apply every label we recognise inside it
-    # AND keep the phrase itself, so nothing the user said is lost.
+    # Not an exact synonym, e.g. "peanut butter" or "penuts": apply every label we recognise
+    # inside it AND keep the phrase itself, so nothing the user said is lost.
     words = phrase.split()
     found: list[str] = []
     i = 0
     while i < len(words):
         pair = _find(" ".join(words[i : i + 2])) if i + 1 < len(words) else ()
-        found.extend(pair or _find(words[i]))
+        found.extend(pair or _find(words[i]) or _find_misspelt(words[i]))
         i += 2 if pair else 1
     return [*found, phrase]
+
+
+def _find_misspelt(word: str) -> tuple[str, ...]:
+    """The likely meaning of "penuts". Short words are too easily mistaken for each other."""
+    if len(word) < 5:
+        return ()
+    word = word.removesuffix("s")
+    swapped = [known for known in _LONG_WORDS if sorted(known) == sorted(word)]  # "diary"
+    close = swapped or get_close_matches(word, _LONG_WORDS, n=1, cutoff=0.82)
+    return _LOOKUP[close[0]] if close else ()
 
 
 def normalise_allergens(values: Iterable[str]) -> list[str]:

@@ -118,7 +118,8 @@ The tests need no key and no database server. If Windows Smart App Control block
 ## Get a test token
 
 `POST /api/eval/token` makes a new user who can order at once, and returns a bearer token for `/mcp` and `/api`.
-No login is needed. `diet` and `city` are required, `allergens` and `budget` (whole rupees) are optional.
+No login is needed. Only `diet` is required. Without them, `city` is Bengaluru, `allergens` is empty and there is no
+usual `budget` (whole rupees). An unknown city or diet is an error.
 
 - **diet:** `veg`, `eggetarian`, `jain`, `nonveg`. `vegan` also works: the dataset has no vegan label, so it means `veg` without dairy and egg
 - **city:** `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune`

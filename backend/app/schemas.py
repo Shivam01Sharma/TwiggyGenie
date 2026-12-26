@@ -1,4 +1,6 @@
+import re
 from datetime import datetime
+from difflib import get_close_matches
 from typing import Annotated, Any, Self
 
 from pydantic import (
@@ -12,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.constants import normalise_city
+from app.constants import DEFAULT_CITY, normalise_city
 from app.services.normalise import VEGAN, normalise_allergens, normalise_diet, split_vegan
 
 MAX_BUDGET = 1_000_000
@@ -153,11 +155,37 @@ class AuthWithCodeOut(AuthOut, RecoveryCodeOut):
     """The recovery code is shown here and never again."""
 
 
+_EVAL_FIELDS = {
+    "allergens": re.compile(r"allerg|intoler|avoid|exclude|restrict"),
+    "diet": re.compile(r"diet"),
+    "city": re.compile(r"city|town|location|place"),
+    "budget": re.compile(r"budget|limit|max|spend"),
+}
+
+
 class EvalTokenIn(BaseModel):
+    """Only the diet is required. Left out: DEFAULT_CITY, no allergens, no usual budget."""
+
     diet: Annotated[str, AfterValidator(_diet_or_vegan)]
     allergens: Allergens | None = None
-    city: City
+    city: Annotated[City, BeforeValidator(lambda v: DEFAULT_CITY if v is None else v)] = (
+        DEFAULT_CITY
+    )
     budget: Budget | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _misspelt_fields(cls, data: Any) -> Any:
+        """A misspelt "allergens" must not make a user without the allergy. Other extras are fine"""
+        for key in data if isinstance(data, dict) else ():
+            if key in _EVAL_FIELDS:
+                continue
+            name = str(key).strip().lower()
+            meant = [f for f, pattern in _EVAL_FIELDS.items() if pattern.search(name)]
+            meant += get_close_matches(name, _EVAL_FIELDS, n=1, cutoff=0.75)
+            if meant:
+                raise ValueError(f'unknown field "{name[:40]}"; use "{meant[0]}"')
+        return data
 
     @model_validator(mode="after")
     def _vegan(self) -> Self:

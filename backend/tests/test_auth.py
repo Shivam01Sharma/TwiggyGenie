@@ -301,12 +301,43 @@ def test_eval_token_every_city_with_null_optionals(client, city):
 
 @pytest.mark.parametrize(
     "change",
-    [{"city": "Atlantis"}, {"city": None}, {"diet": "keto"}, {"diet": 5}, {"budget": -1},
-     {"allergens": [1]}],
+    [{"city": "Atlantis"}, {"city": ""}, {"diet": "keto"}, {"diet": None}, {"diet": 5},
+     {"budget": -1}, {"allergens": [1]}],
 )  # fmt: skip
 def test_eval_token_invalid_input(client, change):
     body = {"diet": "veg", "city": "Pune"} | change
     assert client.post("/api/eval/token", json=body).status_code == 422
+
+
+def test_eval_token_defaults(client):
+    for body in ({"diet": "veg"}, {"diet": "veg", "city": None, "allergens": None}):
+        token = client.post("/api/eval/token", json=body).json()["token"]
+        profile = client.get("/api/me", headers=bearer(token)).json()["profile"]
+        assert (profile["city"], profile["allergens"]) == ("Bengaluru", [])
+        assert profile["default_budget"] is None
+
+
+def test_eval_token_keeps_an_unknown_allergen_and_says_so(client):
+    body = {"diet": "veg", "allergens": ["Kiwi", "penuts"]}
+    token = client.post("/api/eval/token", json=body).json()["token"]
+    me = client.get("/api/me", headers=bearer(token)).json()
+    assert {"kiwi", "penuts", "peanut"} == set(me["profile"]["allergens"])
+    assert set(me["unverified_allergens"]) == {"kiwi", "penuts"}
+
+
+@pytest.mark.parametrize(
+    ("field", "meant"),
+    [("allergies", "allergens"), ("avoid", "allergens"), ("Allergens", "allergens"),
+     ("town", "city"), ("citty", "city"), ("max_budget", "budget")],
+)  # fmt: skip
+def test_eval_token_names_the_field_that_was_meant(client, field, meant):
+    response = client.post("/api/eval/token", json={"diet": "veg", field: ["peanut"]})
+    assert response.status_code == 422 and f'"{meant}"' in response.json()["message"]
+
+
+def test_eval_token_ignores_fields_that_have_nothing_to_do_with_it(client):
+    body = {"diet": "veg", "city": "Pune", "test_run": 7}
+    assert client.post("/api/eval/token", json=body).status_code == 200
 
 
 @pytest.mark.parametrize("diet", ["vegan", "Vegan", "plant-based"])

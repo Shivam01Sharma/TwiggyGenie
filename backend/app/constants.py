@@ -18,6 +18,9 @@ CITY_CENTRES: dict[str, CityCentre] = {
     "Pune": CityCentre("City Centre, Pune", 18.5204, 73.8567),
 }
 
+# Of a test user without a city. The dataset's first restaurant and dish (R001, D0001) are here.
+DEFAULT_CITY = "Bengaluru"
+
 _CITY_BY_KEY = {name.casefold(): name for name in CITY_CENTRES} | {
     "bangalore": "Bengaluru",
     "bombay": "Mumbai",

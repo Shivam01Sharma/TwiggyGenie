@@ -108,6 +108,27 @@ def test_vegan_is_not_treated_as_veg():
         normalise_diet("vegan")
 
 
+@pytest.mark.parametrize(
+    ("typed", "label"),
+    [("penuts", "peanut"), ("cashewz", "tree_nut"), ("glutin", "gluten"), ("shelfish", "shellfish"),
+     ("diary", "dairy"), ("prwan", "shellfish")],
+)  # fmt: skip
+def test_a_misspelt_allergen_adds_the_likely_label_and_is_kept(typed, label):
+    assert normalise_allergens([typed]) == [label, typed]
+
+
+OTHER_FOOD = (
+    "mustard sesame kiwi celery lupin coconut eggplant mushroom garlic ginger onion tomato potato "
+    "lemon orange banana mango apple peach pineapple strawberry chickpea chana lentil brinjal "
+    "spinach cinnamon turmeric saffron jaggery honey chocolate coffee sulphite corn rice chilli"
+)
+
+
+@pytest.mark.parametrize("word", OTHER_FOOD.split())
+def test_other_food_is_not_taken_for_a_misspelt_allergen(word):
+    assert normalise_allergens([word]) == [word]
+
+
 @pytest.mark.parametrize("text", ["vegan", "VEGAN", "plant based", "plant-based", "vegan food"])
 def test_vegan_as_a_restriction_adds_dairy_and_egg(text):
     labels = normalise_allergens([text])
