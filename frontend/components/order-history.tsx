@@ -48,7 +48,7 @@ export function OrderHistory() {
       </p>
     ) : (
       <div className="grid justify-items-start gap-3">
-        <Art name="scooter" className="w-40" />
+
         <p>No orders yet. Your first one will show up here.</p>
         <Link className="btn btn-main" href="/">
           Ask Genie

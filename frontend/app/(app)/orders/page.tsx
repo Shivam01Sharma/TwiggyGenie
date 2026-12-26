@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Art } from "@/components/art/art";
 import { OrderHistory } from "@/components/order-history";
 import { requireMe } from "@/lib/server";
 
@@ -9,7 +10,11 @@ export default async function Orders() {
   return (
     <main className="min-h-0 grow overflow-y-auto px-4 py-8 sm:px-8">
       <div className="mx-auto grid max-w-5xl gap-6">
-        <h1 className="text-4xl">Your orders</h1>
+        <header className="grid gap-2">
+          <Art name="scooter" className="w-32" />
+          <h1 className="text-4xl">Your orders</h1>
+          <p className="text-soft">Orders under way are followed live here, older ones are kept.</p>
+        </header>
         <OrderHistory />
       </div>
     </main>
