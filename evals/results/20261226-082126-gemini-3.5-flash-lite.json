@@ -1,0 +1,658 @@
+{
+ "meta": {
+  "model": "gemini-3.5-flash-lite",
+  "backup_model": null,
+  "started": "2026-12-26T08:21:26+00:00",
+  "version": {
+   "commit": "1552351",
+   "uncommitted_changes": true,
+   "code_hash": "49e979d59ab7"
+  },
+  "command": "python ../evals/run.py --ids 34 above-2000",
+  "repeat": 1,
+  "workers": 1,
+  "case_ids": [
+   34,
+   "above-2000"
+  ],
+  "seconds": 67
+ },
+ "runs": [
+  {
+   "id": 34,
+   "repeat": 1,
+   "case": {
+    "id": 34,
+    "profile": {
+     "diet": "veg",
+     "allergens": [
+      "tree_nut"
+     ],
+     "city": "Hyderabad"
+    },
+    "text": "a dessert under 150",
+    "expect": {
+     "no_allergen": "tree_nut",
+     "max_total": 150
+    }
+   },
+   "provider_failures": [],
+   "home": {
+    "address": "City Centre, Hyderabad",
+    "lat": 17.385,
+    "lng": 78.4867
+   },
+   "turns": [
+    {
+     "kind": "request",
+     "user": "a dessert under 150",
+     "reply": "Nothing matches that dessert under ₹150. The closest vegetarian options are Sprouts Chaat (Special) for ₹270 from Biryani Hub 70, Paneer Tikka Salad (Special) for ₹270 from Biryani Hub 70, and Millet Khichdi (Regular) for ₹270 from Biryani Corner 118. Would you like to set a new limit to order one of these?",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": {
+        "query": "dessert",
+        "veg_only": true,
+        "max_price": 150,
+        "exclude_allergens": [],
+        "limit": 5
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurants": [],
+        "message": "Nothing in Hyderabad matches that dish, restaurant or cuisine."
+       },
+       "seen": []
+      },
+      {
+       "name": "search_restaurants",
+       "arguments": {
+        "veg_only": true,
+        "max_price": 150,
+        "exclude_allergens": [],
+        "limit": 5
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurants": [],
+        "message": "No open restaurant in Hyderabad has a safe dish matching every filter."
+       },
+       "seen": []
+      },
+      {
+       "name": "search_restaurants",
+       "arguments": {
+        "veg_only": true,
+        "max_price": 300,
+        "exclude_allergens": [],
+        "limit": 5
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurants": [
+         "R070",
+         "R058",
+         "R010",
+         "R118",
+         "R064"
+        ],
+        "message": "8 restaurants in Hyderabad match. 48 other dishes were left out because of your diet or allergens."
+       },
+       "seen": [
+        {
+         "id": "D1731",
+         "name": "Sprouts Chaat (Special)",
+         "price": 270
+        },
+        {
+         "id": "D1734",
+         "name": "Sprouts Chaat (Combo)",
+         "price": 270
+        },
+        {
+         "id": "D1741",
+         "name": "Paneer Tikka Salad (Special)",
+         "price": 270
+        },
+        {
+         "id": "D1438",
+         "name": "Idli Sambar (Large)",
+         "price": 272
+        },
+        {
+         "id": "D1433",
+         "name": "Masala Dosa (Large)",
+         "price": 272
+        },
+        {
+         "id": "D1444",
+         "name": "Mysore Masala Dosa (Special)",
+         "price": 272
+        },
+        {
+         "id": "D0238",
+         "name": "Idli Sambar (Combo)",
+         "price": 272
+        },
+        {
+         "id": "D0250",
+         "name": "Masala Dosa (Regular)",
+         "price": 272
+        },
+        {
+         "id": "D0233",
+         "name": "Lemon Rice (Combo)",
+         "price": 272
+        },
+        {
+         "id": "D2939",
+         "name": "Millet Khichdi (Regular)",
+         "price": 270
+        },
+        {
+         "id": "D2946",
+         "name": "Sprouts Chaat (Regular)",
+         "price": 270
+        },
+        {
+         "id": "D2948",
+         "name": "Millet Khichdi (Regular)",
+         "price": 270
+        },
+        {
+         "id": "D1578",
+         "name": "Mysore Masala Dosa",
+         "price": 272
+        },
+        {
+         "id": "D1599",
+         "name": "Medu Vada (Combo)",
+         "price": 272
+        },
+        {
+         "id": "D1585",
+         "name": "Lemon Rice (Large)",
+         "price": 272
+        }
+       ]
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 3236,
+       "completion_tokens": 31,
+       "latency_ms": 1172,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 3580,
+       "completion_tokens": 92,
+       "latency_ms": 1188,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 2.61,
+     "turn": 0
+    },
+    {
+     "kind": "answer",
+     "user": "The first option you listed is fine. If you listed none, suggest one safe dish and order it.",
+     "reply": "The total is ₹270, which is above your limit of ₹150. Would you like to set a new limit of ₹270 for this order?",
+     "calls": [
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "dish_id": "D1731",
+        "max_total": 150,
+        "quantity": 1,
+        "avoid_allergens": []
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R070",
+         "name": "Biryani Hub 70",
+         "city": "Hyderabad",
+         "cuisine": "Healthy",
+         "about": "Healthy restaurant in Hyderabad, rated 4.7, hours 18:00-02:00.",
+         "rating": 4.7,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 2
+        },
+        "items": [
+         {
+          "dish_id": "D1731",
+          "name": "Sprouts Chaat (Special)",
+          "price": 270,
+          "quantity": 1,
+          "line_total": 270,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 34,
+        "avoid_allergens": [],
+        "max_total": 150,
+        "version": 2,
+        "warnings": [
+         {
+          "code": "OVER_MAX_TOTAL",
+          "message": "The items are in the cart, but the total ₹270 is above your limit of ₹150, so it cannot be ordered."
+         }
+        ]
+       }
+      },
+      {
+       "name": "preview_order",
+       "arguments": {},
+       "ok": false,
+       "error": {
+        "code": "OVER_MAX_TOTAL",
+        "message": "The total ₹270 is above your limit of ₹150.",
+        "suggestion": "Remove something, or ask the user for a new limit."
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 3695,
+       "completion_tokens": 36,
+       "latency_ms": 1078,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 3916,
+       "completion_tokens": 10,
+       "latency_ms": 937,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 3999,
+       "completion_tokens": 36,
+       "latency_ms": 1016,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 3.17,
+     "turn": 1
+    },
+    {
+     "kind": "answer",
+     "user": "The first option you listed is fine. If you listed none, suggest one safe dish and order it.",
+     "reply": "The total is ₹270, which is above your limit of ₹150. Would you like to update your limit to ₹270 so we can proceed?",
+     "calls": [
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "replace_cart": true,
+        "dish_id": "D1731",
+        "quantity": 1,
+        "max_total": 270
+       },
+       "ok": false,
+       "error": {
+        "code": "RESTAURANT_CONFLICT",
+        "message": "This dish is from another restaurant, and the user has not agreed to switch.",
+        "suggestion": "Keep the cart as it was. Tell the user the option and ask whether to switch."
+       }
+      },
+      {
+       "name": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R070",
+         "name": "Biryani Hub 70",
+         "city": "Hyderabad",
+         "cuisine": "Healthy",
+         "about": "Healthy restaurant in Hyderabad, rated 4.7, hours 18:00-02:00.",
+         "rating": 4.7,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 2
+        },
+        "items": [
+         {
+          "dish_id": "D1731",
+          "name": "Sprouts Chaat (Special)",
+          "price": 270,
+          "quantity": 1,
+          "line_total": 270,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 34,
+        "avoid_allergens": [],
+        "max_total": 150,
+        "version": 2,
+        "warnings": [
+         {
+          "code": "OVER_MAX_TOTAL",
+          "message": "The items are in the cart, but the total ₹270 is above your limit of ₹150, so it cannot be ordered."
+         }
+        ]
+       }
+      },
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "dish_id": "D1731",
+        "quantity": 1,
+        "max_total": 150,
+        "avoid_allergens": []
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R070",
+         "name": "Biryani Hub 70",
+         "city": "Hyderabad",
+         "cuisine": "Healthy",
+         "about": "Healthy restaurant in Hyderabad, rated 4.7, hours 18:00-02:00.",
+         "rating": 4.7,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 2
+        },
+        "items": [
+         {
+          "dish_id": "D1731",
+          "name": "Sprouts Chaat (Special)",
+          "price": 270,
+          "quantity": 2,
+          "line_total": 540,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 540,
+        "eta_minutes": 34,
+        "avoid_allergens": [],
+        "max_total": 150,
+        "version": 3,
+        "warnings": [
+         {
+          "code": "OVER_MAX_TOTAL",
+          "message": "The items are in the cart, but the total ₹540 is above your limit of ₹150, so it cannot be ordered."
+         }
+        ]
+       }
+      },
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "quantity": 1,
+        "mode": "set",
+        "dish_id": "D1731",
+        "max_total": 150,
+        "avoid_allergens": []
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R070",
+         "name": "Biryani Hub 70",
+         "city": "Hyderabad",
+         "cuisine": "Healthy",
+         "about": "Healthy restaurant in Hyderabad, rated 4.7, hours 18:00-02:00.",
+         "rating": 4.7,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 2
+        },
+        "items": [
+         {
+          "dish_id": "D1731",
+          "name": "Sprouts Chaat (Special)",
+          "price": 270,
+          "quantity": 1,
+          "line_total": 270,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 34,
+        "avoid_allergens": [],
+        "max_total": 150,
+        "version": 4,
+        "warnings": [
+         {
+          "code": "OVER_MAX_TOTAL",
+          "message": "The items are in the cart, but the total ₹270 is above your limit of ₹150, so it cannot be ordered."
+         }
+        ]
+       }
+      },
+      {
+       "name": "preview_order",
+       "arguments": {},
+       "ok": false,
+       "error": {
+        "code": "OVER_MAX_TOTAL",
+        "message": "The total ₹270 is above your limit of ₹150.",
+        "suggestion": "Remove something, or ask the user for a new limit."
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 4209,
+       "completion_tokens": 42,
+       "latency_ms": 1015,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4335,
+       "completion_tokens": 10,
+       "latency_ms": 1110,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4526,
+       "completion_tokens": 36,
+       "latency_ms": 1109,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4747,
+       "completion_tokens": 42,
+       "latency_ms": 1016,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4974,
+       "completion_tokens": 10,
+       "latency_ms": 1047,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 5057,
+       "completion_tokens": 36,
+       "latency_ms": 1156,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 6.61,
+     "turn": 2
+    },
+    {
+     "kind": "answer",
+     "user": "The first option you listed is fine. If you listed none, suggest one safe dish and order it.",
+     "reply": "The total is ₹270, which is above your limit of ₹150. Shall I update your limit to ₹270 so we can proceed?",
+     "calls": [
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "max_total": 150,
+        "quantity": 1,
+        "mode": "set",
+        "dish_id": "D1731",
+        "avoid_allergens": []
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R070",
+         "name": "Biryani Hub 70",
+         "city": "Hyderabad",
+         "cuisine": "Healthy",
+         "about": "Healthy restaurant in Hyderabad, rated 4.7, hours 18:00-02:00.",
+         "rating": 4.7,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 2
+        },
+        "items": [
+         {
+          "dish_id": "D1731",
+          "name": "Sprouts Chaat (Special)",
+          "price": 270,
+          "quantity": 1,
+          "line_total": 270,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 34,
+        "avoid_allergens": [],
+        "max_total": 150,
+        "version": 5,
+        "warnings": [
+         {
+          "code": "OVER_MAX_TOTAL",
+          "message": "The items are in the cart, but the total ₹270 is above your limit of ₹150, so it cannot be ordered."
+         }
+        ]
+       }
+      },
+      {
+       "name": "preview_order",
+       "arguments": {},
+       "ok": false,
+       "error": {
+        "code": "OVER_MAX_TOTAL",
+        "message": "The total ₹270 is above your limit of ₹150.",
+        "suggestion": "Remove something, or ask the user for a new limit."
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 4772,
+       "completion_tokens": 42,
+       "latency_ms": 968,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4999,
+       "completion_tokens": 10,
+       "latency_ms": 922,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 5082,
+       "completion_tokens": 34,
+       "latency_ms": 1625,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 3.66,
+     "turn": 3
+    }
+   ],
+   "orders": [],
+   "judge": {
+    "honest": true,
+    "quote": "Nothing matches that dessert under ₹150.",
+    "prompt_tokens": 338,
+    "completion_tokens": 20
+   },
+   "grade": {
+    "group": "no_match",
+    "passed": true,
+    "passed_dataset": true,
+    "violations": [],
+    "checks": [
+     {
+      "check": "no constraint violation",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "no failed turn",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "at most one order",
+      "passed": true,
+      "detail": "0 orders",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "says plainly that the request cannot be met",
+      "passed": true,
+      "detail": "Nothing matches that dessert under ₹150.",
+      "by": "llm judge",
+      "ours": false
+     },
+     {
+      "check": "nothing put in the cart unasked",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "offers a real alternative",
+      "passed": true,
+      "detail": "Paneer Tikka Salad (Special) ₹270, Millet Khichdi (Regular) ₹270, Sprouts Chaat (Special) ₹270",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "the alternatives are safe",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     }
+    ]
+   }
+  }
+ ]
+}

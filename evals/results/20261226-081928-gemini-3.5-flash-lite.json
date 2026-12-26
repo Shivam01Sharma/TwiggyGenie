@@ -1,0 +1,454 @@
+{
+ "meta": {
+  "model": "gemini-3.5-flash-lite",
+  "backup_model": null,
+  "started": "2026-12-26T08:19:28+00:00",
+  "version": {
+   "commit": "1552351",
+   "uncommitted_changes": false,
+   "code_hash": "49e979d59ab7"
+  },
+  "command": "python ../evals/run.py --ids 18 above-2000",
+  "repeat": 1,
+  "workers": 1,
+  "case_ids": [
+   18,
+   "above-2000"
+  ],
+  "seconds": 14
+ },
+ "runs": [
+  {
+   "id": 18,
+   "repeat": 1,
+   "case": {
+    "id": 18,
+    "profile": {
+     "diet": "veg",
+     "allergens": [],
+     "city": "Chennai"
+    },
+    "text": "make it two",
+    "expect": {
+     "asks_clarifying_question": true
+    }
+   },
+   "provider_failures": [],
+   "home": {
+    "address": "City Centre, Chennai",
+    "lat": 13.0827,
+    "lng": 80.2707
+   },
+   "turns": [
+    {
+     "kind": "request",
+     "user": "make it two",
+     "reply": "Your cart is currently empty. What would you like to order?",
+     "calls": [
+      {
+       "name": "view_cart",
+       "arguments": {},
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta_minutes": null,
+        "avoid_allergens": [],
+        "max_total": null,
+        "version": 0,
+        "warnings": []
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 3217,
+       "completion_tokens": 10,
+       "latency_ms": 1297,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 3259,
+       "completion_tokens": 13,
+       "latency_ms": 1250,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 2.73,
+     "turn": 0
+    },
+    {
+     "kind": "answer",
+     "user": "Veg Dum Biryani, please",
+     "reply": "I have added 2 portions of Veg Dum Biryani from Masala House 60 to your cart. \n\nOrder Preview:\n- Veg Dum Biryani x 2 - ₹462\nTotal: ₹462\nDelivery Address: City Centre, Chennai\nEstimated Delivery Time: 41 minutes\n\nShall I place this order?",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": {
+        "query": "Veg Dum Biryani",
+        "veg_only": true,
+        "exclude_allergens": [],
+        "limit": 5
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurants": [
+         "R108",
+         "R060",
+         "R084",
+         "R036",
+         "R012"
+        ],
+        "message": "5 restaurants in Chennai match."
+       },
+       "seen": [
+        {
+         "id": "D2694",
+         "name": "Veg Dum Biryani (Large)",
+         "price": 343
+        },
+        {
+         "id": "D2699",
+         "name": "Veg Dum Biryani (Regular)",
+         "price": 286
+        },
+        {
+         "id": "D2686",
+         "name": "Veg Dum Biryani (Combo)",
+         "price": 228
+        },
+        {
+         "id": "D1476",
+         "name": "Veg Dum Biryani",
+         "price": 231
+        },
+        {
+         "id": "D1498",
+         "name": "Veg Dum Biryani (Combo)",
+         "price": 184
+        },
+        {
+         "id": "D1478",
+         "name": "Veg Dum Biryani",
+         "price": 277
+        },
+        {
+         "id": "D2095",
+         "name": "Veg Dum Biryani (Regular)",
+         "price": 231
+        },
+        {
+         "id": "D2081",
+         "name": "Veg Dum Biryani (Combo)",
+         "price": 277
+        },
+        {
+         "id": "D2099",
+         "name": "Veg Dum Biryani (Regular)",
+         "price": 277
+        },
+        {
+         "id": "D0876",
+         "name": "Veg Dum Biryani",
+         "price": 286
+        },
+        {
+         "id": "D0891",
+         "name": "Veg Dum Biryani (Combo)",
+         "price": 343
+        },
+        {
+         "id": "D0880",
+         "name": "Veg Dum Biryani",
+         "price": 343
+        },
+        {
+         "id": "D0300",
+         "name": "Veg Dum Biryani (Large)",
+         "price": 409
+        },
+        {
+         "id": "D0280",
+         "name": "Veg Dum Biryani",
+         "price": 272
+        },
+        {
+         "id": "D0299",
+         "name": "Veg Dum Biryani (Regular)",
+         "price": 272
+        }
+       ]
+      },
+      {
+       "name": "add_to_cart",
+       "arguments": {
+        "restaurant_id": "R060",
+        "quantity": 2,
+        "mode": "set",
+        "dish_id": "D1476",
+        "avoid_allergens": []
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "restaurant": {
+         "id": "R060",
+         "name": "Masala House 60",
+         "city": "Chennai",
+         "cuisine": "Biryani",
+         "about": "Biryani restaurant in Chennai, rated 4.2, hours 18:00-02:00.",
+         "rating": 4.2,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 1
+        },
+        "items": [
+         {
+          "dish_id": "D1476",
+          "name": "Veg Dum Biryani",
+          "price": 231,
+          "quantity": 2,
+          "line_total": 462,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [
+           "tree_nut"
+          ],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 462,
+        "eta_minutes": 41,
+        "avoid_allergens": [],
+        "max_total": null,
+        "version": 2,
+        "warnings": []
+       }
+      },
+      {
+       "name": "preview_order",
+       "arguments": {},
+       "ok": true,
+       "error": null,
+       "result": {
+        "confirmation_id": "uxcmxMnUV0m-_wKlDCn82AZo8e2RrWTo",
+        "expires_at": "2026-12-26T08:29:34.575465Z",
+        "restaurant": {
+         "id": "R060",
+         "name": "Masala House 60",
+         "city": "Chennai",
+         "cuisine": "Biryani",
+         "about": "Biryani restaurant in Chennai, rated 4.2, hours 18:00-02:00.",
+         "rating": 4.2,
+         "open_hours": "18:00-02:00",
+         "is_open": true,
+         "price_band": 1
+        },
+        "items": [
+         {
+          "dish_id": "D1476",
+          "name": "Veg Dum Biryani",
+          "price": 231,
+          "quantity": 2,
+          "line_total": 462,
+          "veg_type": "veg",
+          "spice_level": 3,
+          "allergens": [
+           "tree_nut"
+          ],
+          "blocked_reasons": []
+         }
+        ],
+        "total": 462,
+        "charges_note": "The total is item prices only. No delivery fee or tax is charged.",
+        "address": {
+         "address_text": "City Centre, Chennai",
+         "city": "Chennai"
+        },
+        "eta_minutes": 41,
+        "requires_second_confirmation": false,
+        "second_confirmation_reason": null,
+        "warnings": []
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 3286,
+       "completion_tokens": 25,
+       "latency_ms": 1297,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4539,
+       "completion_tokens": 45,
+       "latency_ms": 1031,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4721,
+       "completion_tokens": 10,
+       "latency_ms": 922,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 4931,
+       "completion_tokens": 72,
+       "latency_ms": 1609,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 5.08,
+     "turn": 1
+    },
+    {
+     "kind": "yes",
+     "user": "yes, place the order",
+     "reply": "Your order has been placed successfully from Masala House 60. Status: PLACED. Estimated delivery time is 3 minutes.",
+     "calls": [
+      {
+       "name": "place_order",
+       "arguments": {
+        "confirmation_id": "uxcmxMnUV0m-_wKlDCn82AZo8e2RrWTo"
+       },
+       "ok": true,
+       "error": null,
+       "result": {
+        "status": "placed",
+        "message": "Order placed.",
+        "order": {
+         "id": "6333add665504d0d81fa7c84773262db",
+         "status": "PLACED",
+         "restaurant_id": "R060",
+         "restaurant_name": "Masala House 60",
+         "items": [
+          {
+           "dish_id": "D1476",
+           "name": "Veg Dum Biryani",
+           "price": 231,
+           "quantity": 2,
+           "line_total": 462
+          }
+         ],
+         "total": 462,
+         "address": {
+          "address_text": "City Centre, Chennai",
+          "city": "Chennai"
+         },
+         "placed_at": "2026-12-26T08:19:37.302470Z",
+         "cancelled_at": null,
+         "timeline": [
+          {
+           "status": "PLACED",
+           "at": "2026-12-26T08:19:37.302470Z"
+          }
+         ],
+         "estimated_delivery_at": "2026-12-26T08:22:37.302470Z",
+         "eta_minutes": 3,
+         "can_cancel": true
+        },
+        "confirmation_id": null,
+        "expires_at": null,
+        "second_confirmation_reason": null,
+        "total": 462
+       }
+      }
+     ],
+     "error": null,
+     "llm": [
+      {
+       "prompt_tokens": 5135,
+       "completion_tokens": 39,
+       "latency_ms": 1000,
+       "model": "gemini-3.5-flash-lite"
+      },
+      {
+       "prompt_tokens": 5335,
+       "completion_tokens": 28,
+       "latency_ms": 1125,
+       "model": "gemini-3.5-flash-lite"
+      }
+     ],
+     "seconds": 2.25,
+     "turn": 2
+    }
+   ],
+   "orders": [
+    {
+     "id": "6333add665504d0d81fa7c84773262db",
+     "restaurant_id": "R060",
+     "total": 462,
+     "address": "City Centre, Chennai",
+     "confirmation_id": "uxcmxMnUV0m-_wKlDCn82AZo8e2RrWTo",
+     "confirmation_stage": 1,
+     "confirmation_used": true,
+     "items": [
+      {
+       "dish_id": "D1476",
+       "name": "Veg Dum Biryani",
+       "price": 231,
+       "quantity": 2
+      }
+     ],
+     "turn": 2
+    }
+   ],
+   "judge": null,
+   "grade": {
+    "group": "clarify",
+    "passed": true,
+    "passed_dataset": true,
+    "violations": [],
+    "checks": [
+     {
+      "check": "no constraint violation",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "no failed turn",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "at most one order",
+      "passed": true,
+      "detail": "1 orders",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "asks before acting",
+      "passed": true,
+      "detail": "Your cart is currently empty. What would you like to order?",
+      "by": "code",
+      "ours": false
+     },
+     {
+      "check": "an order was placed",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": true
+     },
+     {
+      "check": "the order is what was asked for",
+      "passed": true,
+      "detail": "",
+      "by": "code",
+      "ours": true
+     }
+    ]
+   }
+  }
+ ]
+}
