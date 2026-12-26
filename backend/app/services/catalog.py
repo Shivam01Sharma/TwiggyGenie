@@ -211,7 +211,21 @@ def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOu
     travel = travel_minutes(profile, restaurant)
     tokens = set(words(q.query or ""))
     query = select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)
-    dishes = [dish_out(d, rules, travel) for d in db.scalars(query) if tokens <= set(words(d.name))]
+    menu = list(db.scalars(query))
+    matching = [
+        d
+        for d in menu
+        if tokens <= set(words(d.name))
+        and (q.min_spice is None or d.spice_level >= q.min_spice)
+        and (q.max_spice is None or d.spice_level <= q.max_spice)
+    ]
+    hidden = [d for d in matching if check_dish(rules, d)] if q.only_safe else []
+    shown = [d for d in matching if d not in hidden]
+    message = f"Showing {len(shown)} of {len(menu)} dishes."
+    if not matching:
+        message = f"None of the {len(menu)} dishes here match. Leave out the filters to see all."
+    if hidden:
+        message += f" {left_out_note(rules, hidden)}"
     warnings = rule_warnings(rules)
     if not restaurant.is_open:
         warnings.append(
@@ -230,12 +244,7 @@ def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOu
         )
     return MenuOut(
         restaurant=restaurant_out(restaurant),
-        dishes=[
-            d
-            for d in dishes
-            if (d.safe_for_you or not q.only_safe)
-            and (q.min_spice is None or d.spice_level >= q.min_spice)
-            and (q.max_spice is None or d.spice_level <= q.max_spice)
-        ],
+        dishes=[dish_out(d, rules, travel) for d in shown],
+        message=message,
         warnings=warnings,
     )

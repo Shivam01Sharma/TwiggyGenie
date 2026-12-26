@@ -175,6 +175,7 @@ class SearchOut(BaseModel):
 class MenuOut(BaseModel):
     restaurant: RestaurantOut
     dishes: list[DishOut]
+    message: str = Field(default="", description="How many dishes are shown, and why not more")
     warnings: list[WarningOut]
 
 

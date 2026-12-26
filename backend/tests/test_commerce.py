@@ -821,3 +821,13 @@ def test_search_names_the_closed_restaurant(make):
 def test_search_counts_one_restaurant_in_the_singular(make):
     assert make().search(query="dosa junction 7")["message"].startswith("1 restaurant matches in")
     assert " restaurants match in Bengaluru" in make().search()["message"]
+
+
+def test_menu_says_what_is_not_shown(make):
+    user = make(diet="nonveg", allergens=["fish"], city="Chennai")
+    url = "/api/restaurants/R048/menu"
+    hidden = user.get(url, query="fish fry", only_safe=True).json()
+    assert hidden["dishes"] == [] and "8 with fish" in hidden["message"]
+    missing = user.get(url, query="pizza").json()
+    assert missing["dishes"] == [] and "None of the 25 dishes" in missing["message"]
+    assert user.get(url).json()["message"] == "Showing 25 of 25 dishes."
