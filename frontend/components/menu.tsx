@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 
-type Item = { href: string; label: string; icon: IconName };
+type Item = { href: string; label: string; icon: IconName; also?: string };
 
 const HOME: Item = { href: "/", label: "Home", icon: "home" };
-const EXPLORE: Item = { href: "/explore", label: "Explore", icon: "explore" };
+const EXPLORE: Item = { href: "/explore", label: "Explore", icon: "explore", also: "/restaurant/" };
 const GENIE: Item = { href: "/genie", label: "Genie", icon: "genie" };
 const DEALS: Item = { href: "/deals", label: "Deals", icon: "deals" };
 const ORDERS: Item = { href: "/orders", label: "Orders", icon: "orders" };
@@ -20,7 +20,7 @@ const WIDE = [HOME, EXPLORE, GENIE, DEALS, ORDERS, TOGETHER];
 /** The index of the page that is open, or -1. */
 function useOpen(items: Item[]): number {
   const path = usePathname();
-  return items.findIndex(({ href }) => path === href || path.startsWith(`${href}/`));
+  return items.findIndex(({ href, also }) => path === href || path.startsWith(also ?? `${href}/`));
 }
 
 /** All columns are equally wide, so the marker slides with a transform alone. */
