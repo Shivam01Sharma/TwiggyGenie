@@ -3,16 +3,30 @@
 from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.config import Settings, get_settings
 from app.db import utcnow
-from app.models import OAuthClient
-
-API = "https://api.example.com"
-WEB = "https://web.example.com"
-MCP = f"{API}/mcp"
+from app.main import app
+from app.models import OAuthClient, OAuthRequest, OAuthToken
+from tests.oauth_flow import (
+    API,
+    CALLBACK,
+    MCP,
+    WEB,
+    answer,
+    authorize,
+    bearer,
+    connect,
+    exchange,
+    mcp_status,
+    new_app,
+    query,
+    register,
+    user,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -88,14 +102,6 @@ def test_wrong_addresses_stop_the_start(monkeypatch, url):
         Settings()
 
 
-CALLBACK = "https://claude.ai/api/mcp/auth_callback"
-
-
-def register(client, *uris, **body):
-    body = {"client_name": "Claude", "redirect_uris": list(uris or [CALLBACK]), **body}
-    return client.post("/register", json=body)
-
-
 def test_an_app_registers_itself(client, db):
     answer = register(client, token_endpoint_auth_method="client_secret_post", scope="openid")
     assert answer.status_code == 201, answer.text
@@ -160,3 +166,91 @@ def test_unused_apps_are_forgotten(client, db):
     db.commit()
     register(client)
     assert db.get(OAuthClient, ids[0]) is None and db.get(OAuthClient, ids[1])
+
+
+@pytest.fixture(scope="module")
+def running():
+    """The app with /mcp started."""
+    with TestClient(app) as client:
+        yield client
+
+
+def test_from_the_address_to_a_tool_list(running, db):
+    session, app_id = user(running), new_app(running)
+    page = authorize(running, app_id)
+    assert page.startswith(f"{WEB}/authorize?request=")
+    path = f"/api/oauth/requests/{query(page)['request']}"
+    assert running.get(path).status_code == 401  # only for a logged-in user
+    shown = running.get(path, headers=bearer(session)).json()
+    assert shown == {"app": "Claude", "returns_to": "claude.ai", "on_this_computer": False}
+
+    said = running.post(path, json={"allow": True}, headers=bearer(session)).json()
+    assert said["redirect_to"].startswith(f"{CALLBACK}?")
+    back = query(said["redirect_to"])
+    assert back["state"] == "a state/+&=" and back["iss"] == API
+
+    made = exchange(running, app_id, back["code"])
+    assert made.status_code == 200 and made.headers["cache-control"] == "no-store"
+    tokens = made.json()
+    assert tokens["token_type"] == "Bearer" and tokens["expires_in"] == 3600
+    assert mcp_status(running, tokens["access_token"]) == 200
+    # Nothing that opens the account is readable in the database.
+    stored = (
+        db.scalars(select(OAuthToken.token_hash)).all()
+        + db.scalars(select(OAuthRequest.code_hash)).all()
+    )
+    assert not {tokens["access_token"], back["code"]} & set(stored)
+
+
+def test_cancel_tells_the_app_and_gives_nothing(client):
+    back = query(answer(client, user(client), new_app(client), allow=False))
+    assert back["error"] == "access_denied" and "code" not in back
+    assert back["state"] == "a state/+&=" and back["iss"] == API
+
+
+def test_a_question_is_answered_once(client):
+    session = user(client)
+    path = f"/api/oauth/requests/{query(authorize(client, new_app(client)))['request']}"
+    assert client.post(path, json={"allow": True}, headers=bearer(session)).status_code == 200
+    for allow in (True, False):
+        again = client.post(path, json={"allow": allow}, headers=bearer(session))
+        assert again.status_code == 404
+    assert client.get(path, headers=bearer(session)).status_code == 404
+
+
+def test_a_question_does_not_wait_forever(client, db):
+    session = user(client)
+    request = query(authorize(client, new_app(client)))["request"]
+    past = {"expires_at": utcnow() - timedelta(seconds=1)}
+    db.execute(update(OAuthRequest).where(OAuthRequest.id == request).values(**past))
+    db.commit()
+    said = client.post(
+        f"/api/oauth/requests/{request}", json={"allow": True}, headers=bearer(session)
+    )
+    assert said.status_code == 404
+
+
+def test_older_clients_may_leave_out_what_is_optional(client):
+    session, app_id = user(client), new_app(client)
+    back = answer(client, session, app_id, redirect_uri=None, scope=None, state=None, resource=None)
+    assert back.startswith(CALLBACK) and "state" not in query(back)
+    made = exchange(client, app_id, query(back)["code"], redirect_uri=None, resource=None)
+    assert made.status_code == 200, made.text
+
+
+def test_a_local_app_may_change_its_port_only(client):
+    app_id = new_app(client, "http://localhost/callback")
+    session = user(client)
+    here = "http://localhost:51234/callback"
+    code = query(answer(client, session, app_id, redirect_uri=here))["code"]
+    assert exchange(client, app_id, code, redirect_uri=here).status_code == 200
+    for other in ("http://127.0.0.1:51234/callback", "http://localhost:51234/other"):
+        assert authorize(client, app_id, redirect_uri=other) == f"{WEB}/authorize?problem=app"
+
+
+def test_connecting_again_replaces_the_old_connection(running):
+    session = user(running)
+    app_id, first = connect(running, session)
+    _, second = connect(running, session, app_id)
+    assert mcp_status(running, first["access_token"]) == 401
+    assert mcp_status(running, second["access_token"]) == 200

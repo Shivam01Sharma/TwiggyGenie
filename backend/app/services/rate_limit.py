@@ -58,3 +58,4 @@ attack_total = RateLimiter(limit=140, window=3600)
 # Apps register themselves without a login. A hosted assistant does so for all of its users.
 oauth_client_by_ip = RateLimiter(limit=60, window=3600)
 oauth_client_total = RateLimiter(limit=200, window=3600)
+oauth_request_by_ip = RateLimiter(limit=60, window=600)

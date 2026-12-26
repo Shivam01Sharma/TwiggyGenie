@@ -52,6 +52,7 @@ from app.schemas_commerce import (
 )
 from app.services import cart, catalog, orders
 from app.services.auth import authenticate
+from app.services.oauth import ACCESS_PREFIX, app_user_id
 
 logger = logging.getLogger(__name__)
 
@@ -260,8 +261,11 @@ def create_session_manager() -> StreamableHTTPSessionManager:
 
 def _user_id(authorization: str) -> str:
     scheme, _, token = authorization.partition(" ")
+    token = token.strip()
     with get_sessionmaker()() as db:
-        return authenticate(db, token.strip() if scheme.lower() == "bearer" else None).user.id
+        if scheme.lower() == "bearer" and token.startswith(ACCESS_PREFIX):
+            return app_user_id(db, token)
+        return authenticate(db, token if scheme.lower() == "bearer" else None).user.id
 
 
 class McpEndpoint:

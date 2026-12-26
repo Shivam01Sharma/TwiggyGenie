@@ -199,8 +199,18 @@ def reset_password(
     return *result, next_code
 
 
+def unauthorized() -> AppError:
+    return AppError(
+        "UNAUTHORIZED",
+        "Missing, invalid, expired or revoked token.",
+        "Log in and send Authorization: Bearer <token>.",
+        401,
+        {"WWW-Authenticate": "Bearer"},
+    )
+
+
 def authenticate(db: Session, raw_token: str | None) -> AuthContext:
-    """The single token check, shared by REST and MCP."""
+    """The token check of REST and MCP. Tokens of connected apps are not known here."""
     if raw_token:
         row = db.execute(
             select(ApiToken, User)
@@ -213,13 +223,7 @@ def authenticate(db: Session, raw_token: str | None) -> AuthContext:
         ).first()
         if row:
             return AuthContext(user=row.User, token=row.ApiToken)
-    raise AppError(
-        "UNAUTHORIZED",
-        "Missing, invalid, expired or revoked token.",
-        "Log in and send Authorization: Bearer <token>.",
-        401,
-        {"WWW-Authenticate": "Bearer"},
-    )
+    raise unauthorized()
 
 
 def create_api_token(

@@ -6,31 +6,52 @@ official SDK's; what it stores and decides is in services/oauth.py. All of it an
 PUBLIC_URL and WEB_URL are set.
 """
 
+import logging
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from anyio.to_thread import run_sync
+from mcp.server.auth.handlers.authorize import AuthorizationHandler
 from mcp.server.auth.handlers.metadata import MetadataHandler, ProtectedResourceMetadataHandler
 from mcp.server.auth.handlers.register import RegistrationHandler
-from mcp.server.auth.provider import RegistrationError
+from mcp.server.auth.handlers.token import TokenHandler
+from mcp.server.auth.middleware.client_auth import ClientAuthenticator
+from mcp.server.auth.provider import (
+    AuthorizationCode,
+    AuthorizationParams,
+    AuthorizeError,
+    RegistrationError,
+    TokenError,
+)
 from mcp.server.auth.routes import cors_middleware
 from mcp.server.auth.settings import ClientRegistrationOptions
-from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, ProtectedResourceMetadata
+from mcp.shared.auth import (
+    InvalidRedirectUriError,
+    OAuthClientInformationFull,
+    OAuthMetadata,
+    OAuthToken,
+    ProtectedResourceMetadata,
+)
 from pydantic import AnyUrl
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from app.client_ip import client_ip
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.services import oauth
+from app.services.rate_limit import oauth_request_by_ip
 
 SCOPE = "orders"
 # offline_access is how some clients ask for a refresh token. Every connection gets one.
 SCOPES = [SCOPE, "offline_access"]
 RESOURCE_METADATA = "/.well-known/oauth-protected-resource"
+MAX_STATE = 4096
+NO_STORE = {"Cache-Control": "no-store"}
+logger = logging.getLogger(__name__)
 
 Handler = Callable[[Request], Awaitable[Response]]
 
@@ -66,12 +87,33 @@ async def server_metadata(request: Request) -> Response:
         registration_endpoint=f"{url}/register",
         scopes_supported=SCOPES,
         response_types_supported=["code"],
-        grant_types_supported=["authorization_code", "refresh_token"],
+        grant_types_supported=["authorization_code"],
         token_endpoint_auth_methods_supported=["none"],
         code_challenge_methods_supported=["S256"],
         authorization_response_iss_parameter_supported=True,
     )
     return await MetadataHandler(metadata).handle(request)
+
+
+class RegisteredApp(OAuthClientInformationFull):
+    def validate_redirect_uri(self, redirect_uri: AnyUrl | None) -> AnyUrl:
+        """Exactly a registered address. Only the port of a local app may differ."""
+        try:
+            return super().validate_redirect_uri(redirect_uri)
+        except InvalidRedirectUriError:
+            known = self.redirect_uris or []
+            if redirect_uri and any(oauth.same_but_port(str(redirect_uri), str(u)) for u in known):
+                return redirect_uri
+            raise
+
+
+def _is_ours(resource: object) -> bool:
+    """RFC 8707. Clients from before that rule send nothing, and can only mean this server."""
+    return not resource or str(resource).rstrip("/") == get_settings().mcp_url
+
+
+def _approval_page(key: str, value: str) -> str:
+    return f"{get_settings().web_url}/authorize?{key}={value}"
 
 
 class Provider:
@@ -106,6 +148,66 @@ class Provider:
             oauth.register_client, client_info.client_id, client_info.client_name, allowed
         )
 
+    async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
+        row = await self._run(oauth.get_client, client_id)
+        return row and RegisteredApp(
+            client_id=row.id,
+            client_name=row.name,
+            redirect_uris=[AnyUrl(uri) for uri in row.redirect_uris],
+            token_endpoint_auth_method="none",
+            scope=" ".join(SCOPES),
+        )
+
+    async def authorize(
+        self, client: OAuthClientInformationFull, params: AuthorizationParams
+    ) -> str:
+        """Nothing is decided here: the browser goes on to our approval page."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", params.code_challenge):
+            raise AuthorizeError("invalid_request", "code_challenge must be an S256 hash")
+        if len(params.state or "") > MAX_STATE:
+            raise AuthorizeError("invalid_request", "state is too long")
+        if not _is_ours(params.resource):
+            raise AuthorizeError("invalid_target", "Unknown resource")
+        request_id = await self._run(
+            oauth.start_request,
+            client.client_id,
+            str(params.redirect_uri),
+            params.redirect_uri_provided_explicitly,
+            params.state,
+            params.code_challenge,
+        )
+        return _approval_page("request", request_id)
+
+    async def load_authorization_code(
+        self, client: OAuthClientInformationFull, authorization_code: str
+    ) -> AuthorizationCode | None:
+        row = await self._run(oauth.find_code, client.client_id, authorization_code)
+        return row and AuthorizationCode(
+            code=authorization_code,
+            scopes=SCOPES,
+            expires_at=row.expires_at.timestamp(),
+            client_id=row.client_id,
+            code_challenge=row.code_challenge,
+            redirect_uri=AnyUrl(row.redirect_uri),
+            redirect_uri_provided_explicitly=row.redirect_uri_given,
+        )
+
+    async def exchange_authorization_code(
+        self, client: OAuthClientInformationFull, authorization_code: AuthorizationCode
+    ) -> OAuthToken:
+        tokens = await self._run(oauth.use_code, client.client_id, authorization_code.code)
+        return _token_answer(tokens, "authorization code was already used")
+
+
+def _token_answer(tokens: str | None, problem: str) -> OAuthToken:
+    if tokens is None:
+        raise TokenError("invalid_grant", problem)
+    return OAuthToken(
+        access_token=tokens,
+        expires_in=get_settings().oauth_access_minutes * 60,
+        scope=" ".join(SCOPES),
+    )
+
 
 _provider = Provider()
 
@@ -117,6 +219,28 @@ async def register(request: Request) -> Response:
     return await RegistrationHandler(_provider, ClientRegistrationOptions(enabled=True)).handle(
         request
     )
+
+
+async def authorize(request: Request) -> Response:
+    """Sends the browser to the approval page, and to nowhere else.
+
+    The SDK would return an error straight to the app's address. As anyone can register an app,
+    our address could then be used to hide a link to any site. Our own page tells the user instead.
+    """
+    if oauth_request_by_ip.hit(client_ip(request)):
+        return RedirectResponse(_approval_page("problem", "busy"), 302, NO_STORE)
+    response = await AuthorizationHandler(_provider).handle(request)
+    if response.headers.get("location", "").startswith(_approval_page("request", "")):
+        return response
+    logger.info("authorization request refused before the approval page")
+    return RedirectResponse(_approval_page("problem", "app"), 302, NO_STORE)
+
+
+async def token(request: Request) -> Response:
+    if not all(_is_ours(value) for value in (await request.form()).getlist("resource")):
+        body = {"error": "invalid_target", "error_description": "Unknown resource"}
+        return JSONResponse(body, 400, NO_STORE)
+    return await TokenHandler(_provider, ClientAuthenticator(_provider)).handle(request)
 
 
 def _route(path: str, handler: Handler, method: str, cors: bool = True) -> Route:
@@ -137,4 +261,6 @@ ROUTES = [
     _route(RESOURCE_METADATA, resource_metadata, "GET"),
     _route("/.well-known/oauth-authorization-server", server_metadata, "GET"),
     _route("/register", register, "POST"),
+    _route("/authorize", authorize, "GET", cors=False),
+    _route("/token", token, "POST"),
 ]

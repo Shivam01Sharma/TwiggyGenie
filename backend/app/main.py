@@ -17,6 +17,7 @@ from app.routes.attacks import router as attacks_router
 from app.routes.auth import router as auth_router
 from app.routes.chat import router as chat_router
 from app.routes.commerce import router as commerce_router
+from app.routes.connections import router as connections_router
 from app.routes.evals import router as evals_router
 from app.routes.groups import router as groups_router
 from app.services.ticker import Ticker
@@ -47,6 +48,7 @@ app.include_router(chat_router)
 app.include_router(attacks_router)
 app.include_router(evals_router)
 app.include_router(groups_router)
+app.include_router(connections_router)
 # Both spellings are served directly: a redirect can make clients drop the Authorization header.
 app.router.routes.extend(Route(path, McpEndpoint()) for path in ("/mcp", "/mcp/"))
 app.router.routes.extend(OAUTH_ROUTES)
