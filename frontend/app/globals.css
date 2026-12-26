@@ -189,7 +189,7 @@
   }
   /* The keyboard needs the room. */
   :root[data-keyboard] :is(.bottom-menu, .not-while-typing) {
-    display: none;
+    display: none !important;
   }
   .skeleton {
     background: var(--well);
