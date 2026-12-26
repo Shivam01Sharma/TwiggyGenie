@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { call, errorOf, pageError } from "@/lib/api";
 import { allergenName, inWords, withCommas } from "@/lib/format";
+import { skipMotion } from "@/lib/motion";
 import type { ApiError, Passport, PassportCheck } from "@/lib/types";
 import { Problem } from "./bits";
 
@@ -80,6 +81,7 @@ function PassportDialog({
       aria-labelledby="passport-title"
       className="ask m-auto max-h-[85dvh] w-[min(30rem,calc(100%-2rem))] overflow-y-auto rounded-3xl bg-card text-ink"
       onClose={onClose}
+      onPointerDown={(e) => skipMotion(e.currentTarget)}
     >
       {shown && (
         <>
@@ -110,14 +112,20 @@ function Checks({ passport }: { passport: Passport }) {
     <>
       <p className="font-display text-xl font-semibold">{outcome(passport)}</p>
       <ul className="grid gap-3">
-        {passport.checks.map((check) => {
+        {passport.checks.map((check, i) => {
           const [word, look] = STAMPS[check.status];
           return (
             <li
               key={check.kind + check.label}
               className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 border-b border-line pb-3"
             >
-              <span className={`visa ${look}`}>{word}</span>
+              <span
+                className={`visa ${look}`}
+                // One after the other, but a long list is not a long wait.
+                style={{ animationDelay: `${150 + Math.min(i, 7) * 140}ms` }}
+              >
+                {word}
+              </span>
               <span>
                 <span className="block font-semibold">{title(check)}</span>
                 <span className="block text-base leading-snug text-soft">

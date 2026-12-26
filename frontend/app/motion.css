@@ -492,10 +492,21 @@
   border-radius: 8px;
   padding: 0.3rem 0.6rem 0.15rem;
   font: 700 1.1rem/1.1 var(--font-display);
-  transform: rotate(-7deg);
+  transform: rotate(var(--turn, -7deg));
+  animation: visa 0.3s ease-in backwards;
 }
 li:nth-child(even) > .visa {
-  transform: rotate(4deg);
+  --turn: 4deg;
+}
+@keyframes visa {
+  from {
+    transform: rotate(14deg) scale(2.6);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(var(--turn, -7deg)) scale(0.9);
+    opacity: 1;
+  }
 }
 
 /* --- The tracking scene. data-stage is the real order status. --- */
