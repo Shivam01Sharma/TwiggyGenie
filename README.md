@@ -14,6 +14,7 @@ Both run on free plans. If the server has been asleep, the first request can tak
 Orders and deliveries are simulated and there is no payment: nothing is cooked, sent or charged.
 
 How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). Questions and answers: [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+An AI that had never seen the server orders on it: [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md).
 Two-minute demo: [docs/DEMO.md](docs/DEMO.md). The full contract: [docs/SPEC.md](docs/SPEC.md).
 
 ## Try it in 60 seconds
