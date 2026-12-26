@@ -13,6 +13,7 @@ from app.agent.loop import FAILED, Turn, mcp_client
 from app.db import get_sessionmaker
 from app.errors import AppError
 from app.services import conversations
+from app.services.catalog import dish_kinds
 from app.services.common import get_profile
 from app.services.conversations import ChatState
 from app.services.rate_limit import RateLimiter
@@ -60,6 +61,11 @@ def _facts(user_id: str, text: str, avoid: list[str]) -> dict[str, Any]:
         }
 
 
+def _dish_kinds() -> list[dict[str, Any]]:
+    with get_sessionmaker()() as db:
+        return dish_kinds(db)
+
+
 def _load(conversation_id: str) -> tuple[list[dict[str, Any]], ChatState]:
     with get_sessionmaker()() as db:
         return conversations.load(db, conversation_id)
@@ -105,6 +111,7 @@ class ChatStream:
                     history, state = await run_sync(_load, self.conversation_id)
                     turn = Turn(self.llm, None, self._emit, self.text, history, state, facts={})
                     turn.facts = await run_sync(_facts, self.user_id, self.text, state.avoid)
+                    turn.dish_kinds = await run_sync(_dish_kinds)
                     async with mcp_client(self.mcp_url, self.token) as client:
                         turn.client = client
                         await turn.run()

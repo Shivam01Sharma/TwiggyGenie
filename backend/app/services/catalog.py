@@ -1,8 +1,9 @@
 """Restaurant search and menus. At most five queries per search, whatever the number of results."""
 
 from collections import defaultdict
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Dish, Restaurant
@@ -18,7 +19,7 @@ from app.services.common import (
     rule_warnings,
     travel_minutes,
 )
-from app.services.guardrails import check_dish
+from app.services.guardrails import check_dish, dish_allergens
 from app.services.normalise import (
     VEGAN,
     VEGAN_WORDS,
@@ -181,6 +182,20 @@ def search_restaurants(db: Session, user_id: str, q: SearchIn) -> SearchOut:
         available_cuisines=sorted({r.cuisine for r in restaurants}),
         warnings=rule_warnings(rules),
     )
+
+
+def dish_kinds(db: Session) -> list[dict[str, Any]]:
+    """One dish for every name in the data, with what the diet and allergy rules look at."""
+    first = select(func.min(Dish.id)).group_by(Dish.name, Dish.veg_type, Dish.jain_friendly)
+    return [
+        {
+            "name": dish.name,
+            "veg_type": dish.veg_type,
+            "jain_friendly": dish.jain_friendly,
+            "allergens": dish_allergens(dish),
+        }
+        for dish in db.scalars(select(Dish).where(Dish.id.in_(first)))
+    ]
 
 
 def get_menu(db: Session, user_id: str, restaurant_id: str, q: MenuIn) -> MenuOut:

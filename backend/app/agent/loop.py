@@ -33,6 +33,7 @@ from app.agent.understand import (
     stated_more,
     stated_quantity,
 )
+from app.agent.words import DishWords, SafeSpeech
 from app.models import Dish
 from app.services.common import VEGAN_NOTE
 from app.services.conversations import ChatState
@@ -164,6 +165,7 @@ class Turn:
     state: ChatState
     facts: dict[str, Any]
 
+    dish_kinds: list[dict[str, Any]] = field(default_factory=list)  # every dish name in the data
     messages: list[dict[str, Any]] = field(default_factory=list)
     usage: list[Usage] = field(default_factory=list)
 
@@ -210,6 +212,7 @@ class Turn:
         self._order_placed = False
         self._cart_changed = False
         self._order_tool_ok = False  # a tool reported a real order in this turn
+        self._ordered: list[str] = []  # the dishes of that order
         self._calls = 0
 
     def _avoid(self, allergens: list[str]) -> None:
@@ -270,14 +273,33 @@ class Turn:
         self._finish(reply.text)
 
     async def _ask(self, context: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
-        reply = Reply()
+        reply, speech, shown = Reply(), self._speech(), None
         async for piece in self.llm.stream(context, tools):
             if isinstance(piece, Reply):
                 reply = piece
+                text = speech.end()
             else:
-                self.emit("token", {"text": piece})
+                text = speech.feed(piece)
+                shown = shown or ""
+            if text:
+                shown = (shown or "") + text
+                self.emit("token", {"text": text})
+        if shown is not None:
+            reply.text = shown  # the history keeps what the user saw
         self.usage.append(reply.usage)
         return reply
+
+    def _speech(self) -> SafeSpeech:
+        """Checks the words with everything known now: profile, cart and what was said in chat."""
+        profile = self.facts.get("profile", {})
+        diet = profile.get("diet")
+        in_cart = (self._cart or {}).get("avoid_allergens", [])
+        rules = Rules(
+            None if diet == "not set" else diet,
+            tuple(dict.fromkeys([*profile.get("allergens", []), *in_cart, *self.state.avoid])),
+        )
+        kinds = [*self.dish_kinds, *self._dishes.values()]
+        return SafeSpeech(DishWords(kinds, lambda d: reasons_against(d, rules)), self._ordered)
 
     def _answered_by(self) -> dict[str, str]:
         """Saved with every answer, so the history shows which model gave it."""
@@ -583,6 +605,7 @@ class Turn:
             self._approved = None
             if body["status"] == "placed":
                 self._order_placed = self._order_tool_ok = True
+                self._ordered += [item["name"] for item in body["order"]["items"]]
                 self._preview = self._second = self._cart = None
                 self.state.max_total = None  # it was for this order; allergies stay
                 self.emit("order_status", body["order"])
@@ -591,6 +614,7 @@ class Turn:
                 self.emit("preview", {"stage": 2, **body})
         elif name in ("track_order", "cancel_order"):
             self._order_tool_ok = True
+            self._ordered += [item["name"] for item in body["items"]]
             self.emit("order_status", body)
 
 

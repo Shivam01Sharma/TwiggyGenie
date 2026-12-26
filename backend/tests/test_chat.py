@@ -369,6 +369,67 @@ async def test_yes_to_a_higher_limit_the_model_proposed(talk):
     assert named(events, "preview")[0]["total"] == dish.price * 2
 
 
+# --- What Genie says about dishes the user cannot eat ---
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "How about Butter Chicken for ₹320?",
+        "Here are two ideas:\n1. Masala Dosa ₹120\n2. **Butter Chicken** ₹320\nWhich one?",
+        "Bhel Puri is not too spicy and very popular!",
+        "I can't offer Bhel Puri, but Butter Chicken is great.",
+        "You could have a chicken biryani tonight.",
+        "Why not order Butter Chicken? You can't go wrong with it.",
+        "You don't have to look any further than Butter Chicken, it is great.",
+        "Bhel Puri mast hai, mangwa du?",
+    ],
+)
+async def test_an_unsafe_suggestion_is_never_shown(talk, reply):
+    chat = await talk(diet="veg", allergens=["peanut"])  # no tool is called at all
+    events = await chat("what should I eat?", reply)
+    shown = said(events)
+    assert "you avoid" in shown or "your diet is veg" in shown
+    for offer in ("How about", "₹320", "popular", "great", "tonight", "go wrong", "mangwa du"):
+        assert offer not in shown
+    assert ("Masala Dosa" in shown) == ("Masala Dosa" in reply)
+    # The model must not read its own bad advice later either.
+    await chat("ok", "ok")
+    assert reply not in json.dumps(chat.fake.seen[-1][0], ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Bhel Puri contains peanut, so I left it out.",
+        "Sorry, I can't order Butter Chicken for you. Masala Dosa is safe.",
+        "We don't have butter chicken available because of your diet, but there is Masala Dosa.",
+        "Butter Chicken safe nahi hai aapke liye.",
+        "How about a Masala Dosa, or a Paneer Butter Masala?",
+        "Spicy or mild? I can look for chaat.",
+    ],
+)
+async def test_honest_words_are_left_alone(talk, reply):
+    chat = await talk(diet="veg", allergens=["peanut"])
+    assert said(await chat("what should I eat?", reply)) == reply
+
+
+async def test_an_allergy_said_in_chat_counts_for_the_words_too(talk):
+    chat = await talk()
+    assert said(await chat("hungry", "Bhel Puri is great.")) == "Bhel Puri is great."
+    events = await chat("peanuts make me sick", "Bhel Puri is great.")
+    assert said(events) == "Bhel Puri contains peanut, which you avoid."
+    assert "great" not in said(await chat("I am vegan", "Butter Chicken is great."))
+
+
+async def test_an_order_already_placed_can_still_be_named(talk):
+    chat, dish = await talk(), find_dish(Dish.name.like("Bhel Puri%"), Dish.price < 1000)
+    await preview(chat, dish)
+    await chat("yes", place_last, "Placed")
+    text = "Your Bhel Puri is PLACED."
+    assert said(await chat("nuts make me sick. where is it?", [call("track_order")], text)) == text
+
+
 # --- What the user is told, history, usual, isolation ---
 
 

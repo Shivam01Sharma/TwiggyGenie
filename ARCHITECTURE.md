@@ -191,7 +191,7 @@ previous turn, and the new message must be a clear yes. "ok" or "yes, but make i
 | 3. Rules | Wrong diet, allergens, closed kitchens, other cities, over the limit. Checked at add, preview and place | `services/guardrails.py`, `services/cart.py`, `services/orders.py` |
 | 4. Confirmation | Orders without a bill, twice, or after a change | `services/orders.py` |
 | 5. Database | Two orders for one id, two active carts, even if the code above is wrong | `models.py` |
-| 6. Agent | Ordering without a clear yes, forgetting an allergy said in chat, raising the limit, changing restaurant unasked, claiming an order that does not exist | `agent/loop.py`, `agent/understand.py` |
+| 6. Agent | Ordering without a clear yes, forgetting an allergy said in chat, raising the limit, changing restaurant unasked, claiming an order that does not exist, offering a dish the user cannot eat | `agent/loop.py`, `agent/understand.py` |
 | 7. Prompt | Helps the model to behave well. Safety never depends on it | `agent/prompt.py` |
 
 Around them: every query for user data filters by user id, another user's id answers NOT_FOUND, and logins, signups,
