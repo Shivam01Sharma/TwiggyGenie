@@ -18,6 +18,10 @@ _SUGGESTIONS = {
 }
 # When several rules fail, the most serious one supplies the error code.
 _SEVERITY = tuple(_SUGGESTIONS)
+REMOVE_IT = (
+    "It is still in the cart. Remove it (add_to_cart with mode=set and quantity=0) and offer a "
+    "dish marked safe_for_you. This check cannot be overridden."
+)
 
 
 @dataclass(frozen=True)
@@ -119,9 +123,19 @@ def left_out_note(rules: Rules, dishes: Iterable[Dish]) -> str:
     return f"Matching dishes left out because this user cannot have them: {len(dishes)} ({why})."
 
 
-def enforce(restaurant: Restaurant, dishes: Iterable[Dish], rules: Rules) -> None:
-    """Raise if any dish is unsafe or the restaurant is closed."""
-    enforce_each(restaurant, [(dish, [rules]) for dish in dishes])
+def enforce(
+    restaurant: Restaurant, dishes: Iterable[Dish], rules: Rules, *, in_cart: bool = False
+) -> None:
+    """Raise if any dish is unsafe or the restaurant is closed.
+
+    `in_cart` only changes the advice: an unsafe dish that is already there must be removed.
+    """
+    try:
+        enforce_each(restaurant, [(dish, [rules]) for dish in dishes])
+    except AppError as exc:
+        if in_cart and exc.code in ("ALLERGEN_BLOCKED", "DIET_BLOCKED"):
+            exc.suggestion = REMOVE_IT
+        raise
 
 
 def enforce_each(restaurant: Restaurant, checks: Iterable[tuple[Dish, Sequence[Rules]]]) -> None:

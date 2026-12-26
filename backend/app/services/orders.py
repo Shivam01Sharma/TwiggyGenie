@@ -67,7 +67,7 @@ def _check(state: CartState) -> None:
     """Every rule an order must pass. Runs at preview and again at place."""
     if not state.lines:
         raise AppError("CART_EMPTY", "Your cart is empty.", "Add a dish first.", 409)
-    enforce(state.restaurant, [dish for _, dish in state.lines], state.rules)
+    enforce(state.restaurant, [dish for _, dish in state.lines], state.rules, in_cart=True)
     check_address(state.profile, state.restaurant)
     if state.over_max_total:
         raise AppError(

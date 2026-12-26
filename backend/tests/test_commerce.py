@@ -870,3 +870,16 @@ def test_menu_understands_cheapest(make):
     dishes = user.get("/api/restaurants/R048/menu", query="cheapest fish fry").json()["dishes"]
     prices = [d["price"] for d in dishes]
     assert len(prices) == 8 and prices == sorted(prices)
+
+
+def test_late_allergy_says_the_dish_must_leave_the_cart(make):
+    user = make(city="Mumbai")
+    assert "still in the cart" not in user.add("D0780", avoid_allergens=["peanut"]).text
+    old = user.preview().json()["confirmation_id"]
+    again = user.add("D0780", mode="set", avoid_allergens=["shellfish"])
+    for response in (again, user.preview(), user.place(old)):
+        assert_error(response, "ALLERGEN_BLOCKED")
+        assert "Remove it" in response.text and "quantity=0" in response.text
+    fresh = make(city="Mumbai", allergens=["shellfish"]).add("D0780")
+    assert_error(fresh, "ALLERGEN_BLOCKED")
+    assert "still in the cart" not in fresh.text

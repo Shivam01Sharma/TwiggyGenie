@@ -240,7 +240,8 @@ def _put_item(db: Session, user_id: str, cart: Cart, dish: Dish, body: CartAddIn
     """All checks come before any write, so a failure leaves the items untouched."""
     profile = get_profile(db, user_id)
     restaurant = db.get_one(Restaurant, dish.restaurant_id)
-    enforce(restaurant, [dish], effective_rules(profile, cart))
+    in_cart = _get_item(db, cart, dish.id) is not None
+    enforce(restaurant, [dish], effective_rules(profile, cart), in_cart=in_cart)
     check_delivery_area(profile, restaurant)
 
     other_restaurant = cart.restaurant_id not in (None, restaurant.id)
