@@ -15,6 +15,11 @@ services:
         value: cf-connecting-ip
       - key: WEB_PROXY_SECRET # same value as in the web app
         sync: false
+      # Both together switch on connecting with only the /mcp address (OAuth).
+      - key: PUBLIC_URL # this service, e.g. https://name.onrender.com
+        sync: false
+      - key: WEB_URL # the web app
+        sync: false
       - key: LLM_BASE_URL
         sync: false
       - key: LLM_API_KEY

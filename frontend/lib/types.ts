@@ -87,6 +87,15 @@ export type TokenInfo = {
   expires_at: string;
   revoked_at: string | null;
 };
+/** An app that asks to connect. It chose its name itself; `returns_to` is checked. */
+export type AppRequest = { app: string; returns_to: string; on_this_computer: boolean };
+export type ConnectedApp = {
+  id: string;
+  app: string;
+  returns_to: string;
+  connected_at: string;
+  expires_at: string;
+};
 export type ApiError = {
   code: string;
   message: string;

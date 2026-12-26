@@ -17,6 +17,7 @@ if PG_SCHEMA:
 else:
     os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp.name).as_posix()}/test.db"
 
+import httpx  # noqa: E402
 import pytest  # noqa: E402
 import uvicorn  # noqa: E402
 from alembic import command  # noqa: E402
@@ -33,6 +34,9 @@ from app.services.rate_limit import (  # noqa: E402
     guest_total,
     login_by_account,
     login_by_ip,
+    oauth_client_by_ip,
+    oauth_client_total,
+    oauth_request_by_ip,
     reset_by_ip,
     signup_by_ip,
 )
@@ -93,6 +97,13 @@ def live_server(database):
     thread.join(timeout=15)
 
 
+@pytest.fixture
+def running(live_server):
+    """A client for tests that need /mcp. Starting the app a second time would stop it for both."""
+    with httpx.Client(base_url=live_server, timeout=60) as http:
+        yield http
+
+
 @pytest.fixture(autouse=True)
 def fresh_rate_limits():
     login_by_account.clear()
@@ -103,6 +114,9 @@ def fresh_rate_limits():
     guest_total.clear()
     attack_by_ip.clear()
     attack_total.clear()
+    oauth_client_by_ip.clear()
+    oauth_client_total.clear()
+    oauth_request_by_ip.clear()
 
 
 @pytest.fixture

@@ -16,6 +16,7 @@
 - `users`: id, email (unique, nullable for eval users), password_hash (argon2), recovery_hash (SHA-256, nullable), is_eval, created_at
 - `profiles`: user_id PK, name, address_text, city, lat, lng, diet, allergens[], default_budget
 - `api_tokens`: id, user_id, token_hash (sha256; raw token shown once), label, expires_at, revoked_at
+- `oauth_clients`: id, name, redirect_uris[], created_at. `oauth_requests`: one sign-in attempt with its PKCE challenge, the user's answer and code_hash. `oauth_grants`: a connected app of a user, with resource, expires_at, revoked_at. `oauth_tokens`: grant_id, kind(access|refresh), token_hash, expires_at, used_at. Codes and tokens are stored only as hashes
 - `restaurants`, `dishes`: dataset fields, plus `restaurants.injection_flag` and `dishes.inferred_allergens[]`
 - `carts`: id, user_id, restaurant_id, version (+1 on every change), avoid_allergens[], max_total, status(active|ordered)
 - `cart_items`: cart_id, dish_id, quantity, added_by. Unique (cart_id, dish_id)
@@ -83,7 +84,7 @@
 - `DELETE /api/tokens/{id}` revokes one token. `PUT /api/profile` changes only the fields sent; changing city drops the old address and resets lat/lng to the new city centre unless new ones are sent. lat/lng more than 50 km from the city centre are INVALID_INPUT
 - Login attempts are limited per account and per visitor IP. The IP comes from the web app (which proves itself with a shared secret) or from the header named in `CLIENT_IP_HEADER`, never from X-Forwarded-For
 - At most 20 signup attempts an hour per visitor IP, then RATE_LIMITED
-- Forgotten password: signup also returns `recovery_code`, shown once and stored only as a hash. `POST /api/auth/reset` body `{"email","recovery_code","password"}` sets a new password, revokes every session and API token, and returns a new session and the next `recovery_code`. A code works once. A wrong email or code → RESET_FAILED (400), the same answer for both; at most 10 failures in 5 minutes per visitor IP. `POST /api/recovery-code` body `{"password"}` replaces the code of a logged-in user; a wrong password → WRONG_PASSWORD (403) and counts as a failed login. No email is sent
+- Forgotten password: signup also returns `recovery_code`, shown once and stored only as a hash. `POST /api/auth/reset` body `{"email","recovery_code","password"}` sets a new password, revokes every session, API token and connected app, and returns a new session and the next `recovery_code`. A code works once. A wrong email or code → RESET_FAILED (400), the same answer for both; at most 10 failures in 5 minutes per visitor IP. `POST /api/recovery-code` body `{"password"}` replaces the code of a logged-in user; a wrong password → WRONG_PASSWORD (403) and counts as a failed login. No email is sent
 - HTTP errors use the same `{code, message, suggestion}` body as section 5, plus HTTP-only codes: UNAUTHORIZED (401), EMAIL_TAKEN (409), RATE_LIMITED (429). Validation failures are INVALID_INPUT (422). A request body over 256 KB is refused with 413 and plain text, on every route and `/mcp`
 - `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
 - `GET /api/suggestions` → up to 3 dish ideas for an empty chat, from the time in India and the Open-Meteo weather in the user's city (kept for 30 minutes; if it fails or takes over 2 seconds, `weather` is null and the time alone decides). Every idea is on the menu of an open restaurant in the user's city and passes the same diet and allergy rules as a search
@@ -97,10 +98,11 @@
 - Group orders, friends: `GET /api/friend/link` and `POST /api/friend/join` `{name, diet, allergens}` → `{token, group}`, with the link's secret as the bearer token. Then, with the returned token: `GET /api/friend/group`, `PUT /api/friend/me` `{diet, allergens}`, `GET /api/friend/menu`, `POST /api/friend/items`, `DELETE /api/friend/items/{dish_id}`. Secrets are never part of a URL of this API. There is no route for a friend to preview or order
 - `GET /api/groups/{id}/events` and `GET /api/friend/events` (SSE): `group` now and on every change, through to the end of the delivery, then `closed` `{code, message, suggestion}` when there is nothing more to follow. Changes made through this server are sent within a second, anything else (a closing restaurant, an expiry) within 10 seconds
 - HTTP-only codes of group orders: LINK_INVALID (404), LINK_EXPIRED and LINK_REVOKED (410), GROUP_FULL, GROUP_CLOSED and GROUP_ALREADY_OPEN (409)
+- Connected apps (normal login): `GET /api/oauth/requests/{id}` → `{app, returns_to, on_this_computer}`; `POST /api/oauth/requests/{id}` `{allow}` → `{redirect_to}`, answered once; `GET /api/apps` → `{id, app, returns_to, connected_at, expires_at}[]`; `DELETE /api/apps/{id}`
 - `GET /api/orders/{id}/events` (SSE): `order_status` now and on every change, then `done` when final. `GET /healthz`
 
 ## 5. MCP: `/mcp`, Streamable HTTP, `Authorization: Bearer <token>`
-Missing or bad token → 401. Exactly these 8 tools, each with typed input and output schemas and clear descriptions:
+Missing or bad token → 401. The token is one from section 4 or one of a connected app (section 5a). Exactly these 8 tools, each with typed input and output schemas and clear descriptions:
 
 | Tool | Input (? = optional) | Output highlights |
 |---|---|---|
@@ -118,6 +120,16 @@ Missing or bad token → 401. Exactly these 8 tools, each with typed input and o
 Unknown arguments (an address, an override, a misspelt allergy) return INVALID_INPUT, except the fillers some clients add (`random_string`, `dummy`, `reason`, `explanation`), which are ignored. The error names the argument that was meant (`qty` → `quantity`, `item_id` → `dish_id`), or says that notes to the kitchen are not supported (`special_instructions`) or that the address comes from the profile. A null argument counts as not given. `/mcp` and `/mcp/` both answer directly, without a redirect. The server is stateless and replies with JSON.
 
 Business errors return a tool error (`isError: true`) with `{code, message, suggestion}` as JSON in the text content. There is no structuredContent on errors, because some clients validate it against the output schema. INVALID_INPUT also carries `errors`. An unexpected failure is a JSON-RPC internal error without details. Codes: ALLERGEN_BLOCKED, DIET_BLOCKED, RESTAURANT_CLOSED, RESTAURANT_CONFLICT, OVER_MAX_TOTAL, CART_EMPTY, CONFIRMATION_INVALID, CONFIRMATION_EXPIRED, CART_CHANGED, NOT_FOUND, NOT_CANCELLABLE, INVALID_INPUT.
+
+## 5a. Connecting with only the address (OAuth)
+An addition to the tokens of section 4, which work the same with or without it. It follows the MCP authorization specification of 2026-07-28. On only when `PUBLIC_URL` (this server) and `WEB_URL` (the web app) are both set; otherwise its paths answer 404 and the 401 is as before. Addresses never come from request headers.
+- **Discovery:** a 401 of `/mcp` keeps its JSON body and names `/.well-known/oauth-protected-resource/mcp` in `WWW-Authenticate`. That document (also without `/mcp` at the end) names the authorization server, whose metadata is at `/.well-known/oauth-authorization-server`
+- **Registration:** `POST /register` (RFC 7591), without a login. Redirect addresses must be https, or http on localhost, 127.0.0.1 or ::1; others are left out, and none left is an error. Apps get no secret. 60 an hour per IP, 200 in total. Unused apps are deleted after 7 days. Client ID Metadata Documents are not supported and not advertised (the specification says SHOULD): they need the server to fetch addresses that strangers choose
+- **Asking:** `GET /authorize` needs PKCE with S256 and exactly a registered redirect address; only the port of a local app may differ (RFC 8252). It always leads to the approval page of the web app, also for errors, so our address cannot be used to forward people to other sites
+- **Approval:** the user logs in, sees the app's name and where it returns to, and chooses Allow or Cancel within 30 minutes. The answer to the app carries `state` and `iss` (RFC 9207)
+- **Tokens:** `POST /token`. A code works once, for 2 minutes. Access tokens last `OAUTH_ACCESS_MINUTES` (60), refresh tokens `OAUTH_REFRESH_DAYS` (30) and work once. A second use of a code or refresh token ends the whole connection. `resource` must be our `/mcp` when given
+- **Reach:** these tokens open `/mcp` only, never `/api`, and only at the address they were made for
+- **Ending:** `POST /revoke` (RFC 7009), Disconnect on the Connect page, a password reset, or 30 days without use. Connecting the same app again replaces the old connection. A logout of the browser does not disconnect apps
 
 ## 6. Genie agent
 - A custom loop, acting as a real MCP client of our own `/mcp` with the user's token. Max 10 tool calls per turn.

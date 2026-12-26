@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Web app** | https://twiggy-genie-nu-ivory.vercel.app ([start as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed) |
-| **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token) |
+| **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token or OAuth) |
 | **Attack it yourself** | https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it (no login, no AI model needed) |
 | **Eval results** | https://twiggy-genie-nu-ivory.vercel.app/evals |
 | **API health** | https://twiggy-genie-sg-uyxx.onrender.com/healthz |
@@ -187,7 +187,13 @@ Put this in `.cursor/mcp.json` in your project, or in `~/.cursor/mcp.json` for a
 }
 ```
 
-**Claude Desktop, with a custom connector**
+**Claude, with only the address**
+
+When OAuth is on (see the settings `PUBLIC_URL` and `WEB_URL` in `.env.example`), no token is needed. Add a custom
+connector with the address above, choose **OAuth** with automatic registration, then log in on our page and choose
+Allow. The **Connect** page has the steps for Claude, ChatGPT and Cursor, and a Disconnect button for each app.
+
+**Claude Desktop, with a custom connector and a token**
 
 Add a custom connector with the address above. As the sign-in method choose **API key**, paste the token
 without the word Bearer, and send it as **Authorization: Bearer**
@@ -246,6 +252,7 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 De
 | M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: signup, login, guest |
 | M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py` |
 | M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. Real client: MCP Inspector |
+| M3+ | Connect with only the address (OAuth 2.1) | Done, off until configured | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Not tried with the Claude, ChatGPT or Cursor apps |
 | M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below |
 | M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_attacks.py`. Live: 7 of 7 attacks held, 15 of 15 ordering tasks |
 | M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals) |
@@ -437,4 +444,5 @@ uv run python -m pytest -q tests/test_groups.py tests/test_group_edges.py tests/
   missed; those are fixed, but unusual wording can still be missed. Put allergies in the profile
 - **The dataset has no vegan label.** Vegan means vegetarian without listed dairy or egg, and Genie says so
 - **`/api/eval/token` is open and unlimited** on purpose, for tests. Anyone can make test users
+- **A connected app chooses its own name.** The approval page therefore also shows where the app returns to
 - **No email is sent.** Who loses both the password and the recovery code cannot get back in

@@ -15,6 +15,14 @@ export const UNREACHABLE = {
   suggestion: "It may be waking up. Try again in a minute.",
 };
 
+/** The /mcp address that apps can connect to by link, or null while the backend has that off. */
+export async function linkAddress(): Promise<string | null> {
+  const response = await fetch(`${BACKEND_URL}/.well-known/oauth-protected-resource/mcp`, {
+    cache: "no-store",
+  }).catch(() => null);
+  return response?.ok ? (await response.json()).resource : null;
+}
+
 /** The backend's answer, streams included, for the browser. */
 export function passOn(upstream: Response): Response {
   const headers = new Headers({

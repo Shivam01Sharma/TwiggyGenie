@@ -26,7 +26,7 @@ export function Copy({ text, what }: { text: string; what: string }) {
   );
 }
 
-function Snippet({ title, note, text }: { title: string; note?: string; text: string }) {
+export function Snippet({ title, note, text }: { title: string; note?: string; text: string }) {
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex items-center justify-between gap-3">

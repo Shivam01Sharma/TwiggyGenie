@@ -34,6 +34,7 @@ from starlette.types import Receive, Scope, Send
 from app.argument_hints import explain_unknown
 from app.db import get_sessionmaker
 from app.errors import AppError, error_body, validation_body
+from app.oauth import challenge
 from app.schemas_commerce import (
     CartAddIn,
     CartOut,
@@ -51,6 +52,7 @@ from app.schemas_commerce import (
 )
 from app.services import cart, catalog, orders
 from app.services.auth import authenticate
+from app.services.oauth import ACCESS_PREFIX, app_user_id
 
 logger = logging.getLogger(__name__)
 
@@ -259,8 +261,11 @@ def create_session_manager() -> StreamableHTTPSessionManager:
 
 def _user_id(authorization: str) -> str:
     scheme, _, token = authorization.partition(" ")
+    token = token.strip()
     with get_sessionmaker()() as db:
-        return authenticate(db, token.strip() if scheme.lower() == "bearer" else None).user.id
+        if scheme.lower() == "bearer" and token.startswith(ACCESS_PREFIX):
+            return app_user_id(db, token)
+        return authenticate(db, token if scheme.lower() == "bearer" else None).user.id
 
 
 class McpEndpoint:
@@ -269,6 +274,11 @@ class McpEndpoint:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope)
         # Raises AppError, which the app turns into a 401.
-        user_id = await run_sync(_user_id, request.headers.get("authorization", ""))
+        try:
+            user_id = await run_sync(_user_id, request.headers.get("authorization", ""))
+        except AppError as exc:
+            if exc.status == 401:
+                exc.headers = {"WWW-Authenticate": challenge(request)}
+            raise
         scope = {**scope, "state": {**scope.get("state", {}), "user_id": user_id}}
         await request.app.state.mcp.handle_request(scope, receive, send)

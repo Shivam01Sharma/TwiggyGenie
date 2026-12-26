@@ -26,10 +26,13 @@ const SPOT_TEXT: Record<Spot["state"], string> = {
 export function ProfileForm({
   me,
   firstTime = false,
+  next = "/",
   onSaved,
 }: {
   me: Me;
   firstTime?: boolean;
+  /** Where to go after the first time. */
+  next?: string;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -68,7 +71,7 @@ export function ProfileForm({
         default_budget: Number(data.get("budget")) || null,
         ...(spot.state === "found" && { lat: spot.lat, lng: spot.lng }),
       });
-      if (firstTime) return router.push("/");
+      if (firstTime) return router.push(next);
       allergens.reset(saved.profile.allergens);
       setUnverified(saved.unverified_allergens);
       setSpot({ state: "none" });
@@ -186,7 +189,7 @@ export function ProfileForm({
       <Problem error={error} />
       <div className="flex items-center gap-4">
         <button className="btn btn-main" disabled={status === "saving"}>
-          {status === "saving" ? "Saving…" : firstTime ? "Start ordering" : "Save changes"}
+          {status === "saving" ? "Saving…" : firstTime ? (next === "/" ? "Start ordering" : "Save and continue") : "Save changes"}
         </button>
         <span role="status" className="text-leaf">
           {status === "saved" && "Saved"}
