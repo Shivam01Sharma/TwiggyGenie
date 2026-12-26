@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from app.db import get_sessionmaker
 from app.errors import AppError
-from app.models import Base, Dish, Restaurant
+from app.models import Base, Dish, OrderEvent, Restaurant
 from app.services import attacks
 from app.services.rate_limit import attack_by_ip, attack_total
 from scripts.seed import seed
@@ -27,10 +27,13 @@ def dataset():
 
 def rows():
     with get_sessionmaker()() as db:
-        return {
+        counts = {
             t.name: db.scalar(select(func.count()).select_from(t))
             for t in Base.metadata.tables.values()
         }
+        # Every order has one PLACED event. The ticker adds later ones to orders of other tests.
+        placed = select(func.count()).select_from(OrderEvent).where(OrderEvent.status == "PLACED")
+        return counts | {"order_events": db.scalar(placed)}
 
 
 # The code or status that the last answer must have.
