@@ -22,6 +22,7 @@ const ALLOWED = [
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
   /^POST orders\/[\w-]+\/reorder$/,
   /^GET explore\/(restaurants|dishes)$/,
+  /^GET wish$/,
   /^GET favourites\/ids$/,
   /^(PUT|DELETE) favourites\/(dishes|restaurants)\/[\w-]+$/,
   /^GET notifications$/,

@@ -275,6 +275,15 @@ export type DealDish = ExploreDish & {
   saving: number;
   prices_compared: number;
 };
+/** One dish from the lamp. `cheapest` helps when nothing safe is inside the budget. */
+export type Wish = {
+  budget: number;
+  dish: DealDish | null;
+  because: string[];
+  started_over: boolean;
+  cheapest: number | null;
+  warnings: Notice[];
+};
 export type Deals = {
   city: string;
   how: string;

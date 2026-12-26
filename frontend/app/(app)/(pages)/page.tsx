@@ -4,6 +4,7 @@ import { Art } from "@/components/art/art";
 import { Notices } from "@/components/bits";
 import { DishGrid } from "@/components/dish-grid";
 import { AgainCard, AskGenie, UnderWay } from "@/components/home";
+import { Lamp } from "@/components/lamp";
 import { Landing } from "@/components/landing";
 import { CardSkeletons } from "@/components/page";
 import { RestaurantCard } from "@/components/restaurant-card";
@@ -44,6 +45,7 @@ export default async function Home() {
     <main className="wrap page gap-10!">
       <AskGenie greeting={greeting(profile.name)} />
       <UnderWay />
+      <Lamp usualBudget={profile.default_budget} />
       <Suspense fallback={<CardSkeletons label="Looking for ideas…" />}>
         <Feed />
       </Suspense>
