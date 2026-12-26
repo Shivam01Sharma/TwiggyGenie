@@ -1,8 +1,18 @@
 """Thin routes of group orders. Every rule lives in app/services/group*.py."""
 
-from fastapi import APIRouter
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from typing import Any
 
+from anyio.to_thread import run_sync
+from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+
+from app.db import get_sessionmaker
 from app.deps import Auth, Db, RawToken
+from app.errors import AppError, error_body
+from app.routes.chat import StreamAuth, event_stream
 from app.schemas_commerce import MenuOut, PlaceIn, PlaceOut
 from app.schemas_groups import (
     FriendJoined,
@@ -17,9 +27,12 @@ from app.schemas_groups import (
     LinkIn,
     LinkOut,
 )
-from app.services import group_checkout, group_items, groups
+from app.services import group_checkout, group_feed, group_items, groups
+from app.services.orders import FINAL
 
 router = APIRouter(prefix="/api")
+TICK_SECONDS = 0.5
+REFRESH_SECONDS = 10
 
 
 # --- The host, with the normal login ---
@@ -87,6 +100,11 @@ def place(group_id: str, body: PlaceIn, auth: Auth, db: Db) -> PlaceOut:
     return group_checkout.place(db, auth.user.id, group_id, body.confirmation_id)
 
 
+@router.get("/groups/{group_id}/events")
+async def host_events(group_id: str, caller: StreamAuth) -> StreamingResponse:
+    return await _live(lambda db: groups.view_as_host(db, caller.user_id, group_id))
+
+
 # --- Friends. The bearer token is the link's secret until they join, then their own ---
 
 
@@ -125,3 +143,61 @@ def friend_removes(dish_id: str, token: RawToken, db: Db) -> GroupOut:
     """Only the friend's own."""
     group, friend = groups.friend_group(db, token)
     return group_items.remove_item(db, group, friend, friend.id, dish_id)
+
+
+@router.get("/friend/events")
+async def friend_events(token: RawToken) -> StreamingResponse:
+    return await _live(lambda db: groups.view_as_friend(db, token))
+
+
+# --- Live updates ---
+
+
+async def _live(look: Callable[[Session], GroupOut]) -> StreamingResponse:
+    """`look` checks the caller's right to see the group again every time."""
+
+    def fresh() -> GroupOut:
+        with get_sessionmaker()() as db:
+            return look(db)
+
+    first = await run_sync(fresh)  # a refusal is a normal HTTP error, before the stream starts
+    return event_stream(_events(fresh, first.id))
+
+
+async def _events(
+    fresh: Callable[[], GroupOut], group_id: str
+) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+    """The group now and after every change, until there is nothing more to follow."""
+    sent = None
+    with group_feed.watch(group_id) as changes:
+        while True:
+            seen = changes()  # before looking, so that no change is missed
+            try:
+                group = await run_sync(fresh)
+            except AppError as error:  # the link ran out, or the host removed this friend
+                yield "closed", error_body(error)
+                return
+            if (data := group.model_dump(mode="json")) != sent:
+                sent = data
+                yield "group", data
+            if _settled(group):
+                yield "closed", SETTLED
+                return
+            for _ in range(int(REFRESH_SECONDS / TICK_SECONDS)):
+                await asyncio.sleep(TICK_SECONDS)
+                if changes() != seen:
+                    break
+
+
+SETTLED = {
+    "code": "NOTHING_TO_FOLLOW",
+    "message": "Only the host can change this group order now.",
+    "suggestion": "Open the stream again after a new link was made.",
+}
+
+
+def _settled(group: GroupOut) -> bool:
+    """Without this, a forgotten tab would keep the database awake for good."""
+    if group.status == "ordered":
+        return group.order_status in FINAL
+    return group.status == "closed" or group.link_status != "open"

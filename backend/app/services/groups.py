@@ -42,6 +42,7 @@ from app.schemas_groups import (
     MemberOut,
     RulesOut,
 )
+from app.services import group_feed
 from app.services.auth import hash_token
 from app.services.cart import check_delivery_area
 from app.services.common import (
@@ -270,6 +271,7 @@ def changing(
         db.rollback()
         raise
     db.commit()
+    group_feed.changed(group_id)
 
 
 # --- The host ---
@@ -364,6 +366,7 @@ def _set_link(db: Session, group: GroupOrder, **values: object) -> None:
         db.rollback()
         raise group_closed(_find(db, GroupOrder.id == group.id))
     db.commit()
+    group_feed.changed(group.id)
 
 
 def new_link(db: Session, user_id: str, group_id: str, body: LinkIn) -> GroupCreated:

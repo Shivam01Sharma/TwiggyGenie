@@ -13,7 +13,7 @@ from app.errors import AppError
 from app.models import Dish, GroupMember, GroupOrder
 from app.schemas_commerce import AddressOut, PlaceOut
 from app.schemas_groups import GroupPreviewOut
-from app.services import orders
+from app.services import group_feed, orders
 from app.services.common import restaurant_out
 from app.services.groups import (
     GroupState,
@@ -149,4 +149,5 @@ def _place(db: Session, group: GroupOrder, host: GroupMember, confirmation_id: s
     if ordered.rowcount != 1:
         raise orders.cart_changed()
     db.commit()
+    group_feed.changed(group.id)
     return orders.placed(order, state.restaurant, items, now)
