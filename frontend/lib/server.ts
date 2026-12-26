@@ -81,6 +81,18 @@ export async function requireMe(): Promise<Me> {
 export const needsSetup = ({ profile }: Me) =>
   !profile.city || !profile.address_text || !profile.diet;
 
+/** The signed-in user's own data for a page, or null when there is no such thing. */
+export async function getMine<T>(path: string): Promise<T | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const response = await fetch(`${BACKEND_URL}/api/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`GET /api/${path} answered ${response.status}`);
+  return response.json();
+}
+
 /** Public data for a page. Throws when the backend is down, so error.tsx can say so. */
 export async function getPublic<T>(path: string): Promise<T> {
   const response = await fetch(`${BACKEND_URL}/api/${path}`, { cache: "no-store" });
