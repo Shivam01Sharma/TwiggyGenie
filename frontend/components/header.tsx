@@ -5,6 +5,7 @@ import type { Me } from "@/lib/types";
 import { Logo } from "./bits";
 import { CartButton, CartSheet } from "./cart-button";
 import { TopMenu } from "./menu";
+import { Bell } from "./notifications";
 import { ProfileMenu } from "./profile-menu";
 
 export function Header({ me }: { me: Me }) {
@@ -16,8 +17,8 @@ export function Header({ me }: { me: Me }) {
             <Logo compact />
           </Link>
           <TopMenu />
-          {/* Search and a bell will stand here, in front of the others. */}
-          <div className="flex items-center gap-1 max-md:ml-auto">
+          <div className="flex items-center gap-0.5 max-md:ml-auto lg:gap-1">
+            <Bell />
             <CartButton />
             <ProfileMenu name={me.profile.name} account={me.email} />
           </div>
