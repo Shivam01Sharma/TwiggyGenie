@@ -96,6 +96,7 @@ def preview(db: Session, user_id: str, group_id: str) -> GroupPreviewOut:
     return GroupPreviewOut(
         confirmation_id=confirmation.id,
         expires_at=confirmation.expires_at,
+        version=group.version,
         restaurant=restaurant_out(state.restaurant),
         members=[m for m in members_out(state, host) if m.items],
         total=total,

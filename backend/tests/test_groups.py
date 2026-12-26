@@ -571,8 +571,12 @@ CHANGES = {
 
 @pytest.mark.parametrize("change", CHANGES)
 def test_any_change_after_the_bill_needs_a_new_bill(table, db, change):
-    bill = table.bill()["confirmation_id"]
+    shown = table.bill()
+    assert shown["version"] == table.view()["version"]
+    bill = shown["confirmation_id"]
     CHANGES[change](table, db)
+    if change in ("a friend adds", "added and taken back", "a friend's rules"):
+        assert table.view()["version"] > shown["version"]  # so the page can say so at once
     refused(table.place(bill), "CART_CHANGED")
     assert orders_of(table) == []
     assert table.place(table.bill()["confirmation_id"]).json()["status"] == "placed"

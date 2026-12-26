@@ -89,6 +89,7 @@ class GroupOut(BaseModel):
 
     id: str
     status: Literal["open", "ordered", "closed"]
+    version: int = Field(description="Higher after every change to dishes or somebody's rules")
     restaurant: RestaurantOut
     link_status: LinkStatus
     link_expires_at: datetime
@@ -115,6 +116,7 @@ class GroupPreviewOut(BaseModel):
 
     confirmation_id: str
     expires_at: datetime
+    version: int = Field(description="Of the group. The bill is useless once this is higher")
     restaurant: RestaurantOut
     members: list[MemberOut] = Field(description="Everybody who has a dish")
     total: int

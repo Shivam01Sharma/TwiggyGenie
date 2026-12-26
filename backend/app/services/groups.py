@@ -124,6 +124,7 @@ def view(db: Session, group: GroupOrder, viewer_id: str) -> GroupOut:
     return GroupOut(
         id=group.id,
         status=group.status,
+        version=group.version,
         restaurant=restaurant_out(state.restaurant),
         link_status=link_status(group),
         link_expires_at=group.link_expires_at,
