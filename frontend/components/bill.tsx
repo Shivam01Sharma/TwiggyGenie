@@ -15,8 +15,13 @@ export function useSecondsLeft(until: string | undefined): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!until) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick); // a new bill must not count from the last tick of the old one
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [until]);
   return until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
 }
