@@ -10,14 +10,21 @@ from app.schemas_personal import (
     DealsOut,
     FavouriteIds,
     FavouritesOut,
+    HomeOut,
     NotificationsOut,
     ReadIn,
     ReorderIn,
     ReorderOut,
 )
-from app.services import deals, favourites, notifications, reorder
+from app.services import deals, favourites, home, notifications, reorder
+from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
+
+
+@router.get("/home")
+def get_home(auth: Auth, db: Db) -> HomeOut:
+    return home.get_home(db, auth.user.id, weather_in(auth.user.profile.city))
 
 
 @router.get("/deals")

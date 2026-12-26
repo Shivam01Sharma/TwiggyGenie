@@ -54,6 +54,11 @@ _WEATHER = {
 _SIZE = re.compile(r"\s*\([^)]*\)$")
 
 
+def plain_name(name: str) -> str:
+    """Without the size: "Veg Thali (Large)" is a Veg Thali."""
+    return _SIZE.sub("", name)
+
+
 def meal_at(now: datetime) -> tuple[str, tuple[str, ...]]:
     hour = now.astimezone(INDIA).hour
     started = [meal for meal in _MEALS if meal[0] <= hour]
@@ -74,7 +79,7 @@ def _on_sale(db: Session, city: str | None, rules: Rules) -> dict[str, tuple[int
     found: dict[str, tuple[int, str]] = {}
     for dish, cuisine in db.execute(query):
         if not check_dish(rules, dish):
-            name = _SIZE.sub("", dish.name)
+            name = plain_name(dish.name)
             found[name] = min((dish.price, cuisine), found.get(name, (dish.price, cuisine)))
     return found
 
@@ -92,7 +97,11 @@ def _ideas(
 
 
 def suggest(
-    db: Session, user_id: str, weather: Weather | None = None, now: datetime | None = None
+    db: Session,
+    user_id: str,
+    weather: Weather | None = None,
+    now: datetime | None = None,
+    most: int = MAX_IDEAS,
 ) -> SuggestionsOut:
     """Without the weather, the time alone decides."""
     profile = get_profile(db, user_id)
@@ -107,6 +116,6 @@ def suggest(
         city=profile.city,
         meal=meal,
         weather=WeatherOut(**asdict(weather)) if weather else None,
-        ideas=ideas[:MAX_IDEAS],
+        ideas=ideas[:most],
         warnings=rule_warnings(rules),
     )

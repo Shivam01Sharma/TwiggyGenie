@@ -11,8 +11,9 @@ from app.schemas_commerce import (
     RestaurantOut,
     StrictIn,
     WarningOut,
+    WeatherOut,
 )
-from app.schemas_explore import ExploreDish
+from app.schemas_explore import ExploreDish, ExploreRestaurant
 
 
 class DealDish(ExploreDish):
@@ -116,3 +117,41 @@ class ReorderOut(BaseModel):
     cart: CartOut
     price_changes: list[PriceChange]
     left_out: list[LeftOut]
+
+
+class PastItem(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+
+
+class OrderAgain(BaseModel):
+    order_id: str
+    restaurant_id: str
+    restaurant_name: str
+    placed_at: datetime
+    items: list[PastItem]
+    times_ordered: int = Field(description="How often exactly this was ordered")
+    total_then: int
+    total_now: int = Field(description="Of the dishes that can go into the cart today")
+    can_order_now: bool
+    problems: list[str] = Field(description="Closed, another city, or dishes that are left out")
+
+
+class Pick(BaseModel):
+    dish: DealDish
+    because: Literal["weather", "time"]
+
+
+class HomeOut(BaseModel):
+    city: str
+    meal: Literal["breakfast", "lunch", "snack", "dinner", "late"]
+    weather: WeatherOut | None
+    picks: list[Pick]
+    usual: list[OrderAgain] = Field(description="Ordered at least twice")
+    again: list[OrderAgain] = Field(description="Other recent orders")
+    deals: list[DealDish]
+    restaurants: list[ExploreRestaurant] = Field(description="Best rated that can serve now")
+    favourite_dishes: list[FavouriteDish]
+    favourite_restaurants: list[FavouriteRestaurant]
+    warnings: list[WarningOut]
