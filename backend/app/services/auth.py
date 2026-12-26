@@ -3,6 +3,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
+from threading import Lock
 from typing import Any
 
 from argon2 import PasswordHasher
@@ -20,6 +21,8 @@ from app.services.rate_limit import guest_by_ip, guest_total, login_by_account, 
 
 SESSION_LABEL = "session"
 _hasher = PasswordHasher()
+# Each argon2 run takes 64 MB. Several at once would exceed the memory of a small server.
+_one_at_a_time = Lock()
 
 
 @dataclass(frozen=True)
@@ -32,16 +35,23 @@ def hash_token(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def _hash_password(password: str) -> str:
+    with _one_at_a_time:
+        return _hasher.hash(password)
+
+
 @lru_cache
 def _dummy_hash() -> str:
-    return _hasher.hash(secrets.token_urlsafe(16))
+    return _hash_password(secrets.token_urlsafe(16))
 
 
 def _password_ok(user: User | None, password: str) -> bool:
     # Always verify something, so timing does not reveal whether the account exists.
     stored = user.password_hash if user and user.password_hash else None
+    expected = stored or _dummy_hash()
     try:
-        _hasher.verify(stored or _dummy_hash(), password)
+        with _one_at_a_time:
+            _hasher.verify(expected, password)
     except (VerificationError, InvalidHashError):
         return False
     return stored is not None
@@ -60,7 +70,7 @@ def _add_token(db: Session, user_id: str, label: str, days: int) -> tuple[str, A
 
 
 def signup(db: Session, email: str, password: str, name: str | None) -> tuple[str, ApiToken]:
-    user = User(email=email, password_hash=_hasher.hash(password))
+    user = User(email=email, password_hash=_hash_password(password))
     user.profile = Profile(name=name, allergens=[])
     db.add(user)
     try:
@@ -90,6 +100,7 @@ def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, 
     if wait:
         raise too_many("Too many login attempts.", wait)
     user = db.scalar(select(User).where(User.email == email))
+    db.commit()  # gives the connection back while this login waits for its turn
     if not _password_ok(user, password):
         raise AppError("UNAUTHORIZED", "Wrong email or password.", "Check both and try again.", 401)
     login_by_account.undo(account_key)

@@ -1,3 +1,5 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import uuid4
 
@@ -9,6 +11,7 @@ from app.config import get_settings
 from app.constants import CITY_CENTRES
 from app.db import engine_args, utcnow
 from app.models import ApiToken, User
+from app.services import auth
 from app.services.auth import hash_token
 from app.services.rate_limit import RateLimiter, login_by_ip
 
@@ -294,3 +297,22 @@ def test_neon_url_is_adapted_for_pg8000():
     assert url.drivername == "postgresql+pg8000"
     assert not url.query
     assert kwargs["connect_args"]["ssl_context"].check_hostname is True
+
+
+def test_password_checks_run_one_at_a_time(monkeypatch):
+    # Each takes 64 MB: six logins at once stopped the live server, which has 512 MB.
+    running, most = 0, 0
+
+    class Slow:
+        def verify(self, _stored, _password):
+            nonlocal running, most
+            running += 1
+            most = max(most, running)
+            time.sleep(0.02)
+            running -= 1
+
+    monkeypatch.setattr(auth, "_hasher", Slow())
+    user = User(password_hash="stored")
+    with ThreadPoolExecutor(6) as pool:
+        assert all(pool.map(lambda _: auth._password_ok(user, PASSWORD), range(6)))
+    assert most == 1
