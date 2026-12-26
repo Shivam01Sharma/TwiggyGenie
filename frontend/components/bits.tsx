@@ -115,6 +115,28 @@ export function Spice({ level }: { level: number }) {
   );
 }
 
+/** The rating in the data. There are no review counts, so none are shown. */
+export function Rating({ value, className = "" }: { value: number; className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 font-semibold tabular-nums ${className}`}
+      role="img"
+      aria-label={`Rated ${value} of 5`}
+    >
+      <svg viewBox="0 0 20 20" className="size-4 shrink-0" aria-hidden="true">
+        <path
+          d="m10 1.800 2.500 5.300 5.800.7-4.300 4 1.200 5.700L10 14.600l-5.200 2.900L6 11.800l-4.300-4 5.800-.7Z"
+          fill="var(--saffron)"
+          stroke="#8a5a0a"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {value.toFixed(1)}
+    </span>
+  );
+}
+
 export function Allergens({ labels }: { labels: string[] }) {
   if (!labels.length) return null;
   return (
