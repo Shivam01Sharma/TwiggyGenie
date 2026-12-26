@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { rupees } from "@/lib/format";
+import { rupees, withCommas } from "@/lib/format";
 import type { FirstPreview, Preview } from "@/lib/types";
 import { Allergens, Notices, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
@@ -12,6 +12,12 @@ export const PREVIEW = "Preview my order";
 
 /** What the backend made of this bill, read from the answer that followed it. */
 export type Outcome = "placed" | "asked-again" | "waiting" | null;
+
+/** The reason without the total, which the bill already shows in large type. */
+const whyTwice = (reason: string | null | undefined) =>
+  reason
+    ? `Genie asks twice because ${withCommas(reason).replace(/^The total ₹[\d,]+ is/, "this is")}`
+    : "Genie asks twice for this order.";
 
 function useSecondsLeft(until: string, active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -79,7 +85,9 @@ export function PreviewCard({
                 {second ? `Please check again: ${rupees(preview.total)}` : preview.restaurant.name}
               </h2>
               {second && !placed && (
-                <p>Nothing is ordered yet. {preview.second_confirmation_reason}</p>
+                <p className="mt-1">
+                  Nothing is ordered yet. {whyTwice(preview.second_confirmation_reason)}
+                </p>
               )}
             </header>
             {details && <Lines bill={details} second={second} />}
@@ -112,7 +120,7 @@ export function PreviewCard({
                 <p className={`text-base ${second ? "" : "text-soft"}`}>
                   Valid for {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
                   {!second && preview.requires_second_confirmation
-                    ? `. Genie will ask once more. ${preview.second_confirmation_reason ?? ""}`
+                    ? `. ${whyTwice(preview.second_confirmation_reason)}`
                     : ""}
                 </p>
               </>
