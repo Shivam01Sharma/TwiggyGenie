@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { call, errorOf, pageError } from "@/lib/api";
 import { ALLERGENS, allergenName, count, itemCount, rupees } from "@/lib/format";
+import { skipMotion } from "@/lib/motion";
 import type { ApiError, Feast, FeastPlan, Table } from "@/lib/types";
 import { Art } from "./art/art";
 import { Notices, Problem, Rating, VegMark } from "./bits";
@@ -48,6 +49,7 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
     allergic: 0,
   });
   const [planned, setPlanned] = useState<{ table: Table; feast: Feast } | null>(null);
+  const [plans, setPlans] = useState(0); // counts up, so that every new answer is dealt again
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -67,6 +69,7 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
     setError(null);
     try {
       setPlanned({ table: asked, feast: await call<Feast>("feasts", "POST", asked) });
+      setPlans((n) => n + 1);
     } catch (caught) {
       setPlanned(null);
       setError(pageError(errorOf(caught)));
@@ -80,6 +83,10 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
       id="feast"
       aria-labelledby="feast-title"
       className="card grid grid-cols-[minmax(0,1fr)] gap-5"
+      onPointerDown={(e) => skipMotion(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") skipMotion(e.currentTarget);
+      }}
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <Art name="biryani" className="-my-2 w-20 shrink-0 max-sm:hidden" />
@@ -99,7 +106,7 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
           {open ? "Close" : "Plan a feast"}
         </button>
       </div>
-      <div id="feast-form" hidden={!open} className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div id="feast-form" hidden={!open} className="feast-form grid grid-cols-[minmax(0,1fr)] gap-6">
         <form
           className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 md:grid-cols-2"
           onSubmit={(e) => {
@@ -170,7 +177,9 @@ export function FeastPlanner({ opened }: { opened: boolean }) {
         <div role="status" className="grid grid-cols-[minmax(0,1fr)] gap-2 empty:hidden">
           {planned && <Outcome {...planned} />}
         </div>
-        {planned && planned.feast.plans.length > 0 && <Plans {...planned} />}
+        {planned && planned.feast.plans.length > 0 && (
+          <Plans key={plans} {...planned} />
+        )}
         {planned?.feast.lowest_total != null && (
           <Raise
             lowest={planned.feast.lowest_total}
@@ -255,8 +264,12 @@ function Plans({ table, feast }: { table: Table; feast: Feast }) {
   return (
     <>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
-        {feast.plans.map((plan) => (
-          <li key={plan.restaurant.id}>
+        {feast.plans.map((plan, i) => (
+          <li
+            key={plan.restaurant.id}
+            className="deal"
+            style={{ animationDelay: `${i * 130}ms` }}
+          >
             <Basket
               plan={plan}
               table={table}
@@ -324,8 +337,11 @@ function Basket({
         </ul>
       )}
       <ul className="grid gap-3">
-        {plan.lines.map((line) => (
-          <li key={line.dish.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
+        {plan.lines.map((line, i) => (
+          <li
+            key={line.dish.id}
+            style={{ animationDelay: `${300 + i * 70}ms` }}
+            className="served grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
             <span className="mt-1">
               <VegMark type={line.dish.veg_type} />
             </span>

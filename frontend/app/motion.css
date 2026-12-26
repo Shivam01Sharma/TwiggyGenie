@@ -360,6 +360,20 @@
   }
 }
 
+/* --- The feast: the form unfolds, and the dishes are put on the table one by one --- */
+.feast-form {
+  animation: step-in 0.26s ease-out;
+}
+.served {
+  animation: served 0.32s ease-out backwards;
+}
+@keyframes served {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+
 /* --- Dish cards --- */
 .deal {
   animation: deal 0.62s ease-out backwards;
