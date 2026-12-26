@@ -36,8 +36,6 @@ _SYNONYMS: dict[tuple[str, ...], str] = {
 }
 _LOOKUP = {word: labels for labels, words in _SYNONYMS.items() for word in words.split()}
 _LOOKUP["tree nut"] = ("tree_nut",)
-_LOOKUP["ground nut"] = ("peanut",)
-_LOOKUP["shell fish"] = ("shellfish",)
 _LONG_WORDS = [word for word in _LOOKUP if len(word) >= 5]
 
 
@@ -61,9 +59,11 @@ def normalise_diet(value: str) -> str:
 
 
 def _find(phrase: str) -> tuple[str, ...]:
-    for candidate in (phrase, phrase.removesuffix("s"), phrase.removesuffix("es")):
-        if candidate in _LOOKUP:
-            return _LOOKUP[candidate]
+    # "sea food" and "pea-nuts" are the same words as "seafood" and "peanuts".
+    for word in (phrase, phrase.replace(" ", "")):
+        for candidate in (word, word.removesuffix("s"), word.removesuffix("es")):
+            if candidate in _LOOKUP:
+                return _LOOKUP[candidate]
     return ()
 
 

@@ -257,6 +257,16 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 De
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
 | Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Not on the deployed site when that was checked. [How it works](#group-orders) |
 
+## Every dish against every diet and allergy
+
+`tests/test_full_sweep.py` checks all 3,000 dishes against 5 diets (vegan included), without an allergy and with 65 spellings of one:
+**990,000 checks, 0 unsafe dishes accepted, 0 safe dishes refused**. It also tries 8,922 unsafe adds on the real
+cart, and all are refused. What is unsafe comes from the raw dataset file, not from the app's own rules. In `backend/`:
+
+```powershell
+uv run python -m pytest -q -s tests/test_full_sweep.py
+```
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget

@@ -51,6 +51,15 @@ def test_tree_nut_spellings(text):
     assert normalise_allergens([text]) == ["tree_nut"]
 
 
+@pytest.mark.parametrize(
+    ("typed", "labels"),
+    [("Sea-food", {"fish", "shellfish"}), ("pea nuts", {"peanut"}), ("ground-nuts", {"peanut"}),
+     ("shell fish", {"shellfish"}), ("soy bean", {"soy"}), ("tree_nuts", {"tree_nut"})],
+)  # fmt: skip
+def test_a_word_written_in_two_parts(typed, labels):
+    assert set(normalise_allergens([typed])) == labels
+
+
 def test_unknown_is_kept_and_reported():
     labels = normalise_allergens(["Mustard", "peanuts"])
     assert labels == ["mustard", "peanut"]
