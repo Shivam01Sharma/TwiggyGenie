@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { count, itemCount } from "@/lib/format";
-import { calm } from "@/lib/motion";
+import { useBounce } from "@/lib/motion";
 import { CartPanel } from "./cart-panel";
 import { useGenie } from "./genie-provider";
 import { Icon } from "./icons";
@@ -25,13 +25,7 @@ export function CartButton() {
   const { cart } = useGenie();
   const items = cart ? itemCount(cart.items) : 0;
   const badge = useRef<HTMLSpanElement>(null);
-  const before = useRef(items);
-  useEffect(() => {
-    if (items > before.current && !calm()) {
-      badge.current?.animate([{ transform: "scale(1.5)" }, { transform: "none" }], 260);
-    }
-    before.current = items;
-  }, [items]);
+  useBounce(badge, items);
   return (
     <button
       type="button"

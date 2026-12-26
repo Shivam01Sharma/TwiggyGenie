@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 /** The visitor asked their system for less movement. */
 export const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,6 +27,26 @@ export function useSlow(active: boolean, ms: number): boolean {
     };
   }, [active, ms]);
   return slow;
+}
+
+/** A number bounces when it grows. The dish that made it grow takes this long to land. */
+export function useBounce(ref: RefObject<HTMLElement | null>, value: number): void {
+  const before = useRef(value);
+  useEffect(() => {
+    const grew = value > before.current;
+    before.current = value;
+    if (!grew || calm()) return;
+    ref.current?.animate(
+      [
+        { transform: "none" },
+        { transform: "translateY(-5px) scale(1.5)", offset: 0.35 },
+        { transform: "translateY(1px) scale(0.9)", offset: 0.65 },
+        { transform: "translateY(-1px) scale(1.08)", offset: 0.85 },
+        { transform: "none" },
+      ],
+      { duration: 460, easing: "ease-out" },
+    );
+  }, [ref, value]);
 }
 
 const FLY_WIDTH = 110; // .fly in motion.css
