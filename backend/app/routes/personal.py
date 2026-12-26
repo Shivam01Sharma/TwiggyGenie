@@ -6,8 +6,16 @@ from fastapi import APIRouter, Query
 
 from app.deps import Auth, Db
 from app.schemas import Budget
-from app.schemas_personal import DealsOut, FavouriteIds, FavouritesOut, NotificationsOut, ReadIn
-from app.services import deals, favourites, notifications
+from app.schemas_personal import (
+    DealsOut,
+    FavouriteIds,
+    FavouritesOut,
+    NotificationsOut,
+    ReadIn,
+    ReorderIn,
+    ReorderOut,
+)
+from app.services import deals, favourites, notifications, reorder
 
 router = APIRouter(prefix="/api")
 
@@ -45,3 +53,8 @@ def list_notifications(auth: Auth, db: Db) -> NotificationsOut:
 @router.post("/notifications/read")
 def mark_read(body: ReadIn, auth: Auth, db: Db) -> NotificationsOut:
     return notifications.mark_read(db, auth.user.id, body.ids)
+
+
+@router.post("/orders/{order_id}/reorder")
+def order_again(order_id: str, body: ReorderIn, auth: Auth, db: Db) -> ReorderOut:
+    return reorder.order_again(db, auth.user.id, order_id, body.replace_cart)

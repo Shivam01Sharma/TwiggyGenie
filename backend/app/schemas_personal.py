@@ -5,7 +5,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas_commerce import ReasonOut, RestaurantOut, StrictIn, WarningOut
+from app.schemas_commerce import (
+    CartOut,
+    ReasonOut,
+    RestaurantOut,
+    StrictIn,
+    WarningOut,
+)
 from app.schemas_explore import ExploreDish
 
 
@@ -84,3 +90,29 @@ class ReadIn(StrictIn):
     ids: list[Annotated[str, Field(max_length=100)]] | None = Field(
         default=None, max_length=100, description="Which ones; null means all"
     )
+
+
+class ReorderIn(StrictIn):
+    replace_cart: bool = Field(default=False, description="Empty the cart first. Ask before")
+
+
+class PriceChange(BaseModel):
+    dish_id: str
+    name: str
+    price_then: int
+    price_now: int
+
+
+class LeftOut(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    reasons: list[ReasonOut]
+
+
+class ReorderOut(BaseModel):
+    """Nothing is ordered yet: the cart still needs its bill and a yes."""
+
+    cart: CartOut
+    price_changes: list[PriceChange]
+    left_out: list[LeftOut]
