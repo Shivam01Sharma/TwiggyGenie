@@ -345,6 +345,16 @@
 .dish:hover .dish-pic svg {
   transform: rotate(-7deg) scale(1.1);
 }
+/* A card rises a little and leans towards the reader. Only a transform, so the graphics chip does
+   the work also on a slow computer. Not after a tap, where :hover would stay. */
+@media (hover: hover) {
+  .lift {
+    transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .lift:hover {
+    transform: perspective(700px) translateY(-6px) rotateX(3deg) rotateY(-3deg);
+  }
+}
 .fly {
   position: fixed;
   z-index: 50;

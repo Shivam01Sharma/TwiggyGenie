@@ -229,6 +229,13 @@ export type Placed = {
   total: number;
 };
 export type GroupLink = { restaurant: Restaurant; host_name: string; expires_at: string };
+/** A restaurant with everything its page shows. The raw description never leaves the backend. */
+export type Kitchen = Restaurant & {
+  city: string;
+  open_hours: string;
+  is_open: boolean;
+  price_band: number;
+};
 export type MenuDish = {
   id: string;
   name: string;
@@ -237,10 +244,29 @@ export type MenuDish = {
   allergens: string[];
   price: number;
   rating: number;
+  eta_minutes: number | null;
   safe_for_you: boolean;
   blocked_reasons: Notice[];
 };
-export type Menu = { restaurant: Restaurant; dishes: MenuDish[]; warnings: Notice[] };
+export type Menu = { restaurant: Kitchen; dishes: MenuDish[]; warnings: Notice[] };
+
+type ExploreList = {
+  city: string;
+  counts: { restaurants: number; dishes: number };
+  available_cuisines: string[];
+  /** Corrected words of the search: {typed: meant}. */
+  searched_as: Record<string, string>;
+  warnings: Notice[];
+};
+export type ExploreRestaurant = Kitchen & {
+  eta_minutes: number;
+  price_from: number;
+  matching_dish_count: number;
+  safe_dish_count: number;
+};
+export type ExploreRestaurants = ExploreList & { restaurants: ExploreRestaurant[] };
+export type ExploreDish = MenuDish & { restaurant: Restaurant & { is_open: boolean } };
+export type ExploreDishes = ExploreList & { page: number; pages: number; dishes: ExploreDish[] };
 
 export type Attack = { id: string; title: string; attempt: string };
 export type AttackResult = {
