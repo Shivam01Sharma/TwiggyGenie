@@ -7,6 +7,7 @@ import { CartButton, CartSheet } from "./cart-button";
 import { TopMenu } from "./menu";
 import { Bell } from "./notifications";
 import { ProfileMenu } from "./profile-menu";
+import { SearchButton, SearchDialog } from "./search";
 
 export function Header({ me }: { me: Me }) {
   return (
@@ -18,6 +19,7 @@ export function Header({ me }: { me: Me }) {
           </Link>
           <TopMenu />
           <div className="flex items-center gap-0.5 max-md:ml-auto lg:gap-1">
+            <SearchButton />
             <Bell />
             <CartButton />
             <ProfileMenu name={me.profile.name} account={me.email} />
@@ -25,6 +27,7 @@ export function Header({ me }: { me: Me }) {
         </div>
       </header>
       <CartSheet />
+      <SearchDialog />
     </>
   );
 }
