@@ -116,7 +116,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
               <option value="365">1 year</option>
             </select>
           </label>
-          <button className="btn btn-main" disabled={busy}>
+          <button className="btn btn-main min-h-12" disabled={busy}>
             Create token
           </button>
         </form>

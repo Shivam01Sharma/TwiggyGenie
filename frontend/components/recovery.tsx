@@ -171,7 +171,7 @@ export function NewCode() {
             required
           />
         </label>
-        <button className="btn btn-quiet" disabled={busy}>
+        <button className="btn btn-quiet min-h-12" disabled={busy}>
           {busy ? "Making a code…" : "Make a new code"}
         </button>
       </form>

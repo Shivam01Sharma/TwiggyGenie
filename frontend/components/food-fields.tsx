@@ -118,7 +118,7 @@ export function AllergyField({
         </label>
         <button
           type="button"
-          className="btn btn-quiet"
+          className="btn btn-quiet min-h-12"
           onClick={addOther}
           disabled={!other.trim()}
         >
