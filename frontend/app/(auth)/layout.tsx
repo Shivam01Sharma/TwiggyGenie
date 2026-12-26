@@ -14,11 +14,11 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   if (await getMe()) redirect("/");
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-[#1b4d37] p-12 text-[#fffdf8] lg:flex">
-        <p className="max-w-md font-display text-5xl leading-tight font-semibold">
-          Make a wish. Get it cooking.
+      <aside className="sticky top-0 hidden h-dvh flex-col justify-between gap-6 overflow-hidden bg-[#1b4d37] p-12 text-[#fffdf8] lg:flex">
+        <p className="font-display text-5xl leading-tight font-semibold">
+          <span className="block">Make a wish.</span> Get it cooking.
         </p>
-        <Art name="stove" className="w-72 max-w-full" />
+        <Art name="stove" className="min-h-0 w-72 max-w-full shrink" />
         <ul className="grid gap-4">
           {SAYINGS.map((text, i) => (
             <li
