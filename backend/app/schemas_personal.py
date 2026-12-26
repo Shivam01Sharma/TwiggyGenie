@@ -155,3 +155,14 @@ class HomeOut(BaseModel):
     favourite_dishes: list[FavouriteDish]
     favourite_restaurants: list[FavouriteRestaurant]
     warnings: list[WarningOut]
+
+
+class WishOut(BaseModel):
+    """One dish from the lamp. It is only a proposal: nothing is in the cart yet."""
+
+    budget: int = Field(description="Limit used: asked for, the usual budget, or 300")
+    dish: DealDish | None = Field(description="Null when nothing safe is inside the budget")
+    because: list[str] = Field(description="Why this dish. Each one is a fact from the data")
+    started_over: bool = Field(description="Every dish was seen, so it begins again")
+    cheapest: int | None = Field(description="Lowest price of a safe dish now, if dish is null")
+    warnings: list[WarningOut]

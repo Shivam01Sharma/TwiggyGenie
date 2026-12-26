@@ -104,7 +104,8 @@
 - `GET /api/favourites`, `GET /api/favourites/ids`, `PUT|DELETE /api/favourites/{dishes|restaurants}/{id}` (both safe to repeat)
 - `GET /api/notifications` → `{unread, notifications, open_now}`; `POST /api/notifications/read` `{ids}`, null for all. Ids that are not in the user's own list are ignored
 - `POST /api/orders/{id}/reorder` `{replace_cart?}` → `{cart, price_changes, left_out}`
-- These five are for the web app. They are not MCP tools
+- `GET /api/wish?budget=&seen=` → rub the lamp: `{budget, dish, because, started_over, cheapest}`. One dish that passes the same rules as a deal and costs at most the budget (asked for, else the usual one, else ₹300). Chosen by code: rating, plus the hour, the weather and a real saving, and `because` says which of them were true. `seen` are dish ids shown before; when every dish was seen it begins again. `dish` is null when nothing safe fits, with the lowest price that would. It changes nothing
+- These are for the web app. They are not MCP tools
 - `POST /api/orders/preview`, `POST /api/orders` `{confirmation_id}`, `GET /api/orders` (history), `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel`
 - Unknown input fields (an address, an override) are rejected with INVALID_INPUT. Business errors are 409, NOT_FOUND 404
 - Warnings are `{code, message}`: DIET_NOT_SET, ALLERGEN_UNVERIFIED, VEGAN_UNVERIFIED, OVER_DEFAULT_BUDGET, OVER_MAX_TOTAL, OUT_OF_AREA, plus the guardrail codes

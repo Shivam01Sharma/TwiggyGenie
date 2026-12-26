@@ -66,6 +66,10 @@ def meal_at(now: datetime) -> tuple[str, tuple[str, ...]]:
     return name, dishes
 
 
+def dishes_for(weather: Weather | None) -> tuple[str, ...]:
+    return _WEATHER[weather.kind] if weather else ()
+
+
 def _on_sale(db: Session, city: str | None, rules: Rules) -> dict[str, tuple[int, str]]:
     """Every dish that can be ordered now under these rules: its lowest price, and the cuisine.
 
@@ -108,7 +112,7 @@ def suggest(
     rules = effective_rules(profile, active_cart(db, user_id))
     on_sale = _on_sale(db, profile.city, rules)
     meal, dishes = meal_at(now or utcnow())
-    ideas = _ideas(_WEATHER[weather.kind] if weather else (), on_sale, "weather")
+    ideas = _ideas(dishes_for(weather), on_sale, "weather")
     ideas = ideas[:MAX_WEATHER_IDEAS]
     taken = {idea.dish for idea in ideas}
     ideas += _ideas((name for name in dishes if name not in taken), on_sale, "time")

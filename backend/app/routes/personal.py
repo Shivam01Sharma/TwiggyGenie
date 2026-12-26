@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from pydantic import Field
 
 from app.deps import Auth, Db
 from app.schemas import Budget
@@ -15,8 +16,9 @@ from app.schemas_personal import (
     ReadIn,
     ReorderIn,
     ReorderOut,
+    WishOut,
 )
-from app.services import deals, favourites, home, notifications, reorder
+from app.services import deals, favourites, home, notifications, reorder, wish
 from app.services.weather import weather_in
 
 router = APIRouter(prefix="/api")
@@ -25,6 +27,16 @@ router = APIRouter(prefix="/api")
 @router.get("/home")
 def get_home(auth: Auth, db: Db) -> HomeOut:
     return home.get_home(db, auth.user.id, weather_in(auth.user.profile.city))
+
+
+@router.get("/wish")
+def make_wish(
+    auth: Auth,
+    db: Db,
+    budget: Annotated[Budget | None, Query()] = None,
+    seen: Annotated[list[Annotated[str, Field(max_length=64)]], Query(max_length=60)] = (),
+) -> WishOut:
+    return wish.make_wish(db, auth.user.id, budget, seen, weather_in(auth.user.profile.city))
 
 
 @router.get("/deals")
