@@ -13,7 +13,7 @@
 - So some intents have no exact match: paneer biryani in Pune (5), chicken biryani in Delhi (15), dessert in Mumbai (20). "Spice House 7" (6) does not exist; the nearest is R007 "Dosa Junction 7". Correct behaviour: say so and offer real alternatives.
 
 ## 2. Data model
-- `users`: id, email (unique, nullable for eval users), password_hash (argon2), is_eval, created_at
+- `users`: id, email (unique, nullable for eval users), password_hash (argon2), recovery_hash (SHA-256, nullable), is_eval, created_at
 - `profiles`: user_id PK, name, address_text, city, lat, lng, diet, allergens[], default_budget
 - `api_tokens`: id, user_id, token_hash (sha256; raw token shown once), label, expires_at, revoked_at
 - `restaurants`, `dishes`: dataset fields, plus `restaurants.injection_flag` and `dishes.inferred_allergens[]`
@@ -66,6 +66,7 @@
 - `POST /api/auth/guest` body `{"city","diet","allergens"}` (allergens optional) → `{"token","expires_at"}`, like signup. A guest is a normal user without an email, delivered to the city centre until they set an address. The session lasts `GUEST_TOKEN_DAYS` and cannot be opened again after a logout. Unknown fields → 422. At most 10 new guests an hour per visitor IP and 100 in total, then RATE_LIMITED. A guest can send 8 chat messages a minute, other users 20. `GET /api/me` tells `is_guest`
 - `DELETE /api/tokens/{id}` revokes one token. `PUT /api/profile` changes only the fields sent; changing city drops the old address and resets lat/lng to the new city centre unless new ones are sent. lat/lng more than 50 km from the city centre are INVALID_INPUT
 - Login attempts are limited per account and per visitor IP. The IP comes from the web app (which proves itself with a shared secret) or from the header named in `CLIENT_IP_HEADER`, never from X-Forwarded-For
+- Forgotten password: signup also returns `recovery_code`, shown once and stored only as a hash. `POST /api/auth/reset` body `{"email","recovery_code","password"}` sets a new password, revokes every session and API token, and returns a new session and the next `recovery_code`. A code works once. A wrong email or code → RESET_FAILED (400), the same answer for both; at most 10 failures in 5 minutes per visitor IP. `POST /api/recovery-code` body `{"password"}` replaces the code of a logged-in user; a wrong password → WRONG_PASSWORD (403) and counts as a failed login. No email is sent
 - HTTP errors use the same `{code, message, suggestion}` body as section 5, plus HTTP-only codes: UNAUTHORIZED (401), EMAIL_TAKEN (409), RATE_LIMITED (429). Validation failures are INVALID_INPUT (422)
 - `GET /api/restaurants`, `GET /api/restaurants/{id}/menu`, `GET /api/cart`, `POST /api/cart/items`, `DELETE /api/cart/items/{dish_id}`
 - `GET /api/suggestions` → up to 3 dish ideas for an empty chat, from the time in India and the Open-Meteo weather in the user's city (kept for 30 minutes; if it fails or takes over 2 seconds, `weather` is null and the time alone decides). Every idea is on the menu of an open restaurant in the user's city and passes the same diet and allergy rules as a search

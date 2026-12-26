@@ -52,6 +52,16 @@ class SignupIn(BaseModel):
     name: Annotated[str, _text(100), Clean] | None = None
 
 
+class ResetIn(BaseModel):
+    email: Email
+    recovery_code: str = Field(max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class RecoveryCodeIn(BaseModel):
+    password: str = Field(max_length=128)
+
+
 class LoginIn(BaseModel):
     email: Email
     password: str = Field(max_length=128)
@@ -126,9 +136,17 @@ class TokenCreated(TokenInfo):
     token: str
 
 
+class RecoveryCodeOut(BaseModel):
+    recovery_code: str
+
+
 class AuthOut(BaseModel):
     token: str
     expires_at: datetime
+
+
+class AuthWithCodeOut(AuthOut, RecoveryCodeOut):
+    """The recovery code is shown here and never again."""
 
 
 class EvalTokenIn(BaseModel):

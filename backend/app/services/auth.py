@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import secrets
 from dataclasses import dataclass
@@ -8,7 +9,7 @@ from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,7 +18,13 @@ from app.constants import CITY_CENTRES
 from app.db import utcnow
 from app.errors import AppError
 from app.models import ApiToken, Profile, User
-from app.services.rate_limit import guest_by_ip, guest_total, login_by_account, login_by_ip
+from app.services.rate_limit import (
+    guest_by_ip,
+    guest_total,
+    login_by_account,
+    login_by_ip,
+    reset_by_ip,
+)
 
 SESSION_LABEL = "session"
 _hasher = PasswordHasher()
@@ -69,8 +76,24 @@ def _add_token(db: Session, user_id: str, label: str, days: int) -> tuple[str, A
     return raw, token
 
 
-def signup(db: Session, email: str, password: str, name: str | None) -> tuple[str, ApiToken]:
-    user = User(email=email, password_hash=_hash_password(password))
+def _new_recovery_code() -> str:
+    """100 random bits, so a fast hash is enough to store it, as for tokens."""
+    letters = base64.b32encode(secrets.token_bytes(13)).decode()[:20]
+    return "-".join(letters[i : i + 4] for i in range(0, 20, 4))
+
+
+def _hash_recovery_code(code: str) -> str:
+    """Case, spaces and dashes do not matter: people type it by hand."""
+    return hash_token("".join(c for c in code.upper() if c.isalnum()))
+
+
+def signup(db: Session, email: str, password: str, name: str | None) -> tuple[str, ApiToken, str]:
+    code = _new_recovery_code()
+    user = User(
+        email=email,
+        password_hash=_hash_password(password),
+        recovery_hash=_hash_recovery_code(code),
+    )
     user.profile = Profile(name=name, allergens=[])
     db.add(user)
     try:
@@ -82,7 +105,7 @@ def signup(db: Session, email: str, password: str, name: str | None) -> tuple[st
         ) from None
     result = _add_token(db, user.id, SESSION_LABEL, get_settings().session_token_days)
     db.commit()
-    return result
+    return *result, code
 
 
 def too_many(message: str, wait: int, otherwise: str = "") -> AppError:
@@ -91,7 +114,8 @@ def too_many(message: str, wait: int, otherwise: str = "") -> AppError:
     return AppError("RATE_LIMITED", message, f"Try again in {after}{otherwise}.", 429, headers)
 
 
-def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, ApiToken]:
+def _check_login(db: Session, email: str, password: str, client_ip: str) -> User | None:
+    """The user, or None if email or password is wrong. Failures count towards the limits."""
     account_key = f"{client_ip}|{email}"
     # Attempts are counted before the slow password check, so parallel guesses cannot slip by.
     wait = login_by_account.hit(account_key)
@@ -102,12 +126,71 @@ def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, 
     user = db.scalar(select(User).where(User.email == email))
     db.commit()  # gives the connection back while this login waits for its turn
     if not _password_ok(user, password):
-        raise AppError("UNAUTHORIZED", "Wrong email or password.", "Check both and try again.", 401)
+        return None
     login_by_account.undo(account_key)
     login_by_ip.undo(client_ip)
+    return user
+
+
+def login(db: Session, email: str, password: str, client_ip: str) -> tuple[str, ApiToken]:
+    user = _check_login(db, email, password, client_ip)
+    if user is None:
+        raise AppError("UNAUTHORIZED", "Wrong email or password.", "Check both and try again.", 401)
     result = _add_token(db, user.id, SESSION_LABEL, get_settings().session_token_days)
     db.commit()
     return result
+
+
+def create_recovery_code(db: Session, user: User, password: str, client_ip: str) -> str:
+    """Replaces the old code. The password is asked, so that a stolen token cannot take over."""
+    if user.email is None:
+        raise AppError(
+            "NO_PASSWORD", "This account has no password to reset.", "Create an account.", 409
+        )
+    if _check_login(db, user.email, password, client_ip) is None:
+        raise AppError("WRONG_PASSWORD", "That is not your password.", "Try again.", 403)
+    code = _new_recovery_code()
+    user.recovery_hash = _hash_recovery_code(code)
+    db.commit()
+    return code
+
+
+def reset_password(
+    db: Session, email: str, code: str, password: str, client_ip: str
+) -> tuple[str, ApiToken, str]:
+    """Sets a new password, ends every session and token, and hands out the next code."""
+    if wait := reset_by_ip.hit(client_ip):
+        raise too_many("Too many attempts to reset a password.", wait)
+    given = _hash_recovery_code(code)
+    known = (User.email == email, User.recovery_hash == given)
+    user_id = db.scalar(select(User.id).where(*known))
+    db.commit()  # gives the connection back during the slow hash
+    next_code = _new_recovery_code()
+    changed = None
+    if user_id:
+        new = {
+            "password_hash": _hash_password(password),
+            "recovery_hash": _hash_recovery_code(next_code),
+        }
+        # The code is checked again here, so that two requests cannot both use it.
+        changed = db.execute(update(User).where(*known).values(**new)).rowcount
+    if not changed:
+        db.rollback()
+        raise AppError(
+            "RESET_FAILED",
+            "This email and recovery code do not match.",
+            "Check both. A code works only once, and a newer one replaces it.",
+            400,
+        )
+    db.execute(
+        update(ApiToken)
+        .where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )
+    result = _add_token(db, user_id, SESSION_LABEL, get_settings().session_token_days)
+    db.commit()
+    reset_by_ip.undo(client_ip)
+    return *result, next_code
 
 
 def authenticate(db: Session, raw_token: str | None) -> AuthContext:

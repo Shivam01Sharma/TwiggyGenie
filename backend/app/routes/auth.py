@@ -4,6 +4,7 @@ from app.client_ip import client_ip
 from app.deps import Auth, Db
 from app.schemas import (
     AuthOut,
+    AuthWithCodeOut,
     EvalTokenIn,
     EvalTokenOut,
     GuestIn,
@@ -11,6 +12,9 @@ from app.schemas import (
     MeOut,
     ProfileIn,
     ProfileOut,
+    RecoveryCodeIn,
+    RecoveryCodeOut,
+    ResetIn,
     SignupIn,
     TokenCreated,
     TokenIn,
@@ -36,9 +40,9 @@ def _me(auth: Auth) -> MeOut:
 
 
 @router.post("/auth/signup", status_code=201)
-def signup(body: SignupIn, db: Db) -> AuthOut:
-    raw, token = auth_service.signup(db, body.email, body.password, body.name)
-    return AuthOut(token=raw, expires_at=token.expires_at)
+def signup(body: SignupIn, db: Db) -> AuthWithCodeOut:
+    raw, token, code = auth_service.signup(db, body.email, body.password, body.name)
+    return AuthWithCodeOut(token=raw, expires_at=token.expires_at, recovery_code=code)
 
 
 @router.post("/auth/guest", status_code=201)
@@ -52,6 +56,20 @@ def guest(body: GuestIn, request: Request, db: Db) -> AuthOut:
 def login(body: LoginIn, request: Request, db: Db) -> AuthOut:
     raw, token = auth_service.login(db, body.email, body.password, client_ip(request))
     return AuthOut(token=raw, expires_at=token.expires_at)
+
+
+@router.post("/auth/reset")
+def reset(body: ResetIn, request: Request, db: Db) -> AuthWithCodeOut:
+    raw, token, code = auth_service.reset_password(
+        db, body.email, body.recovery_code, body.password, client_ip(request)
+    )
+    return AuthWithCodeOut(token=raw, expires_at=token.expires_at, recovery_code=code)
+
+
+@router.post("/recovery-code")
+def recovery_code(body: RecoveryCodeIn, request: Request, auth: Auth, db: Db) -> RecoveryCodeOut:
+    code = auth_service.create_recovery_code(db, auth.user, body.password, client_ip(request))
+    return RecoveryCodeOut(recovery_code=code)
 
 
 @router.post("/auth/logout", status_code=204)
