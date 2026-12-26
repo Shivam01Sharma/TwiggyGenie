@@ -77,7 +77,7 @@ async def _sse(events: AsyncIterator[tuple[str, dict[str, Any]]]) -> AsyncIterat
         await events.aclose()
 
 
-def _response(events: AsyncIterator[tuple[str, dict[str, Any]]]) -> StreamingResponse:
+def event_stream(events: AsyncIterator[tuple[str, dict[str, Any]]]) -> StreamingResponse:
     return StreamingResponse(
         _sse(events),
         media_type="text/event-stream",
@@ -100,7 +100,7 @@ async def chat(
     url = f"http://127.0.0.1:{request.scope['server'][1]}/mcp"
     stream = ChatStream(llm, url, caller.token, caller.user_id, conversation_id, body.message)
     stream.start()
-    return _response(stream.events())
+    return event_stream(stream.events())
 
 
 def _track(user_id: str, order_id: str) -> OrderOut:
@@ -125,4 +125,4 @@ async def _order_events(user_id: str, order: OrderOut) -> AsyncIterator[tuple[st
 async def order_events(order_id: str, caller: StreamAuth) -> StreamingResponse:
     """The current status at once, then every change until the order is delivered or cancelled."""
     order = await run_sync(_track, caller.user_id, order_id)
-    return _response(_order_events(caller.user_id, order))
+    return event_stream(_order_events(caller.user_id, order))
