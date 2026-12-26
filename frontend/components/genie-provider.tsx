@@ -20,7 +20,7 @@ import {
   saveChat,
 } from "@/lib/chat-state";
 import { isFinal, toolInputs, toolSummary } from "@/lib/format";
-import type { ApiError, Cart, FoundDish, Order, Preview } from "@/lib/types";
+import type { ApiError, Cart, FoundDish, Order, Placed, Preview } from "@/lib/types";
 
 type Genie = {
   chat: ChatState;
@@ -35,6 +35,8 @@ type Genie = {
   setQuantity: (dishId: string, quantity: number) => Promise<void>;
   /** Adds one from a dish card. Another kitchen's cart is only replaced when `replace` is set. */
   addDish: (dish: FoundDish, avoid: string[], replace: boolean) => Promise<AddResult>;
+  /** The yes to a bill outside the chat. The backend may answer that it has to ask again. */
+  placeOrder: (confirmationId: string) => Promise<Placed>;
   cancelOrder: (id: string) => Promise<void>;
   loadOrders: (limit: number) => Promise<Order[]>;
   invalidatePreview: () => void;
@@ -226,6 +228,28 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
     }
   }, []);
 
+  const placeOrder = useCallback(
+    async (id: string): Promise<Placed> => {
+      const before = new Set(known.current);
+      try {
+        const answer = await call<Placed>("orders", "POST", { confirmation_id: id });
+        if (answer.order) keepOrder(answer.order);
+        return answer;
+      } catch (error) {
+        // The order may exist although its answer was lost, or it was placed in another tab.
+        const list = await loadOrders(3).catch(() => []);
+        const made = errorOf(error).order_id;
+        const order = list.find((o) => (made ? o.id === made : !before.has(o.id)));
+        if (!order) throw error;
+        return { ...NOTHING_TO_ASK, order, total: order.total };
+      } finally {
+        dispatch({ type: "stale" }); // a bill in the chat was for the same cart
+        void loadCart();
+      }
+    },
+    [keepOrder, loadCart, loadOrders],
+  );
+
   const cancelOrder = useCallback(
     async (id: string) => keepOrder(await call<Order>(`orders/${id}/cancel`, "POST")),
     [keepOrder],
@@ -244,6 +268,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       newChat,
       setQuantity,
       addDish,
+      placeOrder,
       cancelOrder,
       loadOrders,
       invalidatePreview,
@@ -260,6 +285,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       newChat,
       setQuantity,
       addDish,
+      placeOrder,
       cancelOrder,
       loadOrders,
       invalidatePreview,
@@ -279,6 +305,13 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
     </Context.Provider>
   );
 }
+
+const NOTHING_TO_ASK = {
+  status: "placed",
+  confirmation_id: null,
+  expires_at: null,
+  second_confirmation_reason: null,
+} as const;
 
 const CUT_OFF: ApiError = {
   code: "CUT_OFF",

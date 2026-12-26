@@ -101,6 +101,8 @@ export type ApiError = {
   message: string;
   suggestion?: string;
   errors?: { field: string; message: string }[];
+  /** The order that an already used confirmation led to. */
+  order_id?: string;
 };
 
 /** One dish of a real search result, as shown on a card. */

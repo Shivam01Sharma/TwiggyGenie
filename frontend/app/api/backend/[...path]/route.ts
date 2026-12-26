@@ -10,14 +10,14 @@ import {
   visitorHeaders,
 } from "@/lib/server";
 
-// Only what the pages use. Previewing and placing the normal cart are missing on purpose: the web
-// app orders it through the chat, where the confirmation gate is. A group order has no chat: its
-// page shows the bill, and the backend asks for the same confirmations.
+// Only what the pages use. The backend decides what a confirmation is worth, so an order by hand
+// passes the same checks as one through Genie: one id for one bill, and a second yes when needed.
 const ALLOWED = [
   /^GET (me|cart|orders|tokens|suggestions)$/,
   /^GET orders\/[\w-]+(\/events)?$/,
   /^PUT profile$/,
   /^POST (chat|tokens|cart\/items|recovery-code)$/,
+  /^POST orders(\/preview)?$/,
   /^POST orders\/[\w-]+\/cancel$/,
   /^DELETE (tokens|cart\/items)\/[\w-]+$/,
   // An app that asks to connect, and the apps that are connected.

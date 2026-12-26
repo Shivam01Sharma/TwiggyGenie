@@ -34,9 +34,9 @@ flowchart LR
 - **Genie has no private way in.** It calls the public `/mcp` with the user's token (`agent/loop.py`), so it can do
   nothing that another client could not do.
 - **The web app has no business rules.** Its server keeps the token in an httpOnly cookie and forwards only a fixed
-  list of calls (`frontend/app/api/backend/[...path]/route.ts`). Preview and place of a normal cart are not on that
-  list, so it is ordered only through the chat and its checks. A group order has its own preview and place, for the
-  host alone. Friends go through a second small list (`frontend/app/api/g/[link]/[...path]/route.ts`).
+  list of calls (`frontend/app/api/backend/[...path]/route.ts`). An order by hand (`/explore`,
+  `/restaurant/[id]`, `/checkout`) uses the same cart, preview and place as Genie, so the same ids and second yes
+  apply. A group order has its own preview and place, for the host alone. Friends go through a second small list (`frontend/app/api/g/[link]/[...path]/route.ts`).
 - **A connected app can only order.** OAuth tokens live in their own tables and are checked only by `/mcp`, so an app
   can never reach the account, its tokens or its profile. The protocol is the official SDK's (`app/oauth.py`), the
   decisions are in `services/oauth.py`.
