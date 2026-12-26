@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, errorOf, request, restartAt } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import type { nextPage } from "@/lib/app-request";
 import type { ApiError } from "@/lib/types";
 import { Problem } from "./bits";
@@ -52,6 +53,7 @@ export function SaveCode({
 
 export function ResetForm() {
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
   const [code, setCode] = useState<string | null>(null);
 
@@ -120,7 +122,7 @@ export function ResetForm() {
         </span>
       </label>
       <Problem error={error} />
-      <button className="btn btn-main" disabled={busy}>
+      <button className="btn btn-main" disabled={busy || !ready}>
         {busy ? "Changing password…" : "Change password"}
       </button>
       <p className="text-soft">
@@ -139,6 +141,7 @@ export function ResetForm() {
 /** In the profile: for accounts without a code, or when the old one is lost. */
 export function NewCode() {
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
   const [code, setCode] = useState<string | null>(null);
 
@@ -180,7 +183,7 @@ export function NewCode() {
             required
           />
         </label>
-        <button className="btn btn-quiet min-h-12" disabled={busy}>
+        <button className="btn btn-quiet min-h-12" disabled={busy || !ready}>
           {busy ? "Making a code…" : "Make a new code"}
         </button>
       </form>

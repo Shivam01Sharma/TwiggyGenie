@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { errorOf, pageError, request } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import { allergenName, rupees, STATUS, time, inWords } from "@/lib/format";
 import type { ApiError, Group, GroupLink, Menu } from "@/lib/types";
 import { myself, people, useGroup } from "@/lib/use-group";
@@ -78,6 +79,7 @@ function JoinForm({
 }) {
   const allergens = useAllergens();
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -143,7 +145,7 @@ function JoinForm({
           </p>
         </AllergyField>
         <Problem error={error} />
-        <button className="btn btn-main min-h-12" disabled={busy}>
+        <button className="btn btn-main min-h-12" disabled={busy || !ready}>
           {busy ? "Joining…" : "Join and choose dishes"}
         </button>
       </form>

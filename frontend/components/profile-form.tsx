@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, errorOf, restartAt } from "@/lib/api";
 import type { nextPage } from "@/lib/app-request";
+import { useHydrated } from "@/lib/hydrated";
 import type { ApiError, Me } from "@/lib/types";
 import { Art } from "./art/art";
 import { Problem } from "./bits";
@@ -38,6 +39,7 @@ export function ProfileForm({
   onSaved?: () => void;
 }) {
   const router = useRouter();
+  const ready = useHydrated();
   const { profile } = me;
   const [city, setCity] = useState(profile.city ?? "");
   const [address, setAddress] = useState(profile.address_text ?? "");
@@ -178,7 +180,7 @@ export function ProfileForm({
 
       <Problem error={error} />
       <div className="flex items-center gap-4">
-        <button className="btn btn-main" disabled={status === "saving"}>
+        <button className="btn btn-main" disabled={status === "saving" || !ready}>
           {status === "saving" ? "Saving…" : firstTime ? (next === "/" ? "Start ordering" : "Save and continue") : "Save changes"}
         </button>
         <span role="status" className="text-leaf">

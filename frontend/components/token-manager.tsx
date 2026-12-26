@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { call, errorOf } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import { day } from "@/lib/format";
 import type { ApiError, TokenInfo } from "@/lib/types";
 import { Problem } from "./bits";
@@ -47,6 +48,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
   const [tokens, setTokens] = useState<TokenInfo[] | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
 
   const load = useCallback(
@@ -114,7 +116,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
               <option value="365">1 year</option>
             </select>
           </label>
-          <button className="btn btn-main min-h-12" disabled={busy}>
+          <button className="btn btn-main min-h-12" disabled={busy || !ready}>
             Create token
           </button>
         </form>

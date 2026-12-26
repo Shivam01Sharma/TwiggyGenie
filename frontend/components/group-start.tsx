@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { call, errorOf } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import type { ApiError, Group, GroupSummary, Restaurant } from "@/lib/types";
 import { DishArt } from "./art/art";
 import { Bowl, Problem } from "./bits";
@@ -17,6 +18,7 @@ export function GroupStart({ name }: { name: string | null }) {
   const [found, setFound] = useState<Found | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
@@ -126,7 +128,7 @@ export function GroupStart({ name }: { name: string | null }) {
           <LinkMinutes />
         </div>
         <Problem error={error} />
-        <button className="btn btn-main justify-self-start" disabled={busy}>
+        <button className="btn btn-main justify-self-start" disabled={busy || !ready}>
           {busy ? "Starting…" : "Start and get the link"}
         </button>
       </form>

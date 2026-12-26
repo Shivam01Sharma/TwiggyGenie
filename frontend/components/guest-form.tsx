@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { errorOf, request, restartAt } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import { useSlow } from "@/lib/motion";
 import type { ApiError } from "@/lib/types";
 import { Bowl, Problem } from "./bits";
@@ -13,6 +14,7 @@ export function GuestForm() {
   const allergens = useAllergens();
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
   const slow = useSlow(busy, 4000);
 
@@ -50,7 +52,7 @@ export function GuestForm() {
       <DietField compact />
       <AllergyField value={allergens} compact />
       <Problem error={error} />
-      <button className="btn btn-main" disabled={busy}>
+      <button className="btn btn-main" disabled={busy || !ready}>
         {busy ? "Starting…" : "Start as a guest"}
       </button>
       <div role="status">

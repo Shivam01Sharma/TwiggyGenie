@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { nextPage, withApp } from "@/lib/app-request";
 import { errorOf, request, restartAt } from "@/lib/api";
+import { useHydrated } from "@/lib/hydrated";
 import type { ApiError } from "@/lib/types";
 import { useSlow } from "@/lib/motion";
 import { Bowl, Problem } from "./bits";
@@ -20,6 +21,7 @@ export function AuthForm({
   app?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const ready = useHydrated();
   const [error, setError] = useState<ApiError | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const signup = mode === "signup";
@@ -96,7 +98,7 @@ export function AuthForm({
         </Link>
       )}
       <Problem error={error} />
-      <button className="btn btn-main" disabled={busy}>
+      <button className="btn btn-main" disabled={busy || !ready}>
         {signup ? (busy ? "Creating account…" : "Create account") : busy ? "Logging in…" : "Log in"}
       </button>
       <div role="status">
