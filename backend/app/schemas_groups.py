@@ -43,6 +43,11 @@ class LinkOut(BaseModel):
     expires_at: datetime
 
 
+class RulesOut(BaseModel):
+    diet: str
+    allergens: list[str]
+
+
 class MemberOut(BaseModel):
     id: str
     name: str
@@ -59,6 +64,7 @@ class GroupOut(BaseModel):
     link_status: LinkStatus
     link_expires_at: datetime
     members: list[MemberOut] = Field(description="The host first, then in order of joining")
+    your_rules: RulesOut | None = Field(description="A friend's own. The host's are the profile")
     warnings: list[WarningOut]
 
 

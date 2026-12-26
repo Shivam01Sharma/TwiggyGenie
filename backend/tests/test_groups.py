@@ -171,3 +171,154 @@ def test_the_hosts_normal_cart_is_untouched(host, db):
     assert (before["items"], before["version"]) == ([], 0)
     row = db.get(Cart, db.get(GroupOrder, host.group["id"]).cart_id)
     assert row.status == "ordered"
+
+
+# --- Friends ---
+
+
+class Friend(Http):
+    def __init__(self, host, name="Asha", diet="nonveg", allergens=()):
+        super().__init__(host.client, host.link)
+        body = {"name": name, "diet": diet, "allergens": list(allergens)}
+        joined = self.ok("POST", "friend/join", body)
+        self.token, self.name = joined["token"], name
+        self.group = joined["group"]
+        self.id = next(m["id"] for m in self.group["members"] if m["is_you"])
+
+    def view(self):
+        return self.ok("GET", "friend/group")
+
+
+def visit(host, link=None):
+    return Http(host.client, link or host.link)("GET", "friend/link")
+
+
+ASHA = {"name": "Asha", "diet": "veg", "allergens": ["milk"]}
+
+
+def test_a_friend_sees_the_restaurant_and_joins_without_an_account(host):
+    shown = visit(host).json()
+    assert shown["restaurant"]["id"] == host.group["restaurant"]["id"]
+    assert shown["host_name"] == "Eval user"
+    friend = Friend(host, "Asha", "vegetarian", ["milk", "mustard"])
+    assert friend.group["your_rules"] == {"diet": "veg", "allergens": ["dairy", "mustard"]}
+    assert [(m["name"], m["is_you"]) for m in friend.view()["members"]] == [
+        ("Eval user", False),
+        ("Asha", True),
+    ]
+    assert [m["name"] for m in host.view()["members"]] == ["Eval user", "Asha"]
+    assert host.view()["your_rules"] is None
+
+
+def test_an_allergy_the_data_cannot_check_is_warned_about(host):
+    friend = Friend(host, "Asha", allergens=["mustard"])
+    (own,) = friend.view()["warnings"]
+    assert own["code"] == "ALLERGEN_UNVERIFIED" and "verify: mustard" in own["message"]
+    (told,) = host.view()["warnings"]
+    assert "for Asha: mustard" in told["message"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": " "},
+        {"name": "x" * 41},
+        {"name": "A\nB"},
+        {"diet": None},
+        {"diet": "keto"},
+        {"allergies": ["peanut"]},  # misspelt: must not be dropped in silence
+        {"is_host": True},
+    ],
+)
+def test_bad_details_are_refused(host, change):
+    joining = Http(host.client, host.link)
+    refused(joining("POST", "friend/join", ASHA | change), "INVALID_INPUT", 422)
+    assert len(host.view()["members"]) == 1
+
+
+def test_names_are_unique_so_nobody_can_pose_as_somebody_else(host):
+    Friend(host, "Asha")
+    joining = Http(host.client, host.link)
+    for name in ("asha", "EVAL USER"):
+        refused(joining("POST", "friend/join", ASHA | {"name": name}), "INVALID_INPUT", 422)
+
+
+def test_a_group_takes_twenty_friends(host, monkeypatch):
+    monkeypatch.setattr("app.services.groups.MAX_FRIENDS", 2)
+    Friend(host, "One")
+    Friend(host, "Two")
+    refused(Http(host.client, host.link)("POST", "friend/join", ASHA), "GROUP_FULL")
+
+
+def test_wrong_links_and_sessions_open_nothing(host):
+    for link in ("x", host.link[:-1], host.link + "x", host.token):
+        refused(visit(host, link), "LINK_INVALID", 404)
+        refused(Http(host.client, link)("POST", "friend/join", ASHA), "LINK_INVALID", 404)
+    # The link itself is not a session, and no token at all is neither.
+    refused(Http(host.client, host.link)("GET", "friend/group"), "UNAUTHORIZED", 401)
+    assert host.client.get("/api/friend/group").status_code == 401
+    assert host.client.get("/api/friend/link").status_code == 404
+
+
+def assert_shut_out(host, friend, code):
+    """Nobody can join, and whoever joined can neither look nor change anything."""
+    refused(visit(host), code, 410)
+    joining = Http(host.client, host.link)
+    refused(joining("POST", "friend/join", ASHA | {"name": "Late"}), code, 410)
+    refused(friend("GET", "friend/group"), code, 410)
+    refused(friend("PUT", "friend/me", {"diet": "veg"}), code, 410)
+    assert len(host.view()["members"]) == 2
+
+
+def test_an_expired_link_shuts_friends_out(host, db):
+    friend = Friend(host)
+    age_link(db, host)
+    assert_shut_out(host, friend, "LINK_EXPIRED")
+
+
+def test_a_revoked_link_shuts_friends_out_until_there_is_a_new_one(host):
+    friend = Friend(host)
+    host.ok("DELETE", f"{host.path}/link")
+    assert_shut_out(host, friend, "LINK_REVOKED")
+    old, host.link = host.link, host.ok("POST", f"{host.path}/link", {})["link_token"]
+    refused(visit(host, old), "LINK_INVALID", 404)
+    assert friend.view()["link_status"] == "open"  # who had joined goes on
+    Friend(host, "Ravi")
+
+
+def test_the_host_can_remove_a_friend(host):
+    friend, other = Friend(host, "Asha"), Friend(host, "Ravi")
+    left = host.ok("DELETE", f"{host.path}/members/{friend.id}")
+    assert [m["name"] for m in left["members"]] == ["Eval user", "Ravi"]
+    refused(friend("GET", "friend/group"), "UNAUTHORIZED", 401)
+    refused(host("DELETE", f"{host.path}/members/{friend.id}"), "NOT_FOUND", 404)
+    me = host.view()["members"][0]["id"]
+    refused(host("DELETE", f"{host.path}/members/{me}"), "INVALID_INPUT", 422)
+    # A friend cannot do it, not even with an account of their own.
+    for path in (f"{host.path}/members/{other.id}", host.path, f"{host.path}/link"):
+        refused(other("DELETE", path), "UNAUTHORIZED", 401)
+
+
+def test_a_friend_can_add_a_forgotten_allergy(host):
+    friend = Friend(host, "Asha", "nonveg")
+    changed = friend.ok("PUT", "friend/me", {"diet": "jain", "allergens": ["nuts"]})
+    assert changed["your_rules"] == {"diet": "jain", "allergens": ["peanut", "tree_nut"]}
+
+
+def test_a_friends_session_opens_nothing_else(host):
+    friend = Friend(host)
+    for method, path in (
+        ("GET", "me"),
+        ("GET", "cart"),
+        ("GET", "orders"),
+        ("GET", "tokens"),
+        ("GET", "groups"),
+        ("GET", host.path),
+        ("POST", "orders/preview"),
+    ):
+        refused(friend(method, path), "UNAUTHORIZED", 401)
+    mcp = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    headers = {"Accept": "application/json, text/event-stream"}
+    for token in (friend.token, host.link):
+        headers["Authorization"] = f"Bearer {token}"
+        assert host.client.post("/mcp", json=mcp, headers=headers).status_code == 401

@@ -9,28 +9,44 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import utcnow
 from app.errors import AppError
 from app.models import Cart, GroupMember, GroupOrder, Profile, Restaurant
+from app.schemas_commerce import WarningOut
 from app.schemas_groups import (
+    FriendJoined,
+    FriendRulesIn,
     GroupCreated,
     GroupIn,
     GroupOut,
     GroupSummary,
+    JoinIn,
     LinkIn,
+    LinkOut,
     LinkStatus,
     MemberOut,
+    RulesOut,
 )
 from app.services.auth import hash_token
 from app.services.cart import check_delivery_area
-from app.services.common import get_profile, get_restaurant, is_id, not_found, restaurant_out
-from app.services.guardrails import enforce_each
+from app.services.common import (
+    get_profile,
+    get_restaurant,
+    invalid,
+    is_id,
+    not_found,
+    restaurant_out,
+    rule_warnings,
+    unverified_warnings,
+)
+from app.services.guardrails import Rules, check_open, enforce_each
 
 LIST_LIMIT = 20
+MAX_FRIENDS = 20
 HOST_NAME = "Host"
 
 
@@ -68,6 +84,9 @@ def load_state(db: Session, group: GroupOrder) -> GroupState:
 def view(db: Session, group: GroupOrder, viewer_id: str) -> GroupOut:
     """The group as one member may see it."""
     state = load_state(db, group)
+    viewer = next((m for m in state.members if m.id == viewer_id), None)
+    if viewer is None:
+        raise not_a_member()
     return GroupOut(
         id=group.id,
         status=group.status,
@@ -78,8 +97,27 @@ def view(db: Session, group: GroupOrder, viewer_id: str) -> GroupOut:
             MemberOut(id=m.id, name=m.name, is_host=m.is_host, is_you=m.id == viewer_id)
             for m in state.members
         ],
-        warnings=[],
+        your_rules=(
+            None if viewer.is_host else RulesOut(diet=viewer.diet, allergens=viewer.allergens)
+        ),
+        warnings=_warnings(state, viewer),
     )
+
+
+def own_rules(state: GroupState, member: GroupMember, who: str | None = None) -> Rules:
+    if member.is_host:
+        return Rules(state.profile.diet, tuple(state.profile.allergens), who)
+    return Rules(member.diet, tuple(member.allergens), who)
+
+
+def _warnings(state: GroupState, viewer: GroupMember) -> list[WarningOut]:
+    warnings = rule_warnings(own_rules(state, viewer))
+    if viewer.is_host:  # who orders must know what could not be checked for the others
+        for friend in state.members[1:]:
+            warnings += unverified_warnings(own_rules(state, friend, friend.name))
+    if closed := check_open(state.restaurant):
+        warnings.append(WarningOut(code=closed.code, message=closed.message))
+    return warnings
 
 
 # --- Is the group open? ---
@@ -101,23 +139,42 @@ def _find(db: Session, *where: ColumnElement[bool]) -> GroupOrder | None:
     return db.scalar(query.execution_options(populate_existing=True))
 
 
+def check_link(group: GroupOrder) -> None:
+    """Friends need an open group and an open link."""
+    if group.status != "open":
+        raise group_closed(group)
+    status = link_status(group)
+    if status == "revoked":
+        raise AppError(
+            "LINK_REVOKED", "The host has closed this link.", "Ask the host for a new one.", 410
+        )
+    if status == "expired":
+        raise AppError("LINK_EXPIRED", "This link has expired.", "Ask the host for a new one.", 410)
+
+
 @contextmanager
-def changing(db: Session, group_id: str) -> Iterator[GroupOrder]:
+def changing(
+    db: Session, group_id: str, *, by_friend: bool = False, new_bill: bool = True
+) -> Iterator[GroupOrder]:
     """Every change to a group goes through here: one at a time, and never after it was ordered.
 
-    Raising the version takes the row lock and makes a bill that is already shown useless.
+    The update takes the row lock, and the link is judged behind it, so a friend cannot slip in
+    while the host revokes. `new_bill` makes a bill that is already shown useless.
     """
     changed = db.execute(
         update(GroupOrder)
         .where(GroupOrder.id == group_id, GroupOrder.status == "open")
-        .values(version=GroupOrder.version + 1)
+        .values(version=GroupOrder.version + int(new_bill))
         .execution_options(synchronize_session=False)
     )
     if changed.rowcount != 1:
         db.rollback()
         raise group_closed(_find(db, GroupOrder.id == group_id))
     try:
-        yield _find(db, GroupOrder.id == group_id)
+        group = _find(db, GroupOrder.id == group_id)
+        if by_friend:
+            check_link(group)
+        yield group
     except AppError:
         db.rollback()
         raise
@@ -237,3 +294,112 @@ def close_group(db: Session, user_id: str, group_id: str) -> GroupOut:
     with changing(db, group.id) as group:
         group.status = "closed"
     return view_as_host(db, user_id, group_id)
+
+
+def remove_member(db: Session, user_id: str, group_id: str, member_id: str) -> GroupOut:
+    """The friend's session ends with it."""
+    group, host = host_group(db, user_id, group_id)
+    if member_id == host.id:
+        raise invalid("The host cannot leave the group.", "Close the group order instead.")
+    with changing(db, group.id):
+        where = (GroupMember.group_id == group.id, GroupMember.id == member_id)
+        if not is_id(member_id) or db.execute(delete(GroupMember).where(*where)).rowcount != 1:
+            raise not_found("That person", "View the group to see who is in it.")
+    return view_as_host(db, user_id, group_id)
+
+
+# --- Friends ---
+
+
+def not_a_member() -> AppError:
+    return AppError(
+        "UNAUTHORIZED",
+        "You are not part of this group order.",
+        "Open the host's link and join.",
+        401,
+    )
+
+
+def _by_link(db: Session, raw: str | None) -> GroupOrder:
+    group = _find(db, GroupOrder.token_hash == hash_token(raw)) if raw else None
+    if group is None:
+        raise AppError(
+            "LINK_INVALID",
+            "This link does not work. It may be incomplete, or replaced by a newer one.",
+            "Ask the host for the link again.",
+            404,
+        )
+    check_link(group)
+    return group
+
+
+def open_link(db: Session, raw: str | None) -> LinkOut:
+    state = load_state(db, _by_link(db, raw))
+    return LinkOut(
+        restaurant=restaurant_out(state.restaurant),
+        host_name=state.host.name,
+        expires_at=state.group.link_expires_at,
+    )
+
+
+def join(db: Session, raw: str | None, body: JoinIn) -> FriendJoined:
+    found = _by_link(db, raw)
+    token = "tgf_" + secrets.token_urlsafe(32)
+    with changing(db, found.id, by_friend=True, new_bill=False) as group:
+        if group.token_hash != hash_token(raw):  # replaced a moment ago
+            _by_link(db, raw)
+        members = load_state(db, group).members
+        if len(members) > MAX_FRIENDS:
+            raise AppError(
+                "GROUP_FULL",
+                f"This group already has {MAX_FRIENDS} friends.",
+                "Ask the host to remove somebody.",
+                409,
+            )
+        if body.name.casefold() in {m.name.casefold() for m in members}:
+            raise invalid(
+                f"Somebody called {body.name} is already in this group.",
+                "Add a letter, so that everybody can tell you apart.",
+            )
+        friend = GroupMember(
+            group_id=group.id,
+            name=body.name,
+            diet=body.diet,
+            allergens=body.allergens,
+            token_hash=hash_token(token),
+        )
+        db.add(friend)
+    return FriendJoined(group=view(db, group, friend.id), token=token)
+
+
+def friend_group(db: Session, raw: str | None) -> tuple[GroupOrder, GroupMember]:
+    """The friend behind a session token, while the link is open."""
+    row = None
+    if raw:
+        row = db.execute(
+            select(GroupOrder, GroupMember)
+            .join(GroupMember, GroupMember.group_id == GroupOrder.id)
+            .where(GroupMember.token_hash == hash_token(raw))
+            .execution_options(populate_existing=True)
+        ).first()
+    if row is None:
+        raise not_a_member()
+    group, member = row
+    check_link(group)
+    return group, member
+
+
+def view_as_friend(db: Session, raw: str | None) -> GroupOut:
+    group, member = friend_group(db, raw)
+    return view(db, group, member.id)
+
+
+def change_rules(db: Session, raw: str | None, body: FriendRulesIn) -> GroupOut:
+    """For the allergy that somebody forgot. Dishes already added are checked again by it."""
+    group, member = friend_group(db, raw)
+    with changing(db, group.id, by_friend=True) as group:
+        values = {"diet": body.diet, "allergens": body.allergens}
+        mine = update(GroupMember).where(GroupMember.id == member.id).values(**values)
+        if db.execute(mine).rowcount != 1:
+            raise not_a_member()
+    return view(db, group, member.id)
