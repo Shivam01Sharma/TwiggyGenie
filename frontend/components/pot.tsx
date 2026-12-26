@@ -167,7 +167,7 @@ export function PotHero({ children }: { children: React.ReactNode }) {
               <button
                 key={art}
                 aria-pressed={i === picked}
-                className="min-h-11 rounded-[18px] rounded-bl-[4px] bg-[#fffdf8] px-4 py-2 text-left font-semibold text-[#1e2a22] transition-transform active:scale-95 aria-pressed:bg-[#f0a12b] aria-pressed:text-[#2a1b02]"
+                className="min-h-11 rounded-[18px] rounded-bl-[4px] bg-[#fffdf8] px-4 py-2 text-left font-semibold text-[#1e2a22] transition-transform active:scale-95 aria-pressed:bg-[#fbd58e] aria-pressed:text-[#2a1b02]"
                 onClick={() => {
                   setAuto(false);
                   void serve(i);
