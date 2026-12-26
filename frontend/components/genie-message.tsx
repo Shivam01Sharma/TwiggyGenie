@@ -1,7 +1,7 @@
 "use client";
 
 import Markdown from "react-markdown";
-import { count, STATUS, toolLabel } from "@/lib/format";
+import { count, STATUS, toolLabel, withCommas } from "@/lib/format";
 import { useState } from "react";
 import { useSlow } from "@/lib/motion";
 import type { ApiError, FirstPreview, GenieMessage, ToolStep } from "@/lib/types";
@@ -187,7 +187,7 @@ export function GenieReply({
               allowedElements={["p", "strong", "em", "ul", "ol", "li", "br"]}
               unwrapDisallowed
             >
-              {text}
+              {withCommas(text)}
             </Markdown>
           </div>
         )}

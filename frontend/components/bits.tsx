@@ -1,4 +1,4 @@
-import { allergenName } from "@/lib/format";
+import { allergenName, withCommas } from "@/lib/format";
 import type { ApiError, Notice, VegType } from "@/lib/types";
 
 /** `compact` hides the name on a phone, where the header has no room for it. */
@@ -133,7 +133,7 @@ export function Notices({ list }: { list: Notice[] }) {
           key={notice.code + notice.message}
           className="rounded-lg border-l-4 border-saffron bg-saffron-soft px-3 py-1.5 text-base"
         >
-          {notice.message}
+          {withCommas(notice.message)}
         </li>
       ))}
     </ul>
@@ -145,7 +145,7 @@ export function Problem({ error }: { error: ApiError | null }) {
     <div role="alert" className="empty:hidden">
       {error && (
         <p className="rounded-lg border-l-4 border-alert bg-alert-soft px-3 py-2">
-          {error.message} {error.suggestion}
+          {withCommas(`${error.message} ${error.suggestion ?? ""}`)}
         </p>
       )}
     </div>
