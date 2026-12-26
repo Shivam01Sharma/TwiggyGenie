@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from app.schemas_commerce import WarningOut
+from app.schemas_commerce import ReasonOut, RestaurantOut, WarningOut
 from app.schemas_explore import ExploreDish
 
 
@@ -22,4 +22,32 @@ class DealsOut(BaseModel):
     fast: list[DealDish]
     best_value: list[DealDish]
     budget: int = Field(description="Limit of best_value: asked for, the usual budget, or 300")
+    warnings: list[WarningOut]
+
+
+class FavouriteIds(BaseModel):
+    """For the hearts on every page."""
+
+    dish_ids: list[str]
+    restaurant_ids: list[str]
+
+
+class FavouriteDish(ExploreDish):
+    can_order_now: bool
+    problems: list[ReasonOut] = Field(description="Diet, allergies, closed or another city")
+
+
+class FavouriteRestaurant(RestaurantOut):
+    eta_minutes: int | None = Field(description="Fastest dish the user can have, or null")
+    price_from: int | None
+    matching_dish_count: int
+    safe_dish_count: int
+    can_order_now: bool
+    problems: list[ReasonOut]
+
+
+class FavouritesOut(BaseModel):
+    city: str | None
+    dishes: list[FavouriteDish]
+    restaurants: list[FavouriteRestaurant]
     warnings: list[WarningOut]

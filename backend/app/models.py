@@ -207,6 +207,38 @@ class OrderEvent(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class Favourite(Base):
+    """A dish or a restaurant that a user marked with a heart: exactly one of the two."""
+
+    __tablename__ = "favourites"
+    __table_args__ = (
+        CheckConstraint(
+            "(dish_id IS NULL) <> (restaurant_id IS NULL)", name="ck_favourites_one_thing"
+        ),
+        UniqueConstraint("user_id", "dish_id", name="uq_favourites_user_dish"),
+        UniqueConstraint("user_id", "restaurant_id", name="uq_favourites_user_restaurant"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    dish_id: Mapped[str | None] = mapped_column(ForeignKey("dishes.id"))
+    restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Restaurants only: how it was when last looked at, and when it was first seen open again.
+    seen_open: Mapped[bool | None]
+    reopened_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class NotificationRead(Base):
+    """What a user has read. The notifications themselves are worked out from the real data."""
+
+    __tablename__ = "notification_reads"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    notification_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class GroupOrder(Base):
     """One host's shared order. The link's secret is shown once and stored only as a hash."""
 
