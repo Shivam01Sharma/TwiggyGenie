@@ -93,3 +93,8 @@ def mcp_status(client, token):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     headers = {**bearer(token), "Accept": "application/json"}
     return client.post("/mcp", json=body, headers=headers).status_code
+
+
+def refresh(client, app, token, **changes):
+    form = {"grant_type": "refresh_token", "client_id": app, "refresh_token": token, **changes}
+    return client.post("/token", data=form)

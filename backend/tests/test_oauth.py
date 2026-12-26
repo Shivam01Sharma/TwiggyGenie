@@ -1,6 +1,7 @@
 """OAuth for /mcp: discovery, registration, approval, tokens."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,7 @@ from sqlalchemy import select, update
 from app.config import Settings, get_settings
 from app.db import utcnow
 from app.main import app
-from app.models import OAuthClient, OAuthRequest, OAuthToken
+from app.models import OAuthClient, OAuthGrant, OAuthRequest, OAuthToken
 from tests.oauth_flow import (
     API,
     CALLBACK,
@@ -24,6 +25,7 @@ from tests.oauth_flow import (
     mcp_status,
     new_app,
     query,
+    refresh,
     register,
     user,
 )
@@ -60,6 +62,8 @@ def test_a_401_leads_to_the_sign_in(client):
     assert server["authorization_endpoint"] == f"{API}/authorize"
     assert server["token_endpoint"] == f"{API}/token"
     assert server["code_challenge_methods_supported"] == ["S256"]
+    assert server["revocation_endpoint"] == f"{API}/revoke"
+    assert server["grant_types_supported"] == ["authorization_code", "refresh_token"]
     assert server["token_endpoint_auth_methods_supported"] == ["none"]
     assert server["authorization_response_iss_parameter_supported"] is True
 
@@ -254,3 +258,83 @@ def test_connecting_again_replaces_the_old_connection(running):
     _, second = connect(running, session, app_id)
     assert mcp_status(running, first["access_token"]) == 401
     assert mcp_status(running, second["access_token"]) == 200
+
+
+def test_refresh_keeps_the_connection_and_moves_its_end(running, db):
+    session = user(running)
+    app_id, tokens = connect(running, session)
+    soon = {"expires_at": utcnow() + timedelta(days=1)}
+    grant = running.get("/api/apps", headers=bearer(session)).json()[0]["id"]
+    db.execute(update(OAuthGrant).where(OAuthGrant.id == grant).values(**soon))
+    db.commit()
+    made = refresh(running, app_id, tokens["refresh_token"], resource=MCP)
+    assert made.status_code == 200, made.text
+    new = made.json()
+    assert new["refresh_token"] != tokens["refresh_token"]
+    assert mcp_status(running, new["access_token"]) == 200
+    assert refresh(running, app_id, new["refresh_token"]).status_code == 200
+    listed = running.get("/api/apps", headers=bearer(session)).json()
+    assert [a["id"] for a in listed] == [grant]
+    assert datetime.fromisoformat(listed[0]["expires_at"]) > utcnow() + timedelta(days=29)
+
+
+@pytest.mark.parametrize("kind", ["access_token", "refresh_token"])
+def test_an_app_can_sign_out(running, kind):
+    session = user(running)
+    app_id, tokens = connect(running, session)
+    form = {"token": tokens[kind], "client_id": app_id}
+    assert running.post("/revoke", data=form).status_code == 200
+    assert mcp_status(running, tokens["access_token"]) == 401
+    assert refresh(running, app_id, tokens["refresh_token"]).json()["error"] == "invalid_grant"
+    assert running.get("/api/apps", headers=bearer(session)).json() == []
+
+
+def test_the_user_sees_and_disconnects_apps(running):
+    session = user(running)
+    _, claude = connect(running, session)
+    app_id = register(running, "http://localhost:8787/callback", client_name="Cursor").json()
+    here = {"redirect_uri": "http://localhost:8787/callback"}
+    code = query(answer(running, session, app_id["client_id"], **here))["code"]
+    cursor = exchange(running, app_id["client_id"], code, **here).json()
+
+    apps = running.get("/api/apps", headers=bearer(session)).json()
+    shown = [(a["app"], a["returns_to"]) for a in apps]
+    assert shown == [("Cursor", "localhost"), ("Claude", "claude.ai")]
+    path = f"/api/apps/{apps[1]['id']}"
+    assert running.delete(path, headers=bearer(session)).status_code == 204
+    assert mcp_status(running, claude["access_token"]) == 401
+    assert mcp_status(running, cursor["access_token"]) == 200
+    assert mcp_status(running, session) == 200
+    assert len(running.get("/api/apps", headers=bearer(session)).json()) == 1
+
+
+def test_old_ended_connections_are_cleaned_up(client, db):
+    session = user(client)
+    app_id, _ = connect(client, session)
+    long_ago = utcnow() - timedelta(days=31)
+    db.execute(update(OAuthClient).where(OAuthClient.id == app_id).values(created_at=long_ago))
+    db.execute(
+        update(OAuthRequest).where(OAuthRequest.client_id == app_id).values(expires_at=long_ago)
+    )
+    db.commit()
+    register(client)
+    assert len(client.get("/api/apps", headers=bearer(session)).json()) == 1  # still in use
+    db.execute(update(OAuthGrant).where(OAuthGrant.client_id == app_id).values(revoked_at=long_ago))
+    db.commit()
+    register(client)
+    assert db.scalar(select(OAuthGrant).where(OAuthGrant.client_id == app_id)) is None
+    assert db.get(OAuthClient, app_id) is None
+
+
+def test_a_password_reset_disconnects_every_app(running):
+    email = f"{uuid4().hex}@example.com"
+    made = running.post("/api/auth/signup", json={"email": email, "password": "first password"})
+    session = made.json()["token"]
+    app_id, tokens = connect(running, session)
+    code = query(answer(running, session, app_id))["code"]  # allowed, not traded yet
+    body = {"email": email, "recovery_code": made.json()["recovery_code"]}
+    reset = running.post("/api/auth/reset", json={**body, "password": "second password"})
+    assert reset.status_code == 200
+    assert mcp_status(running, tokens["access_token"]) == 401
+    assert refresh(running, app_id, tokens["refresh_token"]).status_code == 400
+    assert exchange(running, app_id, code).json()["error"] == "invalid_grant"

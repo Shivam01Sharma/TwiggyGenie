@@ -17,7 +17,7 @@ from app.config import get_settings
 from app.constants import CITY_CENTRES
 from app.db import utcnow
 from app.errors import AppError
-from app.models import ApiToken, Profile, User
+from app.models import ApiToken, OAuthGrant, OAuthRequest, Profile, User
 from app.services.rate_limit import (
     guest_by_ip,
     guest_total,
@@ -164,7 +164,7 @@ def create_recovery_code(db: Session, user: User, password: str, client_ip: str)
 def reset_password(
     db: Session, email: str, code: str, password: str, client_ip: str
 ) -> tuple[str, ApiToken, str]:
-    """Sets a new password, ends every session and token, and hands out the next code."""
+    """Sets a new password, ends every session, token and connection, gives the next code."""
     if wait := reset_by_ip.hit(client_ip):
         raise too_many("Too many attempts to reset a password.", wait)
     given = _hash_recovery_code(code)
@@ -192,6 +192,17 @@ def reset_password(
         update(ApiToken)
         .where(ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None))
         .values(revoked_at=utcnow())
+    )
+    db.execute(
+        update(OAuthGrant)
+        .where(OAuthGrant.user_id == user_id, OAuthGrant.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )
+    # Also a code that an app has not traded yet.
+    db.execute(
+        update(OAuthRequest)
+        .where(OAuthRequest.user_id == user_id, OAuthRequest.grant_id.is_(None))
+        .values(expires_at=utcnow())
     )
     result = _add_token(db, user_id, SESSION_LABEL, get_settings().session_token_days)
     db.commit()

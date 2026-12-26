@@ -181,6 +181,14 @@ class AppAnswerOut(BaseModel):
     redirect_to: str
 
 
+class ConnectedApp(BaseModel):
+    id: str
+    app: str
+    returns_to: str
+    connected_at: datetime
+    expires_at: datetime
+
+
 class EvalTokenIn(BaseModel):
     """Only the diet is required. Left out: DEFAULT_CITY, no allergens, no usual budget."""
 

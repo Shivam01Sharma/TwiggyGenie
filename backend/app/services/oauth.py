@@ -7,10 +7,11 @@ so a connected app can never reach the rest of the API, for example to make itse
 import secrets
 import unicodedata
 from datetime import timedelta
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from mcp.server.auth.provider import construct_redirect_uri
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import LOOPBACK_HOSTS, get_settings
@@ -28,7 +29,13 @@ REQUEST_MINUTES = 30
 CODE_SECONDS = 120
 # Never the "tg_" of other tokens, so that neither kind is ever looked up as the other.
 ACCESS_PREFIX = "tgo_"
+REFRESH_PREFIX = "tgr_"
 CODE_PREFIX = "tgc_"
+
+
+class Tokens(NamedTuple):
+    access: str
+    refresh: str
 
 
 def is_loopback(uri: str) -> bool:
@@ -66,6 +73,14 @@ def _forget_unused(db: Session) -> None:
     """Anyone can register an app, so those that nobody connected do not stay."""
     now = utcnow()
     db.execute(delete(OAuthRequest).where(OAuthRequest.expires_at < now - timedelta(days=1)))
+    month_ago = now - timedelta(days=30)
+    ended = or_(OAuthGrant.revoked_at < month_ago, OAuthGrant.expires_at < month_ago)
+    old = select(OAuthGrant.id).where(
+        ended, ~select(OAuthRequest.id).where(OAuthRequest.grant_id == OAuthGrant.id).exists()
+    )
+    old_ids = list(db.scalars(old.limit(500)))
+    db.execute(delete(OAuthToken).where(OAuthToken.grant_id.in_(old_ids)))
+    db.execute(delete(OAuthGrant).where(OAuthGrant.id.in_(old_ids)))
     db.execute(
         delete(OAuthClient).where(
             OAuthClient.created_at < now - timedelta(days=UNUSED_CLIENT_DAYS),
@@ -193,13 +208,22 @@ def _add_token(db: Session, grant: OAuthGrant, kind: str, prefix: str, life: tim
     return raw
 
 
-def _new_tokens(db: Session, grant: OAuthGrant) -> str:
-    life = timedelta(minutes=get_settings().oauth_access_minutes)
+def _new_tokens(db: Session, grant: OAuthGrant) -> Tokens:
+    """An access token for an hour, and a refresh token that keeps the connection alive."""
+    settings = get_settings()
+    life = timedelta(days=settings.oauth_refresh_days)
     grant.expires_at = utcnow() + life
-    return _add_token(db, grant, "access", ACCESS_PREFIX, life)
+    db.execute(
+        delete(OAuthToken).where(OAuthToken.grant_id == grant.id, OAuthToken.expires_at < utcnow())
+    )
+    access = timedelta(minutes=settings.oauth_access_minutes)
+    return Tokens(
+        _add_token(db, grant, "access", ACCESS_PREFIX, access),
+        _add_token(db, grant, "refresh", REFRESH_PREFIX, life),
+    )
 
 
-def use_code(db: Session, client_id: str, code: str) -> str | None:
+def use_code(db: Session, client_id: str, code: str) -> Tokens | None:
     """Trades a code for tokens, once. The caller has checked PKCE and the redirect address.
 
     A second use means that somebody has a copy, so it ends the connection of the first one.
@@ -264,3 +288,62 @@ def app_user_id(db: Session, raw: str) -> str:
     if found is None or found[0].expires_at <= utcnow():
         raise unauthorized()
     return found[1].user_id
+
+
+def use_refresh_token(db: Session, client_id: str, raw: str) -> Tokens | None:
+    """New tokens for an old refresh token, once (OAuth 2.1, section 4.3.1).
+
+    If a used one comes back, the app or a thief has a copy, and we cannot tell which one is
+    asking. So the whole connection ends, and the user connects again.
+    """
+    found = find_token(db, "refresh", raw)
+    if found is None or found[1].client_id != client_id:
+        return None
+    token, grant = found
+    used = db.execute(
+        update(OAuthToken)
+        .where(OAuthToken.id == token.id, OAuthToken.used_at.is_(None))
+        .where(OAuthToken.expires_at > utcnow())
+        .values(used_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if not used.rowcount:
+        _end_grants(db, OAuthGrant.id == grant.id)
+        db.commit()
+        return None
+    tokens = _new_tokens(db, grant)
+    db.commit()
+    return tokens
+
+
+def end_connection(db: Session, client_id: str, raw: str) -> None:
+    """The app signs out with either of its tokens. Both stop working."""
+    for kind in ("access", "refresh"):
+        found = find_token(db, kind, raw)
+        if found and found[1].client_id == client_id:
+            _end_grants(db, OAuthGrant.id == found[1].id)
+            db.commit()
+
+
+def connected_apps(db: Session, user_id: str) -> list[tuple[OAuthGrant, OAuthClient, str]]:
+    """The live connections, newest first, each with the address its app returned to."""
+    rows = db.execute(
+        select(OAuthGrant, OAuthClient, OAuthRequest.redirect_uri)
+        .join(OAuthClient, OAuthClient.id == OAuthGrant.client_id)
+        .outerjoin(OAuthRequest, OAuthRequest.grant_id == OAuthGrant.id)
+        .where(
+            OAuthGrant.user_id == user_id,
+            OAuthGrant.revoked_at.is_(None),
+            OAuthGrant.expires_at > utcnow(),
+        )
+        .order_by(OAuthGrant.created_at.desc())
+    )
+    return [(grant, app, uri or app.redirect_uris[0]) for grant, app, uri in rows]
+
+
+def disconnect(db: Session, user_id: str, grant_id: str) -> None:
+    mine = (OAuthGrant.id == grant_id, OAuthGrant.user_id == user_id)
+    if db.scalar(select(OAuthGrant.id).where(*mine)) is None:
+        raise AppError("NOT_FOUND", "Connected app not found.", "Reload the list.", 404)
+    _end_grants(db, *mine)
+    db.commit()

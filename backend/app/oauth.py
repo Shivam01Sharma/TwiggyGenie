@@ -15,12 +15,15 @@ from anyio.to_thread import run_sync
 from mcp.server.auth.handlers.authorize import AuthorizationHandler
 from mcp.server.auth.handlers.metadata import MetadataHandler, ProtectedResourceMetadataHandler
 from mcp.server.auth.handlers.register import RegistrationHandler
+from mcp.server.auth.handlers.revoke import RevocationHandler
 from mcp.server.auth.handlers.token import TokenHandler
 from mcp.server.auth.middleware.client_auth import ClientAuthenticator
 from mcp.server.auth.provider import (
+    AccessToken,
     AuthorizationCode,
     AuthorizationParams,
     AuthorizeError,
+    RefreshToken,
     RegistrationError,
     TokenError,
 )
@@ -85,9 +88,11 @@ async def server_metadata(request: Request) -> Response:
         authorization_endpoint=f"{url}/authorize",
         token_endpoint=f"{url}/token",
         registration_endpoint=f"{url}/register",
+        revocation_endpoint=f"{url}/revoke",
+        revocation_endpoint_auth_methods_supported=["none"],
         scopes_supported=SCOPES,
         response_types_supported=["code"],
-        grant_types_supported=["authorization_code"],
+        grant_types_supported=["authorization_code", "refresh_token"],
         token_endpoint_auth_methods_supported=["none"],
         code_challenge_methods_supported=["S256"],
         authorization_response_iss_parameter_supported=True,
@@ -198,12 +203,38 @@ class Provider:
         tokens = await self._run(oauth.use_code, client.client_id, authorization_code.code)
         return _token_answer(tokens, "authorization code was already used")
 
+    async def load_refresh_token(
+        self, client: OAuthClientInformationFull, refresh_token: str
+    ) -> RefreshToken | None:
+        found = await self._run(oauth.find_token, "refresh", refresh_token)
+        # Whether it was used is decided together with using it, in exchange_refresh_token.
+        return found and RefreshToken(
+            token=refresh_token,
+            client_id=found[1].client_id,
+            scopes=SCOPES,
+            expires_at=int(found[0].expires_at.timestamp()),
+        )
 
-def _token_answer(tokens: str | None, problem: str) -> OAuthToken:
+    async def exchange_refresh_token(
+        self, client: OAuthClientInformationFull, refresh_token: RefreshToken, scopes: list[str]
+    ) -> OAuthToken:
+        tokens = await self._run(oauth.use_refresh_token, client.client_id, refresh_token.token)
+        return _token_answer(tokens, "refresh token was already used")
+
+    async def load_access_token(self, token: str) -> AccessToken | None:
+        found = await self._run(oauth.find_token, "access", token)
+        return found and AccessToken(token=token, client_id=found[1].client_id, scopes=SCOPES)
+
+    async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
+        await self._run(oauth.end_connection, token.client_id, token.token)
+
+
+def _token_answer(tokens: oauth.Tokens | None, problem: str) -> OAuthToken:
     if tokens is None:
         raise TokenError("invalid_grant", problem)
     return OAuthToken(
-        access_token=tokens,
+        access_token=tokens.access,
+        refresh_token=tokens.refresh,
         expires_in=get_settings().oauth_access_minutes * 60,
         scope=" ".join(SCOPES),
     )
@@ -243,6 +274,10 @@ async def token(request: Request) -> Response:
     return await TokenHandler(_provider, ClientAuthenticator(_provider)).handle(request)
 
 
+async def revoke(request: Request) -> Response:
+    return await RevocationHandler(_provider, ClientAuthenticator(_provider)).handle(request)
+
+
 def _route(path: str, handler: Handler, method: str, cors: bool = True) -> Route:
     async def only_if_on(request: Request) -> Response:
         if not get_settings().oauth_on:
@@ -263,4 +298,5 @@ ROUTES = [
     _route("/register", register, "POST"),
     _route("/authorize", authorize, "GET", cors=False),
     _route("/token", token, "POST"),
+    _route("/revoke", revoke, "POST"),
 ]
