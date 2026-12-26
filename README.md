@@ -144,6 +144,72 @@ curl -s -X POST https://twiggy-genie-sg-uyxx.onrender.com/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+## Connect an MCP client
+
+Every client needs the server address `https://twiggy-genie-sg-uyxx.onrender.com/mcp` and the header
+`Authorization: Bearer YOUR_TOKEN`. For a local server use `http://127.0.0.1:8000/mcp`.
+
+**MCP Inspector**
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the page that opens choose the transport **Streamable HTTP**, enter the address, add the header
+`Authorization` with the value `Bearer YOUR_TOKEN`, and connect. Or without a page:
+
+```bash
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-sg-uyxx.onrender.com/mcp --transport http --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+```
+
+**Cursor**
+
+Put this in `.cursor/mcp.json` in your project, or in `~/.cursor/mcp.json` for all projects:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-genie-sg-uyxx.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**Claude Desktop, with a custom connector**
+
+Add a custom connector with the address above. As the sign-in method choose **API key**, paste the token
+without the word Bearer, and send it as **Authorization: Bearer**
+([Claude's guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)).
+This needs a public address, so it does not work with a local server.
+
+**Claude Desktop, with its settings file**
+
+Open Settings, Developer, Edit Config. The file is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and
+`~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac. Node.js must be installed.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "https://twiggy-genie-sg-uyxx.onrender.com/mcp",
+        "--header", "Authorization:${AUTH_HEADER}", "--no-oauth"
+      ],
+      "env": { "AUTH_HEADER": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Keep `Authorization:${AUTH_HEADER}` without a space. Then quit Claude Desktop completely and start it again.
+
+**What we tested:** Inspector 2 in its web page and on the command line, and `mcp-remote` 0.19 on Windows with
+the arguments above. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
+their documentation.
+
 ## Ordering tasks through MCP
 
 Fifteen tasks run through a real MCP client, without an LLM: normal orders, allergen, diet and budget
