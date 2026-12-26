@@ -34,6 +34,7 @@ from starlette.types import Receive, Scope, Send
 from app.argument_hints import explain_unknown
 from app.db import get_sessionmaker
 from app.errors import AppError, error_body, validation_body
+from app.oauth import challenge
 from app.schemas_commerce import (
     CartAddIn,
     CartOut,
@@ -269,6 +270,11 @@ class McpEndpoint:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope)
         # Raises AppError, which the app turns into a 401.
-        user_id = await run_sync(_user_id, request.headers.get("authorization", ""))
+        try:
+            user_id = await run_sync(_user_id, request.headers.get("authorization", ""))
+        except AppError as exc:
+            if exc.status == 401:
+                exc.headers = {"WWW-Authenticate": challenge(request)}
+            raise
         scope = {**scope, "state": {**scope.get("state", {}), "user_id": user_id}}
         await request.app.state.mcp.handle_request(scope, receive, send)

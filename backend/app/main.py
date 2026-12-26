@@ -12,6 +12,7 @@ from starlette.routing import Route
 from app.deps import Db
 from app.errors import register_error_handlers
 from app.mcp_server import McpEndpoint, create_session_manager
+from app.oauth import ROUTES as OAUTH_ROUTES
 from app.routes.attacks import router as attacks_router
 from app.routes.auth import router as auth_router
 from app.routes.chat import router as chat_router
@@ -48,6 +49,7 @@ app.include_router(evals_router)
 app.include_router(groups_router)
 # Both spellings are served directly: a redirect can make clients drop the Authorization header.
 app.router.routes.extend(Route(path, McpEndpoint()) for path in ("/mcp", "/mcp/"))
+app.router.routes.extend(OAUTH_ROUTES)
 
 
 @app.get("/healthz")
