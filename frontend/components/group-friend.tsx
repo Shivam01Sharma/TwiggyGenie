@@ -205,7 +205,7 @@ function Room({
       <p className="sr-only" aria-live="polite">
         {news}
       </p>
-      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 pt-6 pb-32 sm:px-8 lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-10">
+      <main className="wrap grid grid-cols-[minmax(0,1fr)] items-start gap-6 pt-6 pb-32 lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-10">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           <header className="grid gap-1">
             <h1 className="text-3xl wrap-anywhere sm:text-4xl">
@@ -270,7 +270,7 @@ function Room({
           aria-label="Who has what"
           className={`${open ? "hidden lg:block" : ""} lg:sticky lg:top-20`}
         >
-          <div className="panel p-4 sm:p-5">
+          <div className="card">
             <h2 className="mb-3 text-2xl">Who has what</h2>
             {board}
           </div>

@@ -161,7 +161,7 @@ export function NewCode() {
   }
 
   return (
-    <section className="panel grid gap-4 p-4 sm:p-6">
+    <section className="card grid gap-4">
       <div className="grid gap-1">
         <h2 className="text-2xl">Recovery code</h2>
         <p className="text-soft">

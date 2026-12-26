@@ -18,7 +18,7 @@ export default async function TryToBreakIt() {
           uses. Each one gets a new test user, which is deleted afterwards. You see what was sent
           and exactly what the server answered.
         </PageBand>
-        <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8">
+        <div className="wrap page">
           <Attacks attacks={attacks} />
         </div>
       </main>

@@ -92,7 +92,7 @@ export function GroupLinkBox({
 
   return (
     <section
-      className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-5"
+      className="card grid grid-cols-[minmax(0,1fr)] gap-3"
       aria-labelledby="group-link"
     >
       <div>

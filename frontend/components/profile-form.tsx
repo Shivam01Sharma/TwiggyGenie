@@ -86,7 +86,7 @@ export function ProfileForm({
 
   return (
     <form onSubmit={submit} onChange={() => setStatus("idle")} className="grid gap-8">
-      <section className="panel grid gap-4 p-4 sm:p-6">
+      <section className="card grid gap-4">
         <Art name="house" className="-mb-2 w-24" />
         <h2 className="text-2xl">Where should the food go?</h2>
         <label className="grid gap-1">
@@ -149,7 +149,7 @@ export function ProfileForm({
         )}
       </AllergyField>
 
-      <section className="panel grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
+      <section className="card grid gap-4 sm:grid-cols-2">
         <label className="grid content-start gap-1">
           <span className="font-semibold">
             Usual budget per order <span className="font-normal text-soft">(optional)</span>

@@ -19,9 +19,9 @@ export default async function EvalsPage() {
           them. Only one question goes to a language model: did Genie say plainly that something
           cannot be had? The numbers below are read from the saved result files.
         </PageBand>
-        <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-12 px-4 py-10 sm:px-8">
+        <div className="wrap page gap-12!">
           <section aria-labelledby="final" className="grid grid-cols-[minmax(0,1fr)] gap-5">
-            <h2 id="final" className="text-3xl">
+            <h2 id="final" className="heading">
               Final run
             </h2>
             {final ? (
@@ -36,7 +36,7 @@ export default async function EvalsPage() {
           {baseline && (
             <section aria-labelledby="baseline" className="grid grid-cols-[minmax(0,1fr)] gap-5">
               <div className="grid gap-1">
-                <h2 id="baseline" className="text-3xl">
+                <h2 id="baseline" className="heading">
                   First run, before the fixes
                 </h2>
                 <p className="text-soft">

@@ -153,7 +153,7 @@ export function PotHero({ children }: { children: React.ReactNode }) {
 
   return (
     <section className="overflow-clip bg-[#1b4d37] text-[#fffdf8]">
-      <div className="mx-auto grid max-w-[1240px] items-center gap-6 px-4 pt-8 sm:px-10 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-0">
+      <div className="wrap grid items-center gap-6 pt-8 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-0">
         <div>
           <h1 className="text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.08]">
             <span className="block">Make a wish.</span> Get it cooking.

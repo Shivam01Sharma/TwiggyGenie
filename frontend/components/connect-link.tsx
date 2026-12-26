@@ -31,7 +31,7 @@ const Site = ({ href, children }: { href: string; children: React.ReactNode }) =
 /** Connecting with nothing but the address. The app then opens our approval page. */
 export function ConnectLink({ mcpUrl }: { mcpUrl: string }) {
   return (
-    <section className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+    <section className="card grid grid-cols-[minmax(0,1fr)] gap-4">
       <h2 className="text-2xl">Connect with a link</h2>
       <p>Give your assistant this address. It opens a page here where you allow it to order.</p>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-leaf-soft p-4">
@@ -105,7 +105,7 @@ export function ConnectedApps() {
   }
 
   return (
-    <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
+    <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
       <h2 className="text-2xl">Connected apps</h2>
       <Problem error={error} />
       <div role="status">

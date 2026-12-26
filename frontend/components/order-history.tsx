@@ -6,9 +6,10 @@ import { errorOf } from "@/lib/api";
 import { isFinal } from "@/lib/format";
 import type { ApiError } from "@/lib/types";
 import { Art } from "./art/art";
-import { Bowl, Problem } from "./bits";
+import { Problem } from "./bits";
 import { useGenie } from "./genie-provider";
 import { OrderCard, PastOrder } from "./order-card";
+import { CardSkeletons, EmptyState } from "./page";
 
 const LIMIT = 100; // the most the API returns
 
@@ -43,17 +44,14 @@ export function OrderHistory() {
   const list = Object.values(orders).sort((a, b) => b.placed_at.localeCompare(a.placed_at));
   if (!list.length) {
     return state === "loading" ? (
-      <p className="flex items-center gap-3 text-soft">
-        <Bowl busy className="w-11" /> Loading your orders…
-      </p>
+      <CardSkeletons label="Loading your orders…" />
     ) : (
-      <div className="grid justify-items-start gap-3">
-
-        <p>No orders yet. Your first one will show up here.</p>
+      <EmptyState art="plate" title="No orders yet">
+        <p className="text-soft">Your first one will show up here.</p>
         <Link className="btn btn-main" href="/">
           Ask Genie
         </Link>
-      </div>
+      </EmptyState>
     );
   }
   return (

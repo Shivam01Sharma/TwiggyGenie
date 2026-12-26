@@ -17,7 +17,7 @@ const DIETS: { id: string; name: string; hint: string; marks: VegType[] }[] = [
 
 export function DietField({ initial }: { initial?: string | null }) {
   return (
-    <fieldset className="panel grid gap-3 p-4 sm:p-6">
+    <fieldset className="card grid gap-3">
       <legend className="sr-only">What do you eat?</legend>
       <Art name="healthy" className="-mb-1 w-24" />
       <p aria-hidden="true" className="font-display text-2xl font-semibold">
@@ -75,7 +75,7 @@ export function AllergyField({
   const custom = chosen.filter((a) => !(a in ALLERGENS));
   const addOther = () => reset(all);
   return (
-    <fieldset className="panel grid gap-3 p-4 sm:p-6">
+    <fieldset className="card grid gap-3">
       <legend className="sr-only">Any allergies?</legend>
       <Art name="craving" className="-mb-1 w-24" />
       <p aria-hidden="true" className="font-display text-2xl font-semibold">

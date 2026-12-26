@@ -43,12 +43,12 @@ export function HostRoom({ first }: { first: Group }) {
   );
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <p className="sr-only" aria-live="polite">
         {news}
       </p>
       <header className="grid gap-1">
-        <h1 className="text-4xl">
+        <h1 className="title">
           {open ? "Order together from" : "Group order from"} {group.restaurant.name}
         </h1>
         <p className="text-soft">
@@ -63,7 +63,7 @@ export function HostRoom({ first }: { first: Group }) {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <aside className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:order-2">
           {open && <GroupLinkBox group={group} busy={busy} run={run} onNewLink={reconnect} />}
-          <section className="panel p-4 sm:p-5" aria-labelledby="who-has-what">
+          <section className="card" aria-labelledby="who-has-what">
             <h2 id="who-has-what" className="mb-3 text-2xl">
               Who has what
             </h2>

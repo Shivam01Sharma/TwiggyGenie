@@ -83,7 +83,7 @@ export function Approval({
           </button>
         </p>
       </div>
-      <section className="panel grid gap-5 p-4 sm:p-6">
+      <section className="card grid gap-5">
         <List title="It can" items={CAN} />
         <List title="It cannot" items={CANNOT} />
       </section>

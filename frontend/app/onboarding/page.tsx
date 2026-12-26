@@ -17,7 +17,7 @@ export default async function Onboarding({ searchParams }: PageProps<"/onboardin
       <Logo />
       <div className="grid gap-2">
         <Art name="scooter" className="w-36" />
-        <h1 className="text-4xl">Tell Genie the basics</h1>
+        <h1 className="title">Tell Genie the basics</h1>
         <p className="text-soft">Asked once, used for every order. You can change it any time.</p>
       </div>
       <ProfileForm me={me} firstTime next={next} />

@@ -94,7 +94,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
   };
   return (
     <>
-      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+      <section className="card grid grid-cols-[minmax(0,1fr)] gap-4">
         <h2 className="text-2xl">1. Create a token</h2>
         <form onSubmit={create} className="flex flex-wrap items-end gap-3">
           <label className="grid grow gap-1">
@@ -139,7 +139,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         </div>
       </section>
 
-      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-5 p-4 sm:p-6">
+      <section className="card grid grid-cols-[minmax(0,1fr)] gap-5">
         <h2 className="text-2xl">2. Connect your client</h2>
         <Snippet title="Server address" note="Transport: Streamable HTTP" text={mcpUrl} />
         <Snippet
@@ -158,7 +158,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         />
       </section>
 
-      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
+      <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
         <h2 className="text-2xl">3. Try it</h2>
         <p>
           Ask your client to find a dish and put it in the cart. It must show you a preview and get
@@ -166,7 +166,7 @@ export function TokenManager({ mcpUrl }: { mcpUrl: string }) {
         </p>
       </section>
 
-      <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-4 sm:p-6">
+      <section className="card grid grid-cols-[minmax(0,1fr)] gap-3">
         <h2 className="text-2xl">Who can use your account</h2>
         <p className="text-soft">
           Your tokens and the browsers that are logged in, this one included.

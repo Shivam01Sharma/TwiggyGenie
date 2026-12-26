@@ -18,7 +18,7 @@ export function ProfileSettings({ me }: { me: Me }) {
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-4xl">Your profile</h1>
+          <h1 className="title">Your profile</h1>
           <p className="wrap-anywhere text-soft">
             {me.is_guest
               ? "Guest visit. Logging out ends it, and its orders cannot be opened again."
