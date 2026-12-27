@@ -68,7 +68,7 @@ server need no AI model.
 |---|---|---|
 | <img src="docs/images/passport.png" width="240" alt="Every safety check of one dish on a phone, each stamped Passed or Not set"> | <img src="docs/images/second-bill.png" width="240" alt="Second bill on a phone in dark mode, asking to check ₹2,454 again"> | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
 
-Taken from the production build on a local server on 26 and 27 December 2026. Dishes, prices, bills and order
+Taken from the production build on a local server on 27 December 2026. Dishes, prices, bills and order
 status come from the app. For these pictures the AI model was replaced by a script, so the wording of the
 chat replies and the step times are not those of the real model.
 
