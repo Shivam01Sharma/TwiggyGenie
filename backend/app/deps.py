@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.services.auth import AuthContext, authenticate
+from app.services.auth import AuthContext, authenticate, guest_visit
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -26,3 +26,10 @@ def require_auth(db: Db, token: RawToken) -> AuthContext:
 
 
 Auth = Annotated[AuthContext, Depends(require_auth)]
+
+
+def optional_guest(db: Db, token: RawToken) -> AuthContext | None:
+    return guest_visit(db, token)
+
+
+Guest = Annotated[AuthContext | None, Depends(optional_guest)]

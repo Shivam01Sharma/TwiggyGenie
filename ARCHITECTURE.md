@@ -296,6 +296,7 @@ A rule in a prompt is a request. A model can forget it, misread it, or be talked
 | The same id a second time | CONFIRMATION_INVALID, with the id of the order it already made |
 | An id after the cart, address or rules changed | CART_CHANGED |
 | Another user's id | CONFIRMATION_INVALID, as if it did not exist |
+| Any id, as a guest without an account | LOGIN_REQUIRED, and the id is not used up |
 | The first id for more than ₹2,000, or more than the usual budget | `needs_second_confirmation`, nothing is ordered |
 
 This works for every MCP client. What the server cannot know is whether a person saw the bill. For Genie a second

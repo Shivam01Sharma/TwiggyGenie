@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { nextPage, withApp } from "@/lib/app-request";
+import { nextAfterLogin, nextPage, withApp } from "@/lib/app-request";
 import { errorOf, request, restartAt } from "@/lib/api";
 import { useHydrated } from "@/lib/hydrated";
 import type { ApiError } from "@/lib/types";
@@ -14,11 +14,14 @@ export function AuthForm({
   mode,
   expired,
   app,
+  order,
 }: {
   mode: "login" | "signup";
   expired?: boolean;
   /** The request of an app that waits for this login. */
   app?: string;
+  /** What a guest was about to order. */
+  order?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const ready = useHydrated();
@@ -42,20 +45,29 @@ export function AuthForm({
           ...(name && { name }),
         },
       });
-      const { recovery_code } = await response.json();
+      const { recovery_code, cart_moved } = await response.json();
       if (recovery_code) setCode(recovery_code);
-      else restartAt(nextPage(app));
+      else restartAt(nextAfterLogin(app, order, cart_moved));
     } catch (caught) {
       setError(errorOf(caught));
       setBusy(false);
     }
   }
 
-  if (code) return <SaveCode code={code} title="Your account is ready" next={nextPage(app)} />;
+  if (code) return <SaveCode code={code} title="Your account is ready" next={nextPage(app, order)} />;
   return (
     <form onSubmit={submit} className="grid gap-4">
       <h1 className="text-3xl">{signup ? "Create your account" : "Welcome back"}</h1>
       {app && <p className="text-soft">An app wants to connect. You decide on the next page.</p>}
+      {order && (
+        <p className="rounded-2xl bg-saffron-soft p-3">
+          {signup
+            ? "One step before your order. Everything you picked stays, with your city and food rules."
+            : order === "cart"
+              ? "One step before your order. Your cart comes with you."
+              : "Your group order stays with the guest visit. Create an account to keep it."}
+        </p>
+      )}
       {expired && !error && (
         <p className="text-soft">Your session has ended. Please log in again.</p>
       )}
@@ -113,13 +125,13 @@ export function AuthForm({
         {signup ? "Already have an account? " : "New here? "}
         <Link
           className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4"
-          href={withApp(signup ? "/login" : "/signup", app)}
+          href={withApp(signup ? "/login" : "/signup", app, order)}
         >
           {signup ? "Log in" : "Create an account"}
         </Link>
       </p>
-      {/* An app can only be connected to an account. */}
-      {!app && (
+      {/* An app can only be connected to an account, and only an account can order. */}
+      {!app && !order && (
         <Link className="btn btn-quiet" href="/guest">
           Try without an account
         </Link>

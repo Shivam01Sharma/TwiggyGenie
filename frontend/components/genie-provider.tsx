@@ -32,6 +32,7 @@ import type {
   Reordered,
   Table,
 } from "@/lib/types";
+import { LoginFirst } from "./login-first";
 
 type Genie = {
   chat: ChatState;
@@ -57,6 +58,9 @@ type Genie = {
   /** Words that wait in the message box of the chat. They are never sent by themselves. */
   prepared: string;
   prepare: (text: string) => void;
+  guest: boolean;
+  /** Asks a guest to log in before ordering the "cart", or the group order with this id. */
+  askLogin: (order: string) => void;
 };
 export type AddResult = "added" | "conflict" | ApiError;
 const Context = createContext<Genie | null>(null);
@@ -101,13 +105,22 @@ function OrderWatcher({ id, onChange }: { id: string; onChange: (order: Order) =
   return null;
 }
 
-export function GenieProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
+export function GenieProvider({
+  userId,
+  guest,
+  children,
+}: {
+  userId: string;
+  guest: boolean;
+  children: React.ReactNode;
+}) {
   const [chat, dispatch] = useReducer(chatReducer, EMPTY);
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartBusy, setCartBusy] = useState(false);
   const [cartError, setCartError] = useState<ApiError | null>(null);
   const [orders, setOrders] = useState<Record<string, Order>>({});
   const [prepared, prepare] = useState("");
+  const [toOrder, askLogin] = useState<string | null>(null);
   const known = useRef(new Set<string>()); // order ids seen so far
   const running = useRef<AbortController | null>(null);
   const loaded = useRef(false);
@@ -180,6 +193,9 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
         if (event === "cart") setCart(data as Cart);
         if (event === "order_status") keepOrder(data as Order);
         if (event === "done") finished = true;
+        // A guest can also type the yes. The backend refuses it like the button.
+        if (event === "tool_result" && (data as { error?: ApiError }).error?.code === "LOGIN_REQUIRED")
+          askLogin("cart");
         if (action) dispatch(action);
       };
       try {
@@ -332,6 +348,8 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       invalidatePreview,
       prepared,
       prepare,
+      guest,
+      askLogin,
     }),
     [
       chat,
@@ -352,6 +370,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
       loadOrders,
       invalidatePreview,
       prepared,
+      guest,
     ],
   );
   // Browsers allow about six connections per site, so only the newest orders are followed.
@@ -365,6 +384,7 @@ export function GenieProvider({ userId, children }: { userId: string; children: 
         <OrderWatcher key={id} id={id} onChange={keepOrder} />
       ))}
       {children}
+      <LoginFirst order={toOrder} onClose={() => askLogin(null)} />
     </Context.Provider>
   );
 }

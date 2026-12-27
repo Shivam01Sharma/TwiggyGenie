@@ -149,6 +149,8 @@ class RecoveryCodeOut(BaseModel):
 class AuthOut(BaseModel):
     token: str
     expires_at: datetime
+    # Only after a guest logged in: whether the cart of the visit is now the cart of the account.
+    cart_moved: bool | None = None
 
 
 class AuthWithCodeOut(AuthOut, RecoveryCodeOut):

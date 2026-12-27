@@ -18,7 +18,7 @@ const STAMP_MS = 1500;
 type HandBill = Bill & Pick<FirstPreview, "items"> & { cartVersion: number };
 
 /** The bill of an order by hand. It is for the same cart that Genie uses. */
-export function Checkout() {
+export function Checkout({ cartKept }: { cartKept: boolean }) {
   const { cart, cartError, streaming, placeOrder } = useGenie();
   const router = useRouter();
   const [placed, setPlaced] = useState(false);
@@ -61,6 +61,7 @@ export function Checkout() {
     return (
       <>
         <PageHead title="Your bill" />
+        {cartKept && <CartKept />}
         <EmptyState art="plate" title="Your cart is empty">
           <p className="text-soft">Add a dish, and its bill will be here.</p>
           <Link className="btn btn-main" href="/explore">
@@ -76,6 +77,7 @@ export function Checkout() {
         title="Your bill"
         intro="Nothing is ordered until you confirm. The bill is checked against your diet and allergies again."
       />
+      {cartKept && !placed && <CartKept />}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:gap-14">
         <section
           id={CART_ASIDE}
@@ -129,5 +131,15 @@ export function Checkout() {
         {placed ? "Order placed. Opening the live tracking." : ""}
       </p>
     </>
+  );
+}
+
+/** After a login that could not bring the cart of the guest visit along. */
+function CartKept() {
+  return (
+    <p className="rounded-2xl bg-saffron-soft p-4">
+      The cart from your guest visit was not added: your account already has a cart, or its city or
+      food rules do not fit those dishes.
+    </p>
   );
 }

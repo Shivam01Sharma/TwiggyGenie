@@ -11,7 +11,9 @@ const SAYINGS = [
 ];
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  if (await getMe()) redirect("/");
+  // A guest comes here to log in, because only an account can order.
+  const me = await getMe();
+  if (me && !me.is_guest) redirect("/");
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <aside className="hidden bg-[#1b4d37] text-[#fffdf8] lg:block">

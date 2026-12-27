@@ -89,29 +89,59 @@ def _hash_recovery_code(code: str) -> str:
 
 
 def signup(
-    db: Session, email: str, password: str, name: str | None, client_ip: str
+    db: Session,
+    email: str,
+    password: str,
+    name: str | None,
+    client_ip: str,
+    visit: AuthContext | None = None,
 ) -> tuple[str, ApiToken, str]:
+    """A guest who signs up stays the same user, with the cart, the food rules and favourites."""
+    visitor = (visit.user.id, visit.token.id) if visit else None
+    db.commit()  # gives the connection back during the slow hash
     # Every attempt counts: a refused one costs a slow hash too, and tells if an email is taken.
     if wait := signup_by_ip.hit(client_ip):
         raise too_many("Too many new accounts.", wait)
     code = _new_recovery_code()
-    user = User(
-        email=email,
-        password_hash=_hash_password(password),
-        recovery_hash=_hash_recovery_code(code),
-    )
-    user.profile = Profile(name=name, allergens=[])
-    db.add(user)
+    account = {
+        "email": email,
+        "password_hash": _hash_password(password),
+        "recovery_hash": _hash_recovery_code(code),
+    }
     try:
-        db.flush()
+        user_id = _keep_visit(db, *visitor, account, name) if visitor else None
+        if user_id is None:
+            user = User(**account)
+            user.profile = Profile(name=name, allergens=[])
+            db.add(user)
+            db.flush()
+            user_id = user.id
     except IntegrityError:
         db.rollback()
         raise AppError(
             "EMAIL_TAKEN", "An account with this email already exists.", "Log in instead.", 409
         ) from None
-    result = _add_token(db, user.id, SESSION_LABEL, get_settings().session_token_days)
+    result = _add_token(db, user_id, SESSION_LABEL, get_settings().session_token_days)
     db.commit()
     return *result, code
+
+
+def _keep_visit(
+    db: Session, guest_id: str, token_id: str, account: dict[str, str], name: str | None
+) -> str | None:
+    """Turns the guest into the account and ends the guest's session. None if that is taken."""
+    # The email is checked again here, so that of two signups only one gets the visit.
+    kept = db.execute(
+        update(User)
+        .where(User.id == guest_id, User.email.is_(None), User.is_eval.is_(False))
+        .values(**account)
+    )
+    if kept.rowcount != 1:
+        return None
+    if name:
+        db.execute(update(Profile).where(Profile.user_id == guest_id).values(name=name))
+    db.execute(update(ApiToken).where(ApiToken.id == token_id).values(revoked_at=utcnow()))
+    return guest_id
 
 
 def too_many(message: str, wait: int, otherwise: str = "") -> AppError:
@@ -235,6 +265,15 @@ def authenticate(db: Session, raw_token: str | None) -> AuthContext:
         if row:
             return AuthContext(user=row.User, token=row.ApiToken)
     raise unauthorized()
+
+
+def guest_visit(db: Session, raw_token: str | None) -> AuthContext | None:
+    """The guest who is about to log in or sign up. Any other token does not matter there."""
+    try:
+        auth = authenticate(db, raw_token)
+    except AppError:
+        return None
+    return auth if auth.user.is_guest else None
 
 
 def create_api_token(

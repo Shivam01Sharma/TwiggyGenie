@@ -35,10 +35,17 @@ export function ProfileMenu({ name, account }: { name: string | null; account: s
         <p className="border-b border-line px-3 pt-1 pb-2.5 leading-snug wrap-anywhere">
           {name && <span className="block font-semibold">{name}</span>}
           <span className="block text-base text-soft">
-            {account ?? "Guest visit. Logging out ends it, and its orders cannot be opened again."}
+            {account ?? "Guest visit. Log in to order: your cart comes with you."}
           </span>
         </p>
         <ul className="pt-1.5">
+          {!account && (
+            <li>
+              <Link className={ROW} href="/login" onClick={close}>
+                <Icon name="lock" /> Log in or sign up
+              </Link>
+            </li>
+          )}
           <li>
             <Link className={ROW} href="/profile" onClick={close}>
               <Icon name="person" /> Profile

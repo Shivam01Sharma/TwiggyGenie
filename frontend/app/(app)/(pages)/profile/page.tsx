@@ -16,7 +16,7 @@ export default async function ProfilePage() {
         intro={
           <span className="wrap-anywhere">
             {me.is_guest
-              ? "Guest visit. Logging out ends it, and its orders cannot be opened again."
+              ? "Guest visit. Log in to order: your cart comes with you."
               : me.email}
           </span>
         }

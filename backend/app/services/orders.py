@@ -18,7 +18,17 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import utcnow
 from app.errors import AppError
-from app.models import Cart, Confirmation, Dish, Order, OrderEvent, OrderItem, Profile, Restaurant
+from app.models import (
+    Cart,
+    Confirmation,
+    Dish,
+    Order,
+    OrderEvent,
+    OrderItem,
+    Profile,
+    Restaurant,
+    User,
+)
 from app.schemas_commerce import (
     AddressOut,
     OrderEventOut,
@@ -217,9 +227,21 @@ def place_order(db: Session, user_id: str, confirmation_id: str) -> PlaceOut:
         return _place(db, user_id, confirmation_id.strip())
 
 
+def _needs_account(db: Session, user_id: str) -> None:
+    """Every order passes here: by hand, in the chat, over MCP and for a group."""
+    if db.get_one(User, user_id).is_guest:
+        raise AppError(
+            "LOGIN_REQUIRED",
+            "Nothing was ordered. A guest can fill a cart, but ordering needs an account.",
+            "Ask the user to log in or create an account in the web app. The cart is kept.",
+            403,
+        )
+
+
 @contextmanager
 def order_transaction(db: Session, user_id: str, confirmation_id: str) -> Iterator[None]:
     """Nothing stays half done. Whoever loses a race with the same id learns about the order."""
+    _needs_account(db, user_id)
     try:
         yield
     except (IntegrityError, AppError) as exc:  # orders.confirmation_id is UNIQUE, as a last line

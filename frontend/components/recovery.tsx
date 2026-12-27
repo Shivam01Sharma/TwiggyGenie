@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { call, errorOf, request, restartAt } from "@/lib/api";
 import { useHydrated } from "@/lib/hydrated";
-import type { nextPage } from "@/lib/app-request";
+import type { Next } from "@/lib/app-request";
 import type { ApiError } from "@/lib/types";
 import { Problem } from "./bits";
 import { Copy } from "./token-manager";
@@ -34,7 +34,7 @@ export function SaveCode({
 }: {
   code: string;
   title: string;
-  next?: ReturnType<typeof nextPage>;
+  next?: Next;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);

@@ -40,8 +40,8 @@ export function GuestForm() {
       <div className="grid gap-2">
         <h1 className="text-3xl">Try without an account</h1>
         <p className="text-soft">
-          No email needed. A guest visit ends when you log out, and its orders cannot be opened
-          again.
+          No email needed to look around, ask Genie and fill a cart. You log in when you order, and
+          your cart comes with you.
         </p>
       </div>
       <CityField
@@ -64,7 +64,7 @@ export function GuestForm() {
         )}
       </div>
       <p className="text-soft">
-        Want to keep your orders?{" "}
+        Ready to order?{" "}
         <Link className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4" href="/signup">
           Create an account
         </Link>

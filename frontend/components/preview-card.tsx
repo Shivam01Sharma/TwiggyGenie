@@ -41,7 +41,7 @@ export function PreviewCard({
   fresh: boolean;
   onEdit: () => void;
 }) {
-  const { chat, cartBusy, send } = useGenie();
+  const { chat, cartBusy, send, guest, askLogin } = useGenie();
   const left = useSecondsLeft(latest ? preview.expires_at : undefined);
   const [before] = useState(outcome);
   const second = preview.stage === 2;
@@ -96,7 +96,7 @@ export function PreviewCard({
                   <button
                     className={`btn grow-[3] ${second ? "bg-[#2a1b02] text-white hover:opacity-90" : "btn-saffron"}`}
                     disabled={cartBusy}
-                    onClick={() => send(CONFIRM)}
+                    onClick={() => (guest ? askLogin("cart") : send(CONFIRM))}
                   >
                     {second
                       ? `Yes, order for ${rupees(preview.total)}`

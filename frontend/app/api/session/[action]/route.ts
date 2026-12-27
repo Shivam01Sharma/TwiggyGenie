@@ -32,9 +32,15 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[ac
     return Response.json({ code: "NOT_FOUND", message: "Not found." }, { status: 404 });
   }
 
+  // A guest who logs in or signs up takes the cart along, so the backend has to know the visit.
+  const visit = ["login", "signup"].includes(action) && jar.get(SESSION_COOKIE)?.value;
   const upstream = await fetch(`${BACKEND_URL}/api/auth/${action}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...visitorHeaders(request) },
+    headers: {
+      "Content-Type": "application/json",
+      ...visitorHeaders(request),
+      ...(visit && { Authorization: `Bearer ${visit}` }),
+    },
     body: await request.text(),
     cache: "no-store",
   }).catch(() => null);
@@ -49,5 +55,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[ac
     path: "/",
     expires: new Date(body.expires_at),
   });
-  return Response.json({ ok: true, recovery_code: body.recovery_code });
+  return Response.json({
+    ok: true,
+    recovery_code: body.recovery_code,
+    cart_moved: body.cart_moved,
+  });
 }

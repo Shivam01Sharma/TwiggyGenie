@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 
 from app.client_ip import client_ip
-from app.deps import Auth, Db
+from app.deps import Auth, Db, Guest
 from app.schemas import (
     AuthOut,
     AuthWithCodeOut,
@@ -21,6 +21,7 @@ from app.schemas import (
     TokenInfo,
 )
 from app.services import auth as auth_service
+from app.services.guest import bring_cart
 from app.services.normalise import unverified_allergens
 from app.services.profile import update_profile
 
@@ -40,9 +41,9 @@ def _me(auth: Auth) -> MeOut:
 
 
 @router.post("/auth/signup", status_code=201)
-def signup(body: SignupIn, request: Request, db: Db) -> AuthWithCodeOut:
+def signup(body: SignupIn, request: Request, db: Db, visit: Guest) -> AuthWithCodeOut:
     raw, token, code = auth_service.signup(
-        db, body.email, body.password, body.name, client_ip(request)
+        db, body.email, body.password, body.name, client_ip(request), visit
     )
     return AuthWithCodeOut(token=raw, expires_at=token.expires_at, recovery_code=code)
 
@@ -55,9 +56,14 @@ def guest(body: GuestIn, request: Request, db: Db) -> AuthOut:
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, request: Request, db: Db) -> AuthOut:
+def login(body: LoginIn, request: Request, db: Db, visit: Guest) -> AuthOut:
+    guest_id, session_id = (visit.user.id, visit.token.id) if visit else (None, None)
     raw, token = auth_service.login(db, body.email, body.password, client_ip(request))
-    return AuthOut(token=raw, expires_at=token.expires_at)
+    answer = AuthOut(token=raw, expires_at=token.expires_at)
+    if guest_id:
+        answer.cart_moved = bring_cart(db, guest_id, token.user_id)
+        auth_service.revoke_token(db, guest_id, session_id)
+    return answer
 
 
 @router.post("/auth/reset")

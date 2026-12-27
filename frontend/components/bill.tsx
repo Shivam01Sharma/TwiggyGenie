@@ -5,6 +5,7 @@ import { errorOf, pageError } from "@/lib/api";
 import { rupees, withCommas } from "@/lib/format";
 import type { ApiError, FirstPreview, Order, Placed } from "@/lib/types";
 import { Problem } from "./bits";
+import { useGenie } from "./genie-provider";
 
 /** A bill of the server. Its confirmation id stands for exactly these dishes, prices and address. */
 export type Bill = Omit<FirstPreview, "stage" | "items"> & { confirmation_id: string };
@@ -83,6 +84,7 @@ export function BillPaper({
   label,
   changed,
   only,
+  order = "cart",
   placed = false,
   empty = false,
   back,
@@ -95,12 +97,15 @@ export function BillPaper({
   changed: string | null;
   /** Until when the bill counts, besides its time. */
   only: string;
+  /** What is ordered: the cart, or the id of a group order. */
+  order?: string;
   placed?: boolean;
   empty?: boolean;
   back: string;
   onBack: () => void;
   children: (second: boolean) => React.ReactNode;
 }) {
+  const { guest, askLogin } = useGenie();
   if (!bill) return null;
   const second = (asked?.second ?? false) && !placed;
   const open = asked !== null && !changed && left > 0;
@@ -134,7 +139,7 @@ export function BillPaper({
                   <button
                     className={`btn grow-[3] ${second ? "bg-[#2a1b02] text-white hover:opacity-90" : "btn-saffron"}`}
                     disabled={busy}
-                    onClick={confirm}
+                    onClick={guest ? () => askLogin(order) : confirm}
                   >
                     {second
                       ? `Yes, order for ${rupees(bill.total)}`

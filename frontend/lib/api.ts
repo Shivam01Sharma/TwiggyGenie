@@ -1,4 +1,4 @@
-import type { nextPage } from "./app-request";
+import type { Next } from "./app-request";
 import { inWords } from "./format";
 import type { ApiError } from "./types";
 
@@ -27,6 +27,7 @@ const ADVICE: Record<string, string> = {
   RESTAURANT_CLOSED: "Nothing can be ordered until it opens again.",
   OVER_MAX_TOTAL: "Take something out, or tell Genie a new limit.",
   CART_EMPTY: "Add a dish first.",
+  LOGIN_REQUIRED: "Log in or create an account. Your cart is kept.",
   CART_CHANGED: "Look at the new bill first.",
   CONFIRMATION_INVALID: "Look at the new bill first.",
   CONFIRMATION_EXPIRED: "Look at the new bill first.",
@@ -89,7 +90,7 @@ export async function* readEvents(
 
 /** A full page load on purpose: nothing of the previous session may stay in memory. */
 export function restartAt(
-  path: ReturnType<typeof nextPage> | "/login" | "/login?expired=1",
+  path: Next | "/login" | "/login?expired=1",
 ) {
   window.location.assign(path);
 }

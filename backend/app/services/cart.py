@@ -196,12 +196,17 @@ def remove_item(db: Session, user_id: str, dish_id: str) -> CartOut:
 
 
 def refill(
-    db: Session, user_id: str, restaurant: Restaurant, lines: list[tuple[Dish, int]], replace: bool
+    db: Session,
+    user_id: str,
+    restaurant: Restaurant,
+    lines: list[tuple[Dish, int]],
+    replace: bool,
+    limits: CartAddIn | None = None,
 ) -> CartOut:
     """Fill the cart with dishes of one restaurant in one step: all of them or none.
 
     A cart that holds something is only emptied when `replace` is set. Allergies told for this
-    cart stay, as everywhere, and every dish is checked against them.
+    cart stay, as everywhere, and every dish is checked against them. `limits` brings more.
     """
     cart = _get_or_create(db, user_id)
     _lock_and_bump(db, cart)
@@ -213,6 +218,8 @@ def refill(
                 "Ask the user, then retry with replace_cart=true to empty it first.",
                 409,
             )
+        if limits:
+            _apply_limits(cart, limits)
         profile = get_profile(db, user_id)
         enforce(restaurant, [dish for dish, _ in lines], effective_rules(profile, cart))
         check_delivery_area(profile, restaurant)

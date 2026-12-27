@@ -33,6 +33,7 @@ export function GroupBill({ group, onPlaced }: { group: Group; onPlaced: () => v
     <BillPaper
       state={state}
       label="Group bill"
+      order={group.id}
       changed={
         group.version > bill.version
           ? "The group changed after this bill. Nothing was ordered."

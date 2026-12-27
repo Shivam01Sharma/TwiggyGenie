@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Signed out: "/" is the landing page, and the other pages ask for a login (requireReady).
   if (!me || needsSetup(me)) return children;
   return (
-    <GenieProvider key={me.id} userId={me.id}>
+    <GenieProvider key={me.id} userId={me.id} guest={me.is_guest}>
       <HeartsProvider>
         <ReorderProvider>
           <PassportProvider>

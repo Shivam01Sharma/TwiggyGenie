@@ -29,7 +29,7 @@ Every number comes from a run on 26 or 27 December 2026. Commands run in `backen
 
 | What | Result | Run it yourself |
 |---|---|---|
-| Automated tests | **1,383 automated tests pass** | `uv run python -m pytest -q` |
+| Automated tests | **1,392 automated tests pass** | `uv run python -m pytest -q` |
 | Every dish against every diet and allergy | **990,000 checks: 0 unsafe dishes accepted, 0 safe dishes refused** ([how](#every-dish-against-every-diet-and-allergy)) | `uv run python -m pytest -q -s tests/test_full_sweep.py` |
 | MCP scenarios on the live server | **13 of 13** | `uv run python -m scripts.mcp_smoke https://twiggy-genie-sg-uyxx.onrender.com` |
 | Ordering tasks on the live server | **15 of 15** | `uv run python -m scripts.ordering_tasks https://twiggy-genie-sg-uyxx.onrender.com` |
@@ -44,7 +44,7 @@ Each requirement with its own proof: [Requirements and proof](#requirements-and-
 
 1. Open the [guest page](https://twiggy-genie-nu-ivory.vercel.app/guest). Choose **Bengaluru** and **Vegetarian**, tick **Peanut**, press **Start as a guest**.
 2. Open **Genie** and press **Something spicy under ₹300**. Genie searches, fills the cart and prints a bill. Nothing is ordered yet.
-3. Press **Confirm** on the bill. The order moves to delivered in three minutes while you watch.
+3. Press **Confirm** on the bill. Guests are asked to log in first: press **Create an account** (no email is sent, so any address works), save the code, and the same cart and rules are there. Press **Confirm** again. The order moves to delivered in three minutes while you watch.
 4. Open [Try to break it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) and press **Run all 7 attacks**. You see what was sent and the server's own answers.
 
 The AI model runs on a free plan. If Genie says that the AI service is busy, wait a minute. Step 4 and the MCP
@@ -190,7 +190,7 @@ The status is worked out from the time of the order, so a restart loses nothing.
 |---|---|---|
 | **Live tracking** | A street scene and five steps that move by themselves. Several orders: the newest has the scene, the others one line each | `test_order_events_stream` |
 | **Bell, favourites, order again** | Built from your own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes | `test_notifications.py`, `test_favourites.py`, `test_reorder.py`, `test_home.py` |
-| **Guest visit** | City, diet and allergies are enough. No email | `test_guest.py` |
+| **Guest visit** | City, diet and allergies are enough to look around, ask Genie and fill a cart. Ordering asks for a login, and the cart comes along | `test_guest.py` |
 | **City choice** | A short list of popular cities. Six have kitchens in the dataset; for any other it says so and offers those six | `components/city-field.tsx` |
 | **Forgotten password** | Signup shows a one-time recovery code, and `/reset` takes it. No email is sent | `test_reset.py` |
 | **Connected apps** | The Profile page makes tokens, shows who can use the account and revokes them | `test_auth.py`, `test_oauth.py` |
