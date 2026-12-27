@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { inWords, isFinal, rupees } from "@/lib/format";
 import type { OrderAgain } from "@/lib/types";
@@ -13,7 +14,7 @@ import { ReorderButton } from "./reorder";
  * A wish goes straight to Genie, like the examples in the chat. While a bill waits for its yes the
  * words only wait in the message box, so that nothing said here can answer that bill.
  */
-export function AskGenie({ greeting }: { greeting: string }) {
+export function AskGenie({ greeting, askName }: { greeting: string; askName: boolean }) {
   const router = useRouter();
   const { chat, streaming, prepare, send } = useGenie();
   const last = chat.messages.at(-1);
@@ -26,7 +27,18 @@ export function AskGenie({ greeting }: { greeting: string }) {
   return (
     <section className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
       <div className="grid gap-4">
-        <h1 className="title wrap-anywhere">{greeting}</h1>
+        <div>
+          <h1 className="title wrap-anywhere">{greeting}</h1>
+          {/* Accounts from before the name was asked for at the signup. */}
+          {askName && (
+            <Link
+              className="inline-block py-2.5 font-semibold text-leaf underline underline-offset-4"
+              href="/profile"
+            >
+              Add your name
+            </Link>
+          )}
+        </div>
         <form
           className="grid max-w-2xl gap-1.5"
           onSubmit={(e) => {

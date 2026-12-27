@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isFinal } from "@/lib/format";
+import { firstName, isFinal } from "@/lib/format";
 import { calm } from "@/lib/motion";
 import { useCanListen, useCanSpeak, useDictation, useSpeaker } from "@/lib/speech";
 import type { ChatMessage, FirstPreview } from "@/lib/types";
@@ -190,7 +190,7 @@ export function Chat({ name }: { name: string | null }) {
               <div className="grid gap-2">
                 <Art name="stove" className="w-32" />
                 <h2 className="text-4xl sm:text-5xl">
-                  {name ? `${name}, what are you hungry for?` : "What are you hungry for?"}
+                  {firstName(name) ? `${firstName(name)}, what are you hungry for?` : "What are you hungry for?"}
                 </h2>
                 <p className="text-soft">
                   Name a dish, a mood, a budget or a time. English and Hinglish both work.

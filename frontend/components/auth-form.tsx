@@ -73,10 +73,16 @@ export function AuthForm({
       )}
       {signup && (
         <label className="grid gap-1">
-          <span className="font-semibold">
-            Name <span className="font-normal text-soft">(optional)</span>
-          </span>
-          <input className="field" name="name" autoComplete="name" maxLength={100} />
+          <span className="font-semibold">Name</span>
+          <input
+            className="field"
+            name="name"
+            autoComplete="name"
+            maxLength={100}
+            pattern=".*\S.*"
+            title="Your name"
+            required
+          />
         </label>
       )}
       <label className="grid gap-1">

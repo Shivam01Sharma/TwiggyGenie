@@ -189,3 +189,9 @@ export function toolSummary(name: string, result: unknown): string {
       return "Done";
   }
 }
+
+/** The name to greet somebody with: "Asha Rao" is Asha, but "A. Rao" stays whole. */
+export function firstName(name: string | null): string | null {
+  const [first] = name?.trim().split(/\s+/) ?? [];
+  return first ? (first.endsWith(".") ? name!.trim() : first) : null;
+}

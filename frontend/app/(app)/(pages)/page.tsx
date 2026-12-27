@@ -12,7 +12,7 @@ import { Section } from "@/components/section";
 import { StickyCart } from "@/components/sticky-cart";
 import { WeatherCredit } from "@/components/suggestions";
 import { TasteStory } from "@/components/taste";
-import { below } from "@/lib/format";
+import { below, firstName } from "@/lib/format";
 import { MEALS, WEATHER } from "@/lib/moment";
 import { getMe, getMine, requireReady } from "@/lib/server";
 import type { DealDish, HomeData, OrderAgain, Taste } from "@/lib/types";
@@ -42,10 +42,13 @@ function greeting(name: string | null) {
 
 export default async function Home() {
   if (!(await getMe())) return <Landing />;
-  const { profile } = await requireReady();
+  const { profile, email } = await requireReady();
   return (
     <main className="wrap page gap-10!">
-      <AskGenie greeting={greeting(profile.name)} />
+      <AskGenie
+        greeting={greeting(firstName(profile.name))}
+        askName={email !== null && !profile.name}
+      />
       <UnderWay />
       <Lamp usualBudget={profile.default_budget} />
       <Suspense fallback={<CardSkeletons label="Looking for ideas…" />}>
