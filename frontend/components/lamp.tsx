@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { call, errorOf, pageError } from "@/lib/api";
 import { dishArt } from "@/lib/art";
 import { allergenName, rupees, withCommas } from "@/lib/format";
 import { foundDish } from "@/lib/found";
-import { calm, skipMotion } from "@/lib/motion";
+import { calm, flyToGenie, hopGenie, skipMotion } from "@/lib/motion";
 import type { ApiError, Wish } from "@/lib/types";
 import { Art, DishArt } from "./art/art";
+import { useAskGenie } from "./ask-about";
 import { Problem, Spice, VegMark } from "./bits";
 import { useGenie } from "./genie-provider";
+import { Icon } from "./icons";
 import { PassportButton } from "./passport";
 import { RangeField } from "./range-field";
 import { AddOrStep } from "./stepper";
@@ -40,8 +43,10 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
     if (!smoke) return;
     const still = calm();
     const timer = setTimeout(
-      () =>
-        granted.current?.scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" }),
+      () => {
+        granted.current?.scrollIntoView({ block: "nearest", behavior: still ? "instant" : "smooth" });
+        hopGenie();
+      },
       still ? 0 : 700, // the smoke first
     );
     return () => clearTimeout(timer);
@@ -241,10 +246,28 @@ function GrantedButtons({
 }) {
   const { cart, cartBusy, streaming, setQuantity } = useGenie();
   const adder = useAdd();
+  const router = useRouter();
+  const askGenie = useAskGenie();
+  const [leaving, setLeaving] = useState(false);
   const quantity = cart?.items.find((i) => i.dish_id === dish.id)?.quantity ?? 0;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="btn btn-saffron lively max-sm:w-full"
+          disabled={leaving}
+          onClick={async () => {
+            setLeaving(true);
+            // Genie starts at once: the flight is not a wait.
+            askGenie(`Order one ${dish.name} from ${dish.restaurant.name}`);
+            await flyToGenie(document.querySelector<SVGElement>("[data-wish-picture] svg"));
+            router.push("/genie");
+          }}
+        >
+          <Icon name="genie" />
+          Order with Genie
+        </button>
         <AddOrStep
           key={dish.id}
           name={`${dish.name} from ${dish.restaurant.name}`}

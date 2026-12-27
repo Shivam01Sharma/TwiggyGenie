@@ -213,7 +213,7 @@
   }
   /* Above the phone menu and its raised Genie button. */
   .cart-dock {
-    bottom: calc(5.6rem + env(safe-area-inset-bottom));
+    bottom: calc(6rem + env(safe-area-inset-bottom));
     box-shadow: 0 6px 24px rgb(10 18 13 / 0.18);
   }
   @media (width >= 48rem) {

@@ -4,6 +4,17 @@ import { useRouter } from "next/navigation";
 import { useGenie } from "./genie-provider";
 import { Icon } from "./icons";
 
+/**
+ * Says words to Genie at once. While a bill waits for its yes, or Genie is answering, they only
+ * wait in the message box, so that nothing said here can answer that bill.
+ */
+export function useAskGenie(): (text: string) => void {
+  const { chat, streaming, prepare, send } = useGenie();
+  const last = chat.messages.at(-1);
+  const billWaits = last?.role === "genie" && last.preview != null;
+  return (text) => (streaming || billWaits ? prepare(text.trim()) : send(text.trim()));
+}
+
 /** Opens the chat with these words in the message box. They are not sent. */
 export function AskWith({
   text,

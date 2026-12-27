@@ -5,23 +5,18 @@ import { useRouter } from "next/navigation";
 import { inWords, isFinal, rupees } from "@/lib/format";
 import type { OrderAgain } from "@/lib/types";
 import { Art } from "./art/art";
+import { useAskGenie } from "./ask-about";
 import { STARTERS } from "./chat";
 import { useGenie } from "./genie-provider";
 import { LiveOrders } from "./order-card";
 import { ReorderButton } from "./reorder";
 
-/**
- * A wish goes straight to Genie, like the examples in the chat. While a bill waits for its yes the
- * words only wait in the message box, so that nothing said here can answer that bill.
- */
+/** A wish goes straight to Genie, like the examples in the chat. */
 export function AskGenie({ greeting, askName }: { greeting: string; askName: boolean }) {
   const router = useRouter();
-  const { chat, streaming, prepare, send } = useGenie();
-  const last = chat.messages.at(-1);
-  const billWaits = last?.role === "genie" && last.preview != null;
+  const ask = useAskGenie();
   const open = (text: string) => {
-    if (streaming || billWaits) prepare(text.trim());
-    else send(text.trim());
+    ask(text);
     router.push("/genie");
   };
   return (

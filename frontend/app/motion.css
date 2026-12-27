@@ -68,6 +68,84 @@
   }
 }
 
+/* --- The Genie tab: a turning ring of light around gold, and steam that never stops --- */
+.genie-tab {
+  isolation: isolate;
+}
+.genie-light {
+  position: absolute;
+  z-index: -1;
+  inset: -3px;
+  overflow: hidden;
+  border-radius: calc(0.75rem + 3px);
+  background: var(--saffron-soft);
+}
+.rounded-full > .genie-light {
+  border-radius: 50%;
+}
+.genie-light > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 12rem);
+  aspect-ratio: 1;
+  background: conic-gradient(transparent 20%, #d9531e 42%, #fff0c2 50%, transparent 52% 70%, #1b8a3a 92%, #fff0c2, transparent);
+  translate: -50% -50%;
+  animation: i-spin 4.5s linear infinite;
+}
+.genie-light::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 20%, #ffd58a, var(--saffron) 70%);
+}
+/* Genie's page is open. */
+[aria-current] .genie-light {
+  box-shadow: 0 0 0 3px var(--leaf);
+}
+.genie-tab .i-steam {
+  animation: i-steam 2.4s ease-out infinite;
+}
+.genie-tab .i-steam + .i-steam {
+  animation-delay: 1.2s;
+}
+.genie-flight {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.genie-flight > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* Pulled back by half their size, so that a place on the way is their middle. */
+.genie-dish {
+  width: 136px;
+  margin: -64px 0 0 -68px;
+}
+.genie-smoke {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: var(--saffron);
+  opacity: 0.55;
+}
+.genie-spark {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #f0a12b;
+}
+.genie-spark:nth-child(odd) {
+  background: #d9531e;
+}
+
 /* --- Genie's bowl --- */
 .bowl-steam {
   fill: none;

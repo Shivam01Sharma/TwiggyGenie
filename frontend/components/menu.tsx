@@ -37,6 +37,15 @@ function Marker({ at }: { at: number }) {
   );
 }
 
+/** Genie is what this app is about, so its tab is the one that shines. */
+function GenieLight() {
+  return (
+    <span aria-hidden="true" className="genie-light">
+      <span />
+    </span>
+  );
+}
+
 /** The menu in the header, from a tablet up. The icon stands above the word until there is room. */
 export function TopMenu() {
   const open = useOpen(WIDE);
@@ -45,12 +54,18 @@ export function TopMenu() {
       <Marker at={open} />
       <ul className="grid auto-cols-fr grid-flow-col">
         {WIDE.map(({ href, label, icon }, i) => (
-          <li key={href}>
+          <li key={href} className={href === GENIE.href ? "relative p-0.5" : undefined}>
             <Link
               href={href}
               aria-current={i === open ? "page" : undefined}
-              className="lively relative flex min-h-12 flex-col items-center justify-center rounded-xl px-2 text-base leading-tight font-semibold hover:text-leaf aria-[current]:text-leaf lg:flex-row lg:gap-2 lg:px-3"
+              data-genie={href === GENIE.href ? "" : undefined}
+              className={`lively relative flex flex-col items-center justify-center rounded-xl px-2 text-base leading-tight font-semibold lg:flex-row lg:gap-2 lg:px-3 ${
+                href === GENIE.href
+                  ? "genie-tab min-h-11 text-on-saffron"
+                  : "min-h-12 hover:text-leaf aria-[current]:text-leaf"
+              }`}
             >
+              {href === GENIE.href && <GenieLight />}
               <Icon name={icon} />
               {label}
             </Link>
@@ -83,8 +98,12 @@ export function BottomMenu() {
                 className="lively relative flex min-h-15 flex-col items-center justify-end gap-0.5 rounded-xl pb-1.5 text-sm leading-tight font-semibold aria-[current]:text-leaf"
               >
                 {item === GENIE ? (
-                  <span className="absolute -top-4 grid size-13 place-items-center rounded-full border-4 border-card bg-saffron text-on-saffron">
-                    <Icon name={item.icon} className="size-7" />
+                  <span
+                    data-genie
+                    className="genie-tab absolute -top-7 grid size-14 place-items-center rounded-full text-on-saffron"
+                  >
+                    <GenieLight />
+                    <Icon name={item.icon} className="size-8" />
                   </span>
                 ) : (
                   <Icon name={item.icon} />
