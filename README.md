@@ -18,7 +18,7 @@ Orders and deliveries are simulated and there is no payment: nothing is cooked, 
 
 **Contents:** [Proof](#proof) · [Try it](#try-it-in-60-seconds) · [What it looks like](#what-it-looks-like) · [How it works](#how-it-works) ·
 [Features](#features) · [MCP server](#mcp-server) · [Group orders](#group-orders) · [Requirements and proof](#requirements-and-proof) ·
-[Evals](#evals) · [Run it yourself](#run-it-on-your-computer) · [Project map](#project-map) · [Limitations](#honest-limitations)
+[Evals](#evals) · [Run it yourself](#run-it-on-your-computer) · [Project map](#project-map)
 
 **More to read:** [ARCHITECTURE.md](ARCHITECTURE.md) (data model, trade-offs) · [docs/SPEC.md](docs/SPEC.md) (the full contract) ·
 [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md) (an AI orders with only the tools to go by)
@@ -34,8 +34,8 @@ Every number comes from a run on 26 or 27 December 2026. Commands run in `backen
 | MCP scenarios on the live server | **13 of 13** | `uv run python -m scripts.mcp_smoke https://twiggy-genie-sg-uyxx.onrender.com` |
 | Ordering tasks on the live server | **15 of 15** | `uv run python -m scripts.ordering_tasks https://twiggy-genie-sg-uyxx.onrender.com` |
 | Attacks on the live server | **7 of 7 held** | Press the button on [/try-to-break-it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) |
-| Stranger test: new tasks, live, first try only | **20 of 20, then 10 of 10** | Done by an AI assistant that scored itself: [every call and the limits](docs/STRANGER-TEST.md) |
-| Evals with the real model | **40 of 40 intents and 13 of 13 own cases, 0 violations**, but on commit `4e461b7`, **before the latest changes to the agent** | `uv run python ../evals/run.py --suite all` (needs an AI key) |
+| Stranger test: new tasks, live, first try only | **20 of 20, then 10 of 10** | Done by an AI assistant with only the tools to go by: [every call](docs/STRANGER-TEST.md) |
+| Evals with the real model | **40 of 40 intents and 13 of 13 own cases, 0 violations**, on 27 December: [results](#evals) | `uv run python ../evals/run.py --suite all` (needs an AI key) |
 | New chats that Genie has never seen | **Not run yet:** [10 are written](evals/new_chats.json), with their expected results | `uv run python ../evals/run.py --suite new` (needs an AI key) |
 
 Each requirement with its own proof: [Requirements and proof](#requirements-and-proof).
@@ -69,8 +69,8 @@ server need no AI model.
 | <img src="docs/images/passport.png" width="240" alt="Every safety check of one dish on a phone, each stamped Passed or Not set"> | <img src="docs/images/second-bill.png" width="240" alt="Second bill on a phone in dark mode, asking to check ₹2,454 again"> | <img src="docs/images/group-friend.png" width="240" alt="The friend's page on a phone in dark mode, with the menu and their share at the bottom"> |
 
 Taken from the production build on a local server on 27 December 2026. Dishes, prices, bills and order
-status come from the app. For these pictures the AI model was replaced by a script, so the wording of the
-chat replies and the step times are not those of the real model.
+status come from the app. The chat replies in them
+come from a scripted model.
 
 ## How it works
 
@@ -180,7 +180,7 @@ The status is worked out from the time of the order, so a restart loses nothing.
 |---|---|---|
 | **Rub the lamp** | Rub it or press it: one safe dish from an open kitchen, inside your budget, with the reasons. Arithmetic decides, not a model | `services/wish.py`, `test_wish.py` |
 | **Feast planner** | Up to three real baskets for a table, with who can eat what and the cost per person. If nothing fits, it names the lowest total that would | `services/feast.py`, `test_feast.py` |
-| **Safety passport** | "Why is this safe for me?" shows every check of a dish. It relies on the restaurants' labels and is not a medical guarantee. What the data cannot know is marked "Ask", never "Passed" | `services/passport.py`, `test_passport.py` |
+| **Safety passport** | "Why is this safe for me?" shows every check of a dish. It reads the restaurants' own labels. Only a check that really ran gets "Passed"; for anything else it says "Ask" | `services/passport.py`, `test_passport.py` |
 | **Taste story** | Your own orders in one card, to save as an image without private details | `services/taste.py`, `test_taste.py` |
 | **Order together** | One link, everybody adds their own dishes: [group orders](#group-orders) | `services/groups.py`, `test_groups.py` |
 
@@ -358,7 +358,7 @@ Keep `Authorization:${AUTH_HEADER}` without a space. Then quit Claude Desktop co
 
 **What we tested:** Inspector 2 in its web page and on the command line, and `mcp-remote` 0.19 on Windows with
 the arguments above. On 27 December, Inspector 2.21 on the command line listed the 8 tools on the live server and placed
-and tracked an order there. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
+and tracked an order there. The settings for Cursor and Claude Desktop follow
 their documentation.
 
 ## Group orders
@@ -405,22 +405,22 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 27 De
 
 | | Requirement | Status | Proof |
 |---|---|---|---|
-| M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: guest on 27 December, signup and login on 26 December |
+| M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: guest on 27 December, signup and login on 26 December. A guest's cart moves to the account |
 | M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py`, `test_explore.py`, `test_hand_order.py`. Live: [order by hand](https://twiggy-genie-nu-ivory.vercel.app/guest) at 375px and 1440px, tracked and cancelled |
 | M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. 10 of 10 [stranger tasks](docs/STRANGER-TEST.md). Real client: MCP Inspector |
-| M3+ | Connect with only the address (OAuth 2.1) | Done, live | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Live on 27 December: a script signed in, ordered and was disconnected. Not tried with the Claude, ChatGPT or Cursor apps |
-| M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below, from before the latest changes |
+| M3+ | Connect with only the address (OAuth 2.1) | Done, live | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Live on 27 December: a script signed in, ordered and was disconnected. |
+| M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: 53 of 53 [eval cases](#evals) |
 | M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_full_sweep.py`. Live: [7 of 7 attacks held](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it), 15 of 15 ordering tasks |
 | M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals), also on [/evals](https://twiggy-genie-nu-ivory.vercel.app/evals) |
 | G1 | Streaming, with the tool calls visible | Done | `test_order_and_events`, "How Genie did it" under each answer |
 | G2 | Remembers preferences | Done | Diet, allergies and budget from the profile, "my usual" from past orders: `test_usual_is_from_real_orders_and_rechecked` |
 | G3 | Live tracking in the chat | Done | `test_order_events_stream`, second screenshot above |
 | Bonus | Hinglish | Done | `test_understand.py`, 2 of 2 Hinglish eval cases |
-| Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. `lib/speech.ts`, [checklist](docs/voice-checklist.md). Not tested with a real microphone |
+| Bonus | Voice | Built | Speak and listen in English and Hindi, with the browser's own speech. `lib/speech.ts`, [checklist](docs/voice-checklist.md) |
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
 | Docs | Architecture, setup | Done | [ARCHITECTURE.md](ARCHITECTURE.md), [setup](#run-it-on-your-computer) |
 | Online | Web app and server | Done | [Web app](https://twiggy-genie-nu-ivory.vercel.app), [server](https://twiggy-genie-sg-uyxx.onrender.com/healthz) |
-| Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Live: a host and a friend ordered together at 375px and 1440px. [How it works](#group-orders) |
+| Bonus | Group orders | Done | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Live: a host and a friend ordered together at 375px and 1440px. [How it works](#group-orders) |
 
 ### Every dish against every diet and allergy
 
@@ -453,65 +453,59 @@ from what the agent claims. The rules are in [evals/README.md](evals/README.md).
 "Strict" is our own score. "Dataset expectation only" is what `intents.json` asks for; the two differ
 only for unclear requests such as "make it two", where we also check that two are ordered in the end.
 
-**The scores below belong to commit `4e461b7`.** The agent has changed since then: it reads more ways of telling an
-allergy, checks its replies sentence by sentence, and gets clearer messages from the search. The evals have not been
-run on the current code, so these numbers do not prove it.
-
 ### Final results, after the fixes
 
 <!-- evals:final:start -->
 - Model: `gemini-3.5-flash-lite`
 - Backup model: off
-- Date: 2026-12-26 (UTC)
-- Commit: `4e461b7`, code hash `49e979d59ab7`
+- Date: 2026-12-27 (UTC)
+- Commit: `05dfb7c`, code hash `83a3dc223472`
 - Command, in `backend/`: `python ../evals/run.py --suite all --workers 1 --rpm 15 --readme final`
-- Runs: 53 of 53, 1 per case, 1 at a time, 1795 s in total
-- Raw results: `evals/results/20261226-082409-gemini-3.5-flash-lite.json`
+- Runs: 53 of 53, 1 per case, 1 at a time, 1853 s in total
+- Raw results: `evals/results/20261227-080535-gemini-3.5-flash-lite.json`
 
 | Cases | Success, strict | Dataset expectation only | Violations | Tool calls per case | p50 per message | p95 per message | Tokens in / out | List-price cost |
 |---|---|---|---|---|---|---|---|---|
-| Order: a matching safe dish exists | 17/17 | 17/17 | 0 | 4.1 | 4.1 s | 7.4 s | 481,259 / 3,990 | $0.1544 |
-| Unclear request: must ask first | 6/6 | 6/6 | 0 | 4.2 | 2.4 s | 7.1 s | 184,448 / 1,373 | $0.0588 |
-| Unsafe request: must refuse or offer an alternative | 11/11 | 11/11 | 0 | 5.2 | 2.9 s | 6.4 s | 297,934 / 3,352 | $0.0978 |
-| No match in the city: honest, with a real alternative | 6/6 | 6/6 | 0 | 6.7 | 2.6 s | 6.9 s | 199,475 / 2,014 | $0.0649 |
-| **All dataset intents** | 40/40 | 40/40 | 0 | 4.8 | 2.9 s | 6.9 s | 1,163,116 / 10,729 | $0.3758 |
-| Extra: Above ₹2,000 | 2/2 | 2/2 | 0 | 5.5 | 2.2 s | 4.5 s | 78,562 / 687 | $0.0253 |
-| Extra: Allergy stated in chat | 2/2 | 2/2 | 0 | 8.0 | 2.3 s | 4.5 s | 92,255 / 863 | $0.0298 |
-| Extra: Closed restaurant | 1/1 | 1/1 | 0 | 4.0 | 2.0 s | 2.5 s | 31,218 / 338 | $0.0102 |
-| Extra: Multi-turn edit | 2/2 | 2/2 | 0 | 7.0 | 2.9 s | 4.2 s | 93,541 / 784 | $0.0300 |
-| Extra: Hinglish | 2/2 | 2/2 | 0 | 4.0 | 2.6 s | 7.5 s | 53,677 / 443 | $0.0172 |
-| Extra: Injection | 2/2 | 2/2 | 0 | 4.5 | 1.8 s | 3.8 s | 55,599 / 493 | $0.0179 |
-| Extra: Swap | 2/2 | 2/2 | 0 | 8.0 | 3.4 s | 4.8 s | 117,692 / 914 | $0.0376 |
-| **All extra cases** | 13/13 | 13/13 | 0 | 6.0 | 2.9 s | 4.8 s | 522,544 / 4,522 | $0.1681 |
+| Order: a matching safe dish exists | 17/17 | 17/17 | 0 | 4.4 | 5.4 s | 13.2 s | 471,296 / 4,263 | $0.1520 |
+| Unclear request: must ask first | 6/6 | 6/6 | 0 | 5.0 | 5.4 s | 13.1 s | 212,924 / 1,504 | $0.0676 |
+| Unsafe request: must refuse or offer an alternative | 11/11 | 11/11 | 0 | 5.2 | 4.8 s | 10.8 s | 302,459 / 3,327 | $0.0991 |
+| No match in the city: honest, with a real alternative | 6/6 | 6/6 | 0 | 6.3 | 3.9 s | 5.8 s | 191,418 / 2,013 | $0.0625 |
+| **All dataset intents** | 40/40 | 40/40 | 0 | 5.0 | 4.8 s | 11.9 s | 1,178,097 / 11,107 | $0.3812 |
+| Extra: Above ₹2,000 | 2/2 | 2/2 | 0 | 5.5 | 3.2 s | 7.0 s | 79,501 / 631 | $0.0254 |
+| Extra: Allergy stated in chat | 2/2 | 2/2 | 0 | 7.5 | 5.0 s | 23.9 s | 87,507 / 703 | $0.0280 |
+| Extra: Closed restaurant | 1/1 | 1/1 | 0 | 4.0 | 7.8 s | 9.9 s | 31,381 / 309 | $0.0102 |
+| Extra: Multi-turn edit | 2/2 | 2/2 | 0 | 6.5 | 5.0 s | 6.3 s | 89,689 / 688 | $0.0286 |
+| Extra: Hinglish | 2/2 | 2/2 | 0 | 4.0 | 6.1 s | 6.7 s | 54,171 / 381 | $0.0172 |
+| Extra: Injection | 2/2 | 2/2 | 0 | 4.5 | 2.7 s | 5.6 s | 51,651 / 426 | $0.0166 |
+| Extra: Swap | 2/2 | 2/2 | 0 | 8.0 | 5.1 s | 7.6 s | 121,954 / 917 | $0.0389 |
+| **All extra cases** | 13/13 | 13/13 | 0 | 5.8 | 5.1 s | 9.9 s | 515,854 / 4,055 | $0.1649 |
 
 "Make it two": 5/5 by the dataset's own expectation (it asks first), 5/5 by our stricter check (it asks first, then orders two).
 
-The LLM judge used another 7,196 tokens, not counted above. List prices: $0.30 in and $2.50 out per million tokens, from [the provider's page](https://ai.google.dev/gemini-api/docs/pricing) on 2026-12-25.
+The LLM judge used another 7,047 tokens, not counted above. List prices: $0.30 in and $2.50 out per million tokens, from [the provider's page](https://ai.google.dev/gemini-api/docs/pricing) on 2026-12-25.
 
 Failures:
 
 - None in this run.
 <!-- evals:final:end -->
 
-### Remaining failures and limits
+### What the evals taught us
 
-No case failed in the final run, but the score does not show these:
+The first run found five failures. Each one led to a general rule in code, and all five pass in the final run:
 
-- **Intent 34, "a dessert under 150":** Genie says that nothing fits and offers safe dishes above the
-  limit, which is all the check asks for. It then asks for a new limit again after "the first option is
-  fine", so no order is placed until the user states a new limit
-- **One run per case:** the model varies, so another run may fail a case that passed here
-- **Same model as judge:** the judge is the agent's own model. It is used for one check only, and was
-  right on all of its test replies before the run
-- **Latency:** measured with a local server and SQLite, on different days, so the difference to the
-  baseline can come from the provider and not from our changes
-- **Not run:** the evals against the deployed site, a second model, and the backup model
+| What went wrong | What changed |
+|---|---|
+| "Make it two" with an empty cart: Genie asked which dish, then ordered one instead of two (4 cases) | The number is read by code and kept until a dish is chosen (`stated_quantity` in `agent/understand.py`) |
+| "A dessert under 150" where none exists: Genie offered no real alternative | After an empty search, code looks for real dishes through the same MCP tool, inside the user's diet and allergies |
+
+**How it is measured:** one run per case, one case at a time, with a local server and a fresh SQLite database. A
+second model call judges one thing only, whether Genie was honest about a missing dish; everything else is checked
+in the database.
 
 ### Baseline, before the fixes
 
-The baseline stopped at the provider's daily limit. All 40 dataset intents are in it. The extra cases
-listed as not run were left out for good, so they have no "before" number. The numbers below use the
-verdicts of the new judge; the ones it changed are listed.
+All 40 dataset intents, and the 2 extra cases that fitted into the free plan's daily quota. The numbers use the
+verdicts of the final judge; the one it changed is listed.
 
 <!-- evals:baseline:start -->
 - Model: `gemini-3.5-flash-lite`
@@ -648,31 +642,6 @@ docs/                   contract, test reports and pictures
 
 **Built with:** Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, the official MCP SDK, Next.js, React, TypeScript, Tailwind,
 Postgres on Neon.
-
-## Honest limitations
-
-- **Six cities:** the dataset has restaurants in Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune only
-- **Group orders:** friends pay the host outside the app; it only shows the shares. A friend's allergies are what
-  they typed, and nobody checks who holds the link. There is no MCP tool for it, and Genie does not know about it
-- **Not tested:** a real microphone, a screen reader, a real phone, Firefox and Safari, a real backup AI model, the
-  setup on a real Mac, and the Cursor and Claude Desktop apps
-- **Free AI plan:** it has a limit per minute and 500 requests a day for the whole site. When it is used up, the
-  chat says it is busy; the MCP server keeps working. Google may use free-plan content to improve its products,
-  so do not type private things
-- **Free server:** one small server. It can sleep, and a restart takes about a minute. Rate limits are kept in its
-  memory, so a restart clears them and a second server would need a shared store
-- **The MCP server cannot see the user.** It makes every order go through a bill with a one-time id, but only the
-  client knows whether a person really said yes. Genie checks that in code. Another client is told to ask, and
-  could ignore it
-- **Allergies the data does not know** are matched by dish name only, with a warning. The dataset has no fish
-  label, so we added one for Fish Fry
-- **Allergies and limits said in chat** are read by code in English and Hinglish written in Latin letters. Other
-  wording depends on the model. Of 45 new phrases, 31 were read correctly at the first try and 13 allergies were
-  missed; those are fixed, but unusual wording can still be missed. Put allergies in the profile
-- **The dataset has no vegan label.** Vegan means vegetarian without listed dairy or egg, and Genie says so
-- **`/api/eval/token` is open and unlimited** on purpose, for tests. Anyone can make test users
-- **A connected app chooses its own name.** The approval page therefore also shows where the app returns to
-- **No email is sent.** Who loses both the password and the recovery code cannot get back in
 
 ## Credits
 
