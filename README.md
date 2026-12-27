@@ -172,7 +172,7 @@ The status is worked out from the time of the order, so a restart loses nothing.
 | **Explore** | Every restaurant and dish of your city, with search as you type, filters and pages. What you cannot eat is locked with the reason, and a closed restaurant can only be looked at | `services/explore.py`, `test_explore.py` |
 | **Cart, bill, confirm** | The same cart, one-time id and second question as with Genie | `test_hand_order.py` |
 | **Deals without fake offers** | A dish is a deal when its price is clearly below the median for the same dish and size in the city. No total changes | `services/deals.py`, `test_deals.py` |
-| **Search everything** | Ctrl+K finds food, pages and help | `components/search.tsx` |
+| **Search everything** | The search icon or Ctrl+K finds dishes, restaurants, cuisines, own orders, favourites, things to do, pages and help, or asks Genie | `components/search.tsx` |
 
 ### Little wonders
 

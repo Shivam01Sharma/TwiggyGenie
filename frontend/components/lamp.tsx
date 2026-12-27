@@ -73,6 +73,7 @@ export function Lamp({ usualBudget }: { usualBudget: number | null }) {
 
   return (
     <section
+      id="lamp"
       aria-labelledby="lamp-title"
       className="card grid grid-cols-[minmax(0,1fr)] items-center gap-6 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[24rem_minmax(0,1fr)] lg:gap-10"
       onPointerDown={(e) => skipMotion(e.currentTarget)}

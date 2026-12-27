@@ -135,7 +135,32 @@ export const PAGES: { href: string; title: string; words: string }[] = [
   { href: "/evals", title: "Evals", words: "scores tests results" },
 ];
 
+/** What can be done, for whoever searches for the deed and not for the page. */
+export const TASKS: typeof PAGES = [
+  { href: "/#lamp", title: "Rub the lamp", words: "wish surprise random magic dish" },
+  { href: "/explore?feast=1", title: "Plan a feast", words: "party table people group budget planner" },
+  { href: "/orders", title: "Track my order", words: "where status delivery cancel late" },
+  { href: "/orders#past", title: "Order again", words: "reorder repeat usual last past" },
+  { href: "/explore?open=1", title: "Restaurants open now", words: "kitchens" },
+  { href: "/profile", title: "Change my address", words: "city location delivery home place" },
+  { href: "/profile", title: "Change my diet or allergies", words: "vegetarian vegan jain egg nuts peanut food rules" },
+  { href: "/profile", title: "Set my usual budget", words: "limit money price spend" },
+  { href: "/profile", title: "Change my name", words: "account" },
+  { href: "/profile#connected-apps", title: "Connect Claude or another AI app", words: "mcp chatgpt gemini cursor token link assistant" },
+  { href: "/#taste-title", title: "My taste story", words: "stats spent spice share image" },
+];
+
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Whether any word that was typed is about this text, also in the plural. */
+export function touches(text: string, query: string): boolean {
+  const have = wordsOf(text);
+  const typed = wordsOf(query);
+  const long = typed.filter((word) => word.length > 2); // "my order" is not about "Mysore Dosa"
+  return (long.length ? long : typed).some((word) =>
+    have.some((one) => one.startsWith(word) || (one.length > 2 && word === `${one}s`)),
+  );
+}
 
 /** Every word that was typed must begin a word of the entry. Hits in the title come first. */
 export function find<T extends { title: string; words: string; text?: string[] }>(
