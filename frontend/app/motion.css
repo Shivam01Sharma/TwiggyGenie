@@ -57,6 +57,16 @@
     opacity: 0;
   }
 }
+/* From one step of a wish to the next. */
+.wish-line {
+  transform-origin: 0 50%;
+  animation: wish-line 0.4s ease-out backwards;
+}
+@keyframes wish-line {
+  from {
+    transform: scaleX(0);
+  }
+}
 
 /* --- Genie's bowl --- */
 .bowl-steam {

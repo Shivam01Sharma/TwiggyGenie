@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rupees } from "@/lib/format";
 import { calm, useOnScreen } from "@/lib/motion";
+import { Art } from "./art/art";
+import { Icon } from "./icons";
 
 /** Real rows of the menu data (Bengaluru), shown as examples: a visitor has no search results. */
 const EXAMPLES = [
@@ -10,6 +12,12 @@ const EXAMPLES = [
   ["chole", "Chole Bhature", 286, "Dosa Junction 97", "A big plate in 30 minutes"],
   ["kadai", "Kadai Paneer", 272, "Tadka Cafe 73", "Paneer, make it hot"],
   ["puri", "Pani Puri", 92, "Urban Junction 109", "Chaat under ₹100"],
+] as const;
+/** What Genie does with every wish. The seconds follow the cooking below: the dish rises at 1.5. */
+const STEPS = [
+  ["search", "Finds the dish", 1.5],
+  ["shield", "Checks allergies", 2.1],
+  ["lock", "Waits for your yes", 2.7],
 ] as const;
 const INGREDIENTS = [
   ["chilli", 58, 300],
@@ -118,14 +126,17 @@ async function cook(root: SVGSVGElement, swap: () => void) {
 }
 
 export function PotHero({ children }: { children: React.ReactNode }) {
+  const hero = useRef<HTMLElement>(null);
   const root = useRef<SVGSVGElement>(null);
   const busy = useRef(false);
   const wanted = useRef(0); // the newest choice, also one made while another dish is cooking
-  const seen = useOnScreen(root);
-  const [picked, setPicked] = useState(0); // the request and the label
-  const [served, setServed] = useState(0); // the dish on the steam
+  const heroSeen = useOnScreen(hero);
+  const potSeen = useOnScreen(root);
+  const [picked, setPicked] = useState(0); // the wish
+  const [served, setServed] = useState(0); // the dish on the steam and its label
   const [auto, setAuto] = useState(true);
-  const [, name, price, place] = EXAMPLES[picked];
+  const [, name, price, place] = EXAMPLES[served];
+  const wish = EXAMPLES[picked][4];
 
   const serve = useCallback(async (next: number) => {
     wanted.current = next;
@@ -144,51 +155,36 @@ export function PotHero({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!auto || !seen || calm()) return;
+    if (!auto || !heroSeen || calm()) return;
     const timer = setInterval(() => {
       if (!document.hidden) void serve((served + 1) % EXAMPLES.length);
     }, 5200);
     return () => clearInterval(timer);
-  }, [auto, seen, served, serve]);
+  }, [auto, heroSeen, served, serve]);
 
   return (
-    <section className="overflow-clip bg-[#1b4d37] text-[#fffdf8]">
-      <div className="wrap grid items-center gap-6 pt-8 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-0">
-        <div>
-          <h1 className="text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.08]">
-            <span className="block">Make a wish.</span> Make it happen.
+    <section ref={hero} className="overflow-clip bg-[#1b4d37] text-[#fffdf8]">
+      <div className="wrap grid items-center gap-x-6 gap-y-7 py-8 lg:min-h-[min(780px,calc(100dvh-61px))] lg:grid-cols-[1fr_1.1fr] lg:py-6">
+        <div className="lg:self-end">
+          <h1 className="text-[clamp(2.6rem,5.8vw,4.6rem)] leading-[1.05]">
+            <span className="step-in block">Make a wish.</span>
+            <span className="step-in block text-[#fbd58e]" style={{ animationDelay: ".15s" }}>
+              Make it happen.
+            </span>
           </h1>
-          <p className="mt-4 mb-6 max-w-[30em] text-xl text-[#d6e4d6]">
-            Genie orders food for you. Say what you feel like: it finds a dish in your city, checks
-            it against your diet and allergies, and orders only after you say yes.
+          <p className="mt-3 mb-6 max-w-[30em] text-xl text-[#d6e4d6]">
+            <span className="sm:block">Hungry? Just say it.</span> Genie does the rest, and never
+            orders without your yes.
           </p>
           {children}
-          <p id="examples" className="mt-7 mb-2.5 font-semibold text-[#d6e4d6]">
-            Things you can ask
-          </p>
-          <div role="group" aria-labelledby="examples" className="flex flex-wrap gap-2.5">
-            {EXAMPLES.map(([art, , , , ask], i) => (
-              <button
-                key={art}
-                aria-pressed={i === picked}
-                className="min-h-11 rounded-[18px] rounded-bl-[4px] bg-[#fffdf8] px-4 py-2 text-left font-semibold text-[#1e2a22] transition-transform active:scale-95 aria-pressed:bg-[#fbd58e] aria-pressed:text-[#2a1b02]"
-                onClick={() => {
-                  setAuto(false);
-                  void serve(i);
-                }}
-              >
-                {ask}
-              </button>
-            ))}
-          </div>
         </div>
-        <div className="relative">
+        <div className="relative lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <svg
             ref={root}
             viewBox="0 0 600 690"
             aria-hidden="true"
-            data-still={seen ? undefined : ""}
-            className="max-h-[70dvh] w-full overflow-visible lg:max-h-[calc(100dvh-80px)]"
+            data-still={potSeen ? undefined : ""}
+            className="max-h-[52dvh] w-full overflow-visible lg:max-h-[calc(100dvh-80px)]"
           >
             <circle cx="300" cy="270" r="262" fill="#245f45" />
             <circle cx="300" cy="250" r="196" fill="#2d7053" />
@@ -279,22 +275,81 @@ export function PotHero({ children }: { children: React.ReactNode }) {
               />
             </g>
           </svg>
-          <p className="absolute bottom-[3%] left-1/2 w-max max-w-[94%] -translate-x-1/2 rounded-[14px] bg-[#fffdf8] px-4.5 py-2.5 text-center text-[#1e2a22] shadow-[0_6px_0_#123726]">
+          <p
+            key={name}
+            className="step-in absolute bottom-[3%] left-1/2 w-max max-w-[94%] -translate-x-1/2 rounded-[14px] bg-[#fffdf8] px-4.5 py-2.5 text-center text-[#1e2a22] shadow-[0_6px_0_#123726]">
             <span className="block text-sm font-semibold text-[#7a4a00]">Example</span>
             <span className="block font-display text-xl leading-tight font-semibold">{name}</span>
             <span className="text-base text-[#59645b]">
               {rupees(price)} from {place}
             </span>
           </p>
-          <button
-            className="absolute right-0 bottom-[3%] grid size-11 place-items-center rounded-full border border-[#8fb39d] motion-reduce:hidden"
-            aria-label={auto ? "Stop changing the dish" : "Keep changing the dish"}
-            onClick={() => setAuto(!auto)}
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
-              <path d={auto ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8Z"} />
-            </svg>
-          </button>
+        </div>
+        <div
+          role="group"
+          aria-label="Example wishes"
+          className="grid gap-4 rounded-2xl border border-[#2d7053] bg-[#173f2d] p-4 sm:p-5 lg:max-w-[33rem] lg:self-start"
+        >
+          <div>
+            <p className="text-sm font-semibold text-[#d6e4d6]">You say</p>
+            <p key={picked} className="font-display text-[1.35rem] leading-snug font-semibold sm:text-2xl">
+              {wish.split(" ").map((word, i) => (
+                <span key={i}>
+                  <span className="step-in inline-block" style={{ animationDelay: `${i * 0.09}s` }}>
+                    {word}
+                  </span>{" "}
+                </span>
+              ))}
+            </p>
+          </div>
+          <ol key={`steps-${picked}`} aria-label="Then Genie" className="grid grid-cols-3">
+            {STEPS.map(([icon, text, at], i) => (
+              <li key={icon} className="relative grid content-start justify-items-center gap-1.5">
+                {i > 0 && (
+                  <span
+                    className="wish-line absolute top-[17px] right-[calc(50%+18px)] h-0.5 w-[calc(100%-36px)] bg-[#f0a12b]"
+                    style={{ animationDelay: `${at - 0.4}s` }}
+                  />
+                )}
+                <span className="relative grid size-9 place-items-center rounded-full border border-[#8fb39d]">
+                  <span
+                    className="tick absolute -inset-px grid place-items-center rounded-full bg-[#f0a12b] text-[#2a1b02]"
+                    style={{ animationDelay: `${at}s` }}
+                  >
+                    <Icon name={icon} className="size-5" />
+                  </span>
+                </span>
+                <span className="text-center text-sm leading-tight font-semibold text-balance">
+                  {text}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="flex items-center gap-2 border-t border-[#2d7053] pt-4">
+            {EXAMPLES.map(([art, , , , ask], i) => (
+              <button
+                key={art}
+                aria-label={ask}
+                aria-pressed={i === picked}
+                className="grid h-13 min-w-0 flex-1 place-items-center rounded-xl border-2 border-transparent bg-[#245f45] transition-transform hover:bg-[#2d7053] active:scale-95 aria-pressed:border-[#f0a12b] aria-pressed:bg-[#2d7053]"
+                onClick={() => {
+                  setAuto(false);
+                  void serve(i);
+                }}
+              >
+                <Art name={art} className="h-11 max-w-full" />
+              </button>
+            ))}
+            <button
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-[#8fb39d] hover:bg-[#245f45] motion-reduce:hidden"
+              aria-label={auto ? "Stop changing the dish" : "Keep changing the dish"}
+              onClick={() => setAuto(!auto)}
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+                <path d={auto ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8Z"} />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
     </section>
