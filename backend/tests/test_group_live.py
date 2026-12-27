@@ -1,6 +1,7 @@
 """Live updates of group orders, over a real server like a browser gets them."""
 
 import json
+import socket
 import threading
 import time
 from contextlib import contextmanager, suppress
@@ -65,7 +66,16 @@ def listening(person, path):
         thread.start()
         listener.wait(lambda name, _: name == "group")  # what there is now comes at once
         listener.thread = thread
-        yield listener
+        try:
+            yield listener
+        finally:
+            # Hang up like a closed tab. On Linux a plain close waits for the thread that is still
+            # reading, so the server would not hear of it.
+            with suppress(OSError):  # the server hung up first
+                response.extensions["network_stream"].get_extra_info("socket").shutdown(
+                    socket.SHUT_RDWR
+                )
+            thread.join(5)
 
 
 def has_dish(name):
