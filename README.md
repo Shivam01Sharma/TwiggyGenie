@@ -8,7 +8,7 @@ allergies, and orders only after you say yes.
 | | |
 |---|---|
 | **Web app** | https://twiggy-genie-nu-ivory.vercel.app ([start as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed) |
-| **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token or OAuth) |
+| **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token: [get one](#get-a-test-token)) |
 | **Attack it yourself** | https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it (no login, no AI model needed) |
 | **Eval results** | https://twiggy-genie-nu-ivory.vercel.app/evals |
 | **API health** | https://twiggy-genie-sg-uyxx.onrender.com/healthz |
@@ -16,18 +16,35 @@ allergies, and orders only after you say yes.
 Both run on free plans. If the server has been asleep, the first request can take about a minute.
 Orders and deliveries are simulated and there is no payment: nothing is cooked, sent or charged.
 
-**Contents:** [Try it](#try-it-in-60-seconds) · [What it looks like](#what-it-looks-like) · [How it works](#how-it-works) ·
+**Contents:** [Proof](#proof) · [Try it](#try-it-in-60-seconds) · [What it looks like](#what-it-looks-like) · [How it works](#how-it-works) ·
 [Features](#features) · [MCP server](#mcp-server) · [Group orders](#group-orders) · [Requirements and proof](#requirements-and-proof) ·
 [Evals](#evals) · [Run it yourself](#run-it-on-your-computer) · [Project map](#project-map) · [Limitations](#honest-limitations)
 
 **More to read:** [ARCHITECTURE.md](ARCHITECTURE.md) (data model, trade-offs) · [docs/SPEC.md](docs/SPEC.md) (the full contract) ·
 [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (questions and answers) · [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md)
-(an AI that had never seen the server orders on it) · [docs/DEMO.md](docs/DEMO.md) (two-minute demo)
+(an AI orders with only the tools to go by) · [docs/DEMO.md](docs/DEMO.md) (two-minute demo)
+
+## Proof
+
+Every number comes from a run on 26 or 27 December 2026. Commands run in `backend/`; the live ones need no key.
+
+| What | Result | Run it yourself |
+|---|---|---|
+| Automated tests | **1,383 automated tests pass** | `uv run python -m pytest -q` |
+| Every dish against every diet and allergy | **990,000 checks: 0 unsafe dishes accepted, 0 safe dishes refused** ([how](#every-dish-against-every-diet-and-allergy)) | `uv run python -m pytest -q -s tests/test_full_sweep.py` |
+| MCP scenarios on the live server | **13 of 13** | `uv run python -m scripts.mcp_smoke https://twiggy-genie-sg-uyxx.onrender.com` |
+| Ordering tasks on the live server | **15 of 15** | `uv run python -m scripts.ordering_tasks https://twiggy-genie-sg-uyxx.onrender.com` |
+| Attacks on the live server | **7 of 7 held** | Press the button on [/try-to-break-it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) |
+| Stranger test: new tasks, live, first try only | **20 of 20, then 10 of 10** | Done by an AI assistant that scored itself: [every call and the limits](docs/STRANGER-TEST.md) |
+| Evals with the real model | **40 of 40 intents and 13 of 13 own cases, 0 violations**, but on commit `4e461b7`, **before the latest changes to the agent** | `uv run python ../evals/run.py --suite all` (needs an AI key) |
+| New chats that Genie has never seen | **Not run yet:** [10 are written](evals/new_chats.json), with their expected results | `uv run python ../evals/run.py --suite new` (needs an AI key) |
+
+Each requirement with its own proof: [Requirements and proof](#requirements-and-proof).
 
 ## Try it in 60 seconds
 
 1. Open the [guest page](https://twiggy-genie-nu-ivory.vercel.app/guest). Choose **Bengaluru** and **Vegetarian**, tick **Peanut**, press **Start as a guest**.
-2. Press **Something spicy under ₹300**. Genie searches, fills the cart and prints a bill. Nothing is ordered yet.
+2. Open **Genie** and press **Something spicy under ₹300**. Genie searches, fills the cart and prints a bill. Nothing is ordered yet.
 3. Press **Confirm** on the bill. The order moves to delivered in three minutes while you watch.
 4. Open [Try to break it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) and press **Run all 7 attacks**. You see what was sent and the server's own answers.
 
@@ -193,7 +210,7 @@ One set of colours, fonts and drawings in light and dark, for phones, tablets an
 
 ## MCP server
 
-Address: `https://twiggy-genie-sg-uyxx.onrender.com/mcp`, Streamable HTTP, with a bearer token or OAuth.
+Address: `https://twiggy-genie-sg-uyxx.onrender.com/mcp`, Streamable HTTP, with a bearer token.
 
 ```mermaid
 sequenceDiagram
@@ -307,7 +324,8 @@ Put this in `.cursor/mcp.json` in your project, or in `~/.cursor/mcp.json` for a
 
 **Claude, with only the address**
 
-When OAuth is on (see the settings `PUBLIC_URL` and `WEB_URL` in `.env.example`), no token is needed. Add a custom
+OAuth is built and tested, but switched off on our server: use a token there. On your own server the settings
+`PUBLIC_URL` and `WEB_URL` in `.env.example` turn it on, and then no token is needed. Add a custom
 connector with the address above, choose **OAuth** with automatic registration, then log in on our page and choose
 Allow. **Connected apps** on the **Profile** page has the steps for Claude, ChatGPT and Cursor, and a Disconnect button for each app.
 
@@ -384,24 +402,26 @@ sequenceDiagram
 
 ## Requirements and proof
 
-Tests are in `backend/tests`. "Live" means checked on the deployed site on 26 December 2026.
+Tests are in `backend/tests`. "Live" means checked on the deployed site on 27 December 2026.
 
 | | Requirement | Status | Proof |
 |---|---|---|---|
-| M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: signup, login, guest |
-| M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py` |
-| M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. Real client: MCP Inspector |
-| M3+ | Connect with only the address (OAuth 2.1) | Done, off until configured | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Not tried with the Claude, ChatGPT or Cursor apps |
-| M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below |
-| M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_attacks.py`. Live: 7 of 7 attacks held, 15 of 15 ordering tasks |
-| M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals) |
+| M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: guest on 27 December, signup and login on 26 December |
+| M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py`, `test_explore.py`, `test_hand_order.py`. Live: [order by hand](https://twiggy-genie-nu-ivory.vercel.app/guest) at 375px and 1440px, tracked and cancelled |
+| M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. 10 of 10 [stranger tasks](docs/STRANGER-TEST.md). Real client: MCP Inspector |
+| M3+ | Connect with only the address (OAuth 2.1) | Done, off on our server | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Not tried with the Claude, ChatGPT or Cursor apps |
+| M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below, from before the latest changes |
+| M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_full_sweep.py`. Live: [7 of 7 attacks held](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it), 15 of 15 ordering tasks |
+| M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals), also on [/evals](https://twiggy-genie-nu-ivory.vercel.app/evals) |
 | G1 | Streaming, with the tool calls visible | Done | `test_order_and_events`, "How Genie did it" under each answer |
 | G2 | Remembers preferences | Done | Diet, allergies and budget from the profile, "my usual" from past orders: `test_usual_is_from_real_orders_and_rechecked` |
 | G3 | Live tracking in the chat | Done | `test_order_events_stream`, second screenshot above |
 | Bonus | Hinglish | Done | `test_understand.py`, 2 of 2 Hinglish eval cases |
-| Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. Not tested with a real microphone |
+| Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. `lib/speech.ts`, [checklist](docs/voice-checklist.md). Not tested with a real microphone |
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
-| Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Not on the deployed site when that was checked. [How it works](#group-orders) |
+| Docs | Architecture, setup, walkthrough, demo | Done | [ARCHITECTURE.md](ARCHITECTURE.md), [setup](#run-it-on-your-computer), [WALKTHROUGH.md](docs/WALKTHROUGH.md), [DEMO.md](docs/DEMO.md) |
+| Online | Web app and server | Done | [Web app](https://twiggy-genie-nu-ivory.vercel.app), [server](https://twiggy-genie-sg-uyxx.onrender.com/healthz) |
+| Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Live: a host and a friend ordered together at 375px and 1440px. [How it works](#group-orders) |
 
 ### Every dish against every diet and allergy
 
@@ -420,7 +440,7 @@ traps, restaurants with injected descriptions and a closed one. In `backend/`:
 
 ```powershell
 uv run python -m pytest -q tests/test_ordering_tasks.py            # judged by the database rows
-uv run python -m scripts.ordering_tasks https://your-server        # judged by what the account shows
+uv run python -m scripts.ordering_tasks https://twiggy-genie-sg-uyxx.onrender.com   # by what the account shows
 ```
 
 The second creates one eval user per task on that server and places small simulated orders.
@@ -433,6 +453,10 @@ from what the agent claims. The rules are in [evals/README.md](evals/README.md).
 
 "Strict" is our own score. "Dataset expectation only" is what `intents.json` asks for; the two differ
 only for unclear requests such as "make it two", where we also check that two are ordered in the end.
+
+**The scores below belong to commit `4e461b7`.** The agent has changed since then: it reads more ways of telling an
+allergy, checks its replies sentence by sentence, and gets clearer messages from the search. The evals have not been
+run on the current code, so these numbers do not prove it.
 
 ### Final results, after the fixes
 

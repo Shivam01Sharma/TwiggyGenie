@@ -6,7 +6,7 @@ File paths start at `backend/app/` unless they say otherwise.
 
 Because a prompt can only ask a model to behave. Code can make sure.
 
-- Only `preview_order` creates the id. It is random, so nobody can guess it (`_new_confirmation` in `services/orders.py`).
+- Only `preview_order` creates the id. It is random, so nobody can guess it (`add_confirmation` in `services/orders.py`).
 - The id belongs to one user and one exact bill. We make a fingerprint of the items, prices, address, diet, allergies
   and limit (`_cart_hash`). If anything changes, the id stops working.
 - It works for 10 minutes and only once. Using the id and saving the order happen together in the database (`_place`).
@@ -38,7 +38,7 @@ Where a wrong guess would hurt, code decides (`agent/loop.py`, `agent/understand
 - **Fix:** code reads the number and keeps it for the first dish (`stated_quantity` in `agent/understand.py`, used in
   `_guard` in `agent/loop.py`). It is a general rule: "I want 3 plates" and "teen plate" work too.
 - **Result:** 1 of 5 before, 5 of 5 after. Tests: `test_quantity_waits_for_a_dish` in `backend/tests/test_chat.py`. Both
-  runs are in `evals/results/`.
+  runs are in `evals/results/`. The "after" run is from commit `4e461b7`, before the latest changes to the agent.
 
 ## Ten likely questions
 
@@ -69,7 +69,8 @@ Every query for user data has the user id in it. Another user's id gives NOT_FOU
 **7. How do you know that the evals do not flatter you?**
 Code grades the orders in the database, not Genie's words. The grader has its own copy of the diet and allergy rules, so
 a guardrail bug cannot hide itself (`evals/grade.py`). One check uses an AI judge, and it is the same model as Genie:
-that is a weakness. Also, each case was run only once.
+that is a weakness. Also, each case was run only once, and
+the published run is from commit `4e461b7`, before the latest changes to the agent.
 
 **8. What happens when the AI model is down or over its limit?**
 The user sees that it is busy and can try again. A bill from a broken turn cannot be approved (`abort` in

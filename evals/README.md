@@ -25,6 +25,10 @@ inside one. A case is started again only when the LLM provider fails, and that i
 report. If the provider stays unavailable (a daily limit), the run stops. Unfinished cases count
 neither as passed nor as failed, and `--resume` adds them. Wrong answers are never retried.
 
+`new_chats.json` holds ten conversations that were written after the agent was finished: typos, Hinglish, changed minds,
+a swap, "make it two", an unclear request and allergies told as a story. They were committed before their first run
+and are not part of `--suite all`, so they get their own score.
+
 ## The scripted user
 Fixed rules, no LLM. It says yes only when the last reply came with a preview, and a second yes only
 when the server asked for one. Asked "what would you like?", it names the most common safe dish in
