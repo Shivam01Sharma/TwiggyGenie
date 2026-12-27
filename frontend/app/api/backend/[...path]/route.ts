@@ -53,7 +53,8 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/backend/[..
     return Response.json({ code: "UNAUTHORIZED", message: "Please log in." }, { status: 401 });
   }
 
-  const upstream = await fetch(`${BACKEND_URL}/api/${path}${request.nextUrl.search}`, {
+  const url = `${BACKEND_URL}/api/${path}${request.nextUrl.search}`;
+  const init: RequestInit = {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -64,7 +65,12 @@ async function forward(request: NextRequest, ctx: RouteContext<"/api/backend/[..
     cache: "no-store",
     // Pressing Stop must reach the backend: a preview nobody saw may not be approved later.
     signal: request.signal,
-  }).catch(() => null);
+  };
+  let upstream = await fetch(url, init).catch(() => null);
+  // Reading again is harmless, so one lost connection is not shown. Anything else could act twice.
+  if (!upstream && method === "GET" && !request.signal.aborted) {
+    upstream = await fetch(url, init).catch(() => null);
+  }
   if (!upstream) return Response.json(UNREACHABLE, { status: 502 });
 
   return passOn(upstream);
