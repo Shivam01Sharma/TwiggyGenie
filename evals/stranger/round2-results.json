@@ -1,7 +1,7 @@
 {
   "round": 2,
   "date": "2026-12-27",
-  "tester": "an AI coding assistant (Claude), no other model was called",
+  "tester": "an AI coding assistant, no other model was called",
   "server": "https://twiggy-genie-sg-uyxx.onrender.com/mcp",
   "correct": 10,
   "checked": "GET /api/orders for every test user afterwards: orders for T03, T04, T06, T07 and T08 only",

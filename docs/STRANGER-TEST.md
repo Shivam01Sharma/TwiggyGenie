@@ -4,7 +4,7 @@ Can an AI order food correctly with only the tool list and the replies to go by?
 
 **Round 1: 20 of 20. Round 2: 10 of 10.** Both on the live server, first try only.
 
-**The tester was an AI coding assistant (Claude), not a person and not an independent judge.** It wrote the tasks,
+**The tester was an AI coding assistant, not a person and not an independent judge.** It wrote the tasks,
 acted as the AI model, scored itself, and then fixed what it found. No other model was called. Read the limits below
 before trusting the score.
 
