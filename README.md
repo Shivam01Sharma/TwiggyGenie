@@ -7,6 +7,7 @@ allergies, and orders only after you say yes.
 
 | | |
 |---|---|
+| **Demo video** | [Watch the demo](https://drive.google.com/file/d/15bviEyeH0Hxs74ep8g1_GG057lSFfaEI/view?usp=sharing) |
 | **Web app** | https://twiggy-genie-nu-ivory.vercel.app ([start as a guest](https://twiggy-genie-nu-ivory.vercel.app/guest), no email needed) |
 | **MCP server** | `https://twiggy-genie-sg-uyxx.onrender.com/mcp` (Streamable HTTP, bearer token: [get one](#get-a-test-token)) |
 | **Attack it yourself** | https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it (no login, no AI model needed) |
