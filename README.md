@@ -643,7 +643,7 @@ frontend/app/           pages: Home, Explore, Restaurant, Genie, Checkout, Order
 frontend/components/    cards, bill, tracking scene, lamp, drawings
 evals/                  the eval runner, its cases and saved results
 data/                   the dataset
-docs/                   contract, walkthrough, demo and pictures
+docs/                   contract, test reports and pictures
 ```
 
 **Built with:** Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, the official MCP SDK, Next.js, React, TypeScript, Tailwind,
