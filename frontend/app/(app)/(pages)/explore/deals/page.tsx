@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Notices } from "@/components/bits";
 import { DishGrid } from "@/components/dish-grid";
+import { ExploreSwitch } from "@/components/loot";
 import { EmptyState, PageHead } from "@/components/page";
 import { Section } from "@/components/section";
 import { StickyCart } from "@/components/sticky-cart";
@@ -9,12 +10,12 @@ import { below, rupees } from "@/lib/format";
 import { getMine, requireReady } from "@/lib/server";
 import type { DealDish, Deals } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Deals" };
+export const metadata: Metadata = { title: "Loot deals" };
 
 const BUDGETS = [100, 150, 200, 300, 500];
 
 /** The menus have no discounts, so none are claimed: these are differences between real prices. */
-export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
+export default async function DealsPage({ searchParams }: PageProps<"/explore/deals">) {
   await requireReady();
   const asked = Number((await searchParams).budget);
   const chosen = BUDGETS.includes(asked) ? asked : null;
@@ -46,9 +47,10 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
   const none = !sections.some(([, , , dishes]) => dishes.length) && !found.best_value.length;
   return (
     <main className="wrap page gap-10!">
+      <ExploreSwitch deals />
       <PageHead
         art="ticket"
-        title={`Deals in ${city}`}
+        title={`Loot deals in ${city}`}
         intro="Real menu prices, compared between restaurants. Only dishes that fit your diet and allergies, from places that are open."
       >
         <details className="max-w-prose">
@@ -88,7 +90,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
                   <Link
                     className="btn btn-quiet aria-[current]:border-leaf aria-[current]:bg-leaf-soft aria-[current]:text-leaf"
                     aria-current={amount === budget ? "true" : undefined}
-                    href={`/deals?budget=${amount}`}
+                    href={`/explore/deals?budget=${amount}`}
                     scroll={false}
                   >
                     {rupees(amount)}

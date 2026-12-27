@@ -61,12 +61,6 @@ export function ProfileMenu({ name, account }: { name: string | null; account: s
               <Icon name="help" /> Help
             </Link>
           </li>
-          {/* The bar at the bottom of a phone has no room for it. */}
-          <li className="md:hidden">
-            <Link className={ROW} href="/group" onClick={close}>
-              <Icon name="together" /> Together
-            </Link>
-          </li>
           <li>
             <button type="button" className={ROW} onClick={switchTheme}>
               <Icon name="theme" /> Theme

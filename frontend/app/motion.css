@@ -146,6 +146,94 @@
   background: #d9531e;
 }
 
+/* --- The loot ticket in Explore: a paper ticket with torn ends --- */
+.loot {
+  display: grid;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 2rem;
+  overflow: hidden;
+  background: linear-gradient(115deg, #f7b84b, #f0a12b 55%, #f28a3c);
+  color: #2a1b02;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 20px) 100% no-repeat,
+    radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 10px 22px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 10px 22px repeat-y;
+}
+.loot-word {
+  display: flex;
+  font: 700 clamp(4rem, 11vw, 7rem) / 0.95 var(--font-display);
+}
+.loot-word > [aria-hidden] {
+  color: #fffdf8;
+  text-shadow: 0 5px 0 #9c2a1d;
+  animation:
+    loot-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) backwards,
+    loot-hop 3.6s 1.4s ease-in-out infinite;
+}
+.loot-word > [aria-hidden]:nth-of-type(odd) {
+  rotate: 5deg;
+}
+.loot-word > [aria-hidden]:nth-of-type(even) {
+  rotate: -5deg;
+}
+@keyframes loot-in {
+  from {
+    transform: translateY(-90px) rotate(-40deg) scale(1.6);
+    opacity: 0;
+  }
+}
+@keyframes loot-hop {
+  8% {
+    transform: translateY(-12px) rotate(6deg);
+  }
+  18%,
+  100% {
+    transform: none;
+  }
+}
+.loot-dishes {
+  display: grid;
+  gap: 0.6rem;
+}
+.loot-dishes > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem;
+  border-radius: 1rem;
+  background: #fffdf8;
+  animation: loot-dish 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+/* On a phone the list below matters more. */
+@media (width < 48rem) {
+  .loot {
+    gap: 1rem;
+    padding: 1.25rem 1.75rem;
+  }
+  .loot-dishes > li:nth-child(n + 2) {
+    display: none;
+  }
+}
+@media (width >= 48rem) {
+  .loot {
+    grid-template-columns: 1fr minmax(20rem, 25rem);
+    padding-inline: 2.75rem;
+  }
+  .loot-dishes > li:nth-child(odd) {
+    rotate: 1.2deg;
+  }
+  .loot-dishes > li:nth-child(even) {
+    rotate: -1.2deg;
+  }
+}
+@keyframes loot-dish {
+  from {
+    transform: translateX(120px) rotate(14deg);
+    opacity: 0;
+  }
+}
+
 /* --- Genie's bowl --- */
 .bowl-steam {
   fill: none;

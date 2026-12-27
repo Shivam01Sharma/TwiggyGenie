@@ -639,7 +639,7 @@ backend/app/routes/     REST for the web app
 backend/app/mcp_server.py   the 8 MCP tools
 backend/app/agent/      Genie: the loop, reading a yes or an allergy, the prompt
 backend/tests/          tests, with SQLite and a scripted model
-frontend/app/           pages: Home, Explore, Restaurant, Genie, Checkout, Orders, Deals, Together, Profile ...
+frontend/app/           pages: Home, Explore with its deals, Restaurant, Genie, Checkout, Orders, Together, Profile ...
 frontend/components/    cards, bill, tracking scene, lamp, drawings
 evals/                  the eval runner, its cases and saved results
 data/                   the dataset

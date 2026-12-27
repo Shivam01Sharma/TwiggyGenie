@@ -25,7 +25,7 @@ export const ANSWERS: Answer[] = [
     id: "order",
     title: "How do I place an order?",
     text: [
-      "Tell Genie what you want, or add dishes by hand from Explore and Deals. Both use the same cart. Then look at the bill and say yes. Nothing is ordered before that.",
+      "Tell Genie what you want, or add dishes by hand from Explore. Both use the same cart. Then look at the bill and say yes. Nothing is ordered before that.",
       "Above ₹2,000, or above the usual budget in your profile, we ask a second time.",
     ],
     words: "cart bill confirm checkout twice second budget genie",
@@ -124,7 +124,7 @@ export const PAGES: { href: string; title: string; words: string }[] = [
   { href: "/", title: "Home", words: "start" },
   { href: "/explore", title: "Explore", words: "restaurants menu look around" },
   { href: "/genie", title: "Genie", words: "chat ask assistant" },
-  { href: "/deals", title: "Deals", words: "cheap offers saving budget" },
+  { href: "/explore/deals", title: "Loot deals", words: "deals cheap offers saving budget" },
   { href: "/orders", title: "Orders", words: "track history past again" },
   { href: "/favourites", title: "Favourites", words: "hearts saved" },
   { href: "/group", title: "Together", words: "group friends share" },

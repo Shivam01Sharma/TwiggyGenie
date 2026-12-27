@@ -4,23 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 
-type Item = { href: string; label: string; icon: IconName; also?: string };
+type Item = { href: string; label: string; icon: IconName; also?: string[] };
 
 const HOME: Item = { href: "/", label: "Home", icon: "home" };
-const EXPLORE: Item = { href: "/explore", label: "Explore", icon: "explore", also: "/restaurant/" };
+const EXPLORE: Item = { href: "/explore", label: "Explore", icon: "explore", also: ["/explore/", "/restaurant/"] };
 const GENIE: Item = { href: "/genie", label: "Genie", icon: "genie" };
-const DEALS: Item = { href: "/deals", label: "Deals", icon: "deals" };
 const ORDERS: Item = { href: "/orders", label: "Orders", icon: "orders" };
 const TOGETHER: Item = { href: "/group", label: "Together", icon: "together" };
 
-/** The order on a phone: Genie in the middle, where a thumb finds it. */
-const PHONE = [HOME, EXPLORE, GENIE, ORDERS, DEALS];
-const WIDE = [HOME, EXPLORE, GENIE, DEALS, ORDERS, TOGETHER];
+/** Five, so that Genie is in the middle, where the eye and the thumb find it. */
+const ITEMS = [HOME, EXPLORE, GENIE, ORDERS, TOGETHER];
 
 /** The index of the page that is open, or -1. */
-function useOpen(items: Item[]): number {
+function useOpen(): number {
   const path = usePathname();
-  return items.findIndex(({ href, also }) => path === href || path.startsWith(also ?? `${href}/`));
+  return ITEMS.findIndex(
+    ({ href, also = [`${href}/`] }) => path === href || also.some((start) => path.startsWith(start)),
+  );
 }
 
 /** All columns are equally wide, so the marker slides with a transform alone. */
@@ -48,12 +48,12 @@ function GenieLight() {
 
 /** The menu in the header, from a tablet up. The icon stands above the word until there is room. */
 export function TopMenu() {
-  const open = useOpen(WIDE);
+  const open = useOpen();
   return (
     <nav aria-label="Main" className="relative mx-auto hidden md:block">
       <Marker at={open} />
       <ul className="grid auto-cols-fr grid-flow-col">
-        {WIDE.map(({ href, label, icon }, i) => (
+        {ITEMS.map(({ href, label, icon }, i) => (
           <li key={href} className={href === GENIE.href ? "relative p-0.5" : undefined}>
             <Link
               href={href}
@@ -81,16 +81,16 @@ export function TopMenu() {
  * it keeps its own space and the end of a page is never under it.
  */
 export function BottomMenu() {
-  const open = useOpen(PHONE);
+  const open = useOpen();
   return (
     <nav
       aria-label="Main"
       className="bottom-menu sticky bottom-0 z-20 shrink-0 border-t border-line bg-card px-[max(0.25rem,env(safe-area-inset-left))] pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="relative [--items:5]">
+      <div className="relative">
         <Marker at={open} />
         <ul className="grid grid-cols-5">
-          {PHONE.map((item, i) => (
+          {ITEMS.map((item, i) => (
             <li key={item.href}>
               <Link
                 href={item.href}

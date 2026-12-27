@@ -20,7 +20,7 @@ import type { DealDish, HomeData, OrderAgain, Taste } from "@/lib/types";
 const PLACES = [
   ["/explore", "street", "Explore", "Every restaurant and dish in your city"],
   ["/explore?feast=1", "biryani", "Feast", "Feed a table inside one budget"],
-  ["/deals", "ticket", "Deals", "Dishes below their usual price"],
+  ["/explore/deals", "ticket", "Loot deals", "Dishes below their usual price"],
   ["/group", "tickets", "Together", "One order with your friends"],
 ];
 const CARDS =
@@ -129,7 +129,7 @@ async function Feed() {
           id="deals"
           title="Best deals"
           intro="Menu prices that are below what others ask for the same dish."
-          more={["/deals", "All deals"]}
+          more={["/explore/deals", "All deals"]}
         >
           <DishGrid
             dishes={home.deals}

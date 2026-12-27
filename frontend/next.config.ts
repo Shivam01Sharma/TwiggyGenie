@@ -6,8 +6,11 @@ const nextConfig: NextConfig = {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
   async redirects() {
-    // The page was part of the menu before; people may have kept its address.
-    return [{ source: "/connect", destination: "/profile#connected-apps", permanent: false }];
+    // These pages were part of the menu before; people may have kept their addresses.
+    return [
+      { source: "/connect", destination: "/profile#connected-apps", permanent: false },
+      { source: "/deals", destination: "/explore/deals", permanent: false },
+    ];
   },
   async headers() {
     return [

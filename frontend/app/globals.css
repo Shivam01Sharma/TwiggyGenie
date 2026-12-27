@@ -187,7 +187,7 @@
   .menu-marker {
     position: absolute;
     inset: 0 auto 0 0;
-    width: calc(100% / var(--items, 6));
+    width: calc(100% / 5);
     padding: 2px;
     transition:
       transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1),

@@ -447,9 +447,9 @@ Next.js on Vercel. Its server is a thin layer between the browser and the API.
 | Page | What it is for |
 |---|---|
 | `/` | Landing page, or Home after login |
-| `/explore`, `/restaurant/[id]`, `/checkout` | Order by hand |
+| `/explore`, `/explore/deals`, `/restaurant/[id]`, `/checkout` | Order by hand, and the deals |
 | `/genie` | The chat, with visible tool calls and a live cart |
-| `/deals`, `/favourites`, `/orders`, `/group`, `/help`, `/profile` | The rest of the app |
+| `/favourites`, `/orders`, `/group`, `/help`, `/profile` | The rest of the app |
 | `/g/[link]` | A friend's page of a group order |
 | `/authorize` | Approval of an app that wants to connect |
 | `/try-to-break-it`, `/evals` | Proof that anybody can open, without a login |

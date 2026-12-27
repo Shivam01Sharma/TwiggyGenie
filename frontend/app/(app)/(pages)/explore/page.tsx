@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Notices } from "@/components/bits";
 import { DishGrid } from "@/components/dish-grid";
 import { FeastPlanner } from "@/components/feast";
 import { ExploreShell } from "@/components/explore-shell";
-import { EmptyState, PageHead } from "@/components/page";
+import { ExploreSwitch, LootTicket } from "@/components/loot";
+import { EmptyState, PageHead, Skeleton } from "@/components/page";
 import { PageLinks } from "@/components/page-links";
 import { RestaurantCard } from "@/components/restaurant-card";
 import { StickyCart } from "@/components/sticky-cart";
@@ -35,10 +37,17 @@ export default async function Explore({ searchParams }: PageProps<"/explore">) {
   const fixed = Object.values(found.searched_as);
   return (
     <main className="wrap page">
+      <ExploreSwitch />
       <PageHead
         title={`Explore ${found.city}`}
         intro="Every restaurant and every dish in your city. Order by hand, or let Genie choose."
       />
+      {/* Whoever is searching wants the list, not the ticket. */}
+      {!filtered && page === 1 && (
+        <Suspense fallback={<Skeleton className="h-80 md:h-68" />}>
+          <LootTicket />
+        </Suspense>
+      )}
       <FeastPlanner opened={asked.feast === "1"} />
       <ExploreShell filters={filters} counts={found.counts} cuisines={found.available_cuisines}>
         <Notices list={found.warnings} />
