@@ -654,3 +654,7 @@ Postgres on Neon.
 ## Credits
 
 Weather: [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Author
+
+Made by **Shivam Sharma** · [GitHub](https://github.com/Shivam01Sharma) · [shivamsharma.3791@gmail.com](mailto:shivamsharma.3791@gmail.com)
