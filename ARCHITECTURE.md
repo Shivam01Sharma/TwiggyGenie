@@ -207,7 +207,7 @@ guests, password resets, attacks and chat messages have rate limits (`services/r
 
 The model decides, by rules in the prompt: ask one question if there is no dish, cuisine or limit to search for, or
 if "it" points to nothing. Otherwise act on the profile and say what was assumed. Code covers the cases where a wrong
-guess would hurt: see [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+guess would hurt: see `_guard`, `_limit` and `_leaves_restaurant` in `backend/app/agent/loop.py`.
 
 ## Trade-offs
 

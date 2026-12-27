@@ -21,8 +21,7 @@ Orders and deliveries are simulated and there is no payment: nothing is cooked, 
 [Evals](#evals) · [Run it yourself](#run-it-on-your-computer) · [Project map](#project-map) · [Limitations](#honest-limitations)
 
 **More to read:** [ARCHITECTURE.md](ARCHITECTURE.md) (data model, trade-offs) · [docs/SPEC.md](docs/SPEC.md) (the full contract) ·
-[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (questions and answers) · [docs/STRANGER-TEST.md](docs/STRANGER-TEST.md)
-(an AI orders with only the tools to go by) · [docs/DEMO.md](docs/DEMO.md) (two-minute demo)
+[docs/STRANGER-TEST.md](docs/STRANGER-TEST.md) (an AI orders with only the tools to go by)
 
 ## Proof
 
@@ -419,7 +418,7 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 27 De
 | Bonus | Hinglish | Done | `test_understand.py`, 2 of 2 Hinglish eval cases |
 | Bonus | Voice | Built, partly tested | Browser speech in English and Hindi. `lib/speech.ts`, [checklist](docs/voice-checklist.md). Not tested with a real microphone |
 | Bonus | Ideas from time and weather | Done | `test_suggestions.py`, `test_weather.py` |
-| Docs | Architecture, setup, walkthrough, demo | Done | [ARCHITECTURE.md](ARCHITECTURE.md), [setup](#run-it-on-your-computer), [WALKTHROUGH.md](docs/WALKTHROUGH.md), [DEMO.md](docs/DEMO.md) |
+| Docs | Architecture, setup | Done | [ARCHITECTURE.md](ARCHITECTURE.md), [setup](#run-it-on-your-computer) |
 | Online | Web app and server | Done | [Web app](https://twiggy-genie-nu-ivory.vercel.app), [server](https://twiggy-genie-sg-uyxx.onrender.com/healthz) |
 | Bonus | Group orders | Done, web app only | `test_groups.py`, `test_group_edges.py`, `test_group_live.py`. Live: a host and a friend ordered together at 375px and 1440px. [How it works](#group-orders) |
 
