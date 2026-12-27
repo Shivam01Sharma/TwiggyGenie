@@ -192,7 +192,7 @@ The status is worked out from the time of the order, so a restart loses nothing.
 | **Live tracking** | A street scene and five steps that move by themselves. Several orders: the newest has the scene, the others one line each | `test_order_events_stream` |
 | **Bell, favourites, order again** | Built from your own orders and hearts. Diet, allergies and opening are checked again every time, and an old order still needs its bill and a yes | `test_notifications.py`, `test_favourites.py`, `test_reorder.py`, `test_home.py` |
 | **Guest visit** | City, diet and allergies are enough. No email | `test_guest.py` |
-| **City choice** | The list has the cities of India by state. Six have kitchens in the dataset; for any other it says so and offers those six | `components/city-field.tsx` |
+| **City choice** | A short list of popular cities. Six have kitchens in the dataset; for any other it says so and offers those six | `components/city-field.tsx` |
 | **Forgotten password** | Signup shows a one-time recovery code, and `/reset` takes it. No email is sent | `test_reset.py` |
 | **Connected apps** | The Profile page makes tokens, shows who can use the account and revokes them | `test_auth.py`, `test_oauth.py` |
 | **Help** | What can be done about a real order. It says that no human support exists | `components/help.tsx` |
@@ -677,5 +677,4 @@ Postgres on Neon.
 
 ## Credits
 
-City names: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), shortened and with today's
-spellings. Weather: [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Weather: [Open-Meteo](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
