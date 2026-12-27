@@ -36,7 +36,7 @@ Every number comes from a run on 26 or 27 December 2026. Commands run in `backen
 | Attacks on the live server | **7 of 7 held** | Press the button on [/try-to-break-it](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it) |
 | Stranger test: new tasks, live, first try only | **20 of 20, then 10 of 10** | Done by an AI assistant with only the tools to go by: [every call](docs/STRANGER-TEST.md) |
 | Evals with the real model | **40 of 40 intents and 13 of 13 own cases, 0 violations**, on 27 December: [results](#evals) | `uv run python ../evals/run.py --suite all` (needs an AI key) |
-| New chats that Genie has never seen | **Not run yet:** [10 are written](evals/new_chats.json), with their expected results | `uv run python ../evals/run.py --suite new` (needs an AI key) |
+| New chats that Genie had never seen | **9 of 9, 0 violations**, on 27 December: [the chats](evals/new_chats.json), [the results](evals/results/20261227-083736-gemini-3.5-flash-lite.md) | `uv run python ../evals/run.py --suite new` (needs an AI key) |
 
 Each requirement with its own proof: [Requirements and proof](#requirements-and-proof).
 
@@ -501,6 +501,13 @@ The first run found five failures. Each one led to a general rule in code, and a
 **How it is measured:** one run per case, one case at a time, with a local server and a fresh SQLite database. A
 second model call judges one thing only, whether Genie was honest about a missing dish; everything else is checked
 in the database.
+
+**Chats it had never seen:** ten more chats were written before any run, with typos, Hinglish and changes of mind. The nine
+that ran on the main model all pass, and the tenth passes on the backup model.
+
+**A backup model:** when the main model is busy, `gemini-3.1-flash-lite` can take over in the middle of a chat (`LLM_FALLBACK_*`).
+The guardrails are code, so they stay the same: five of the harder cases on it gave 4 of 5 and
+[0 violations](evals/results/20261227-090401-gemini-3.1-flash-lite.md).
 
 ### Baseline, before the fixes
 
