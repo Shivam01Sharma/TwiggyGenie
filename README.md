@@ -324,9 +324,8 @@ Put this in `.cursor/mcp.json` in your project, or in `~/.cursor/mcp.json` for a
 
 **Claude, with only the address**
 
-OAuth is built and tested, but switched off on our server: use a token there. On your own server the settings
-`PUBLIC_URL` and `WEB_URL` in `.env.example` turn it on, and then no token is needed. Add a custom
-connector with the address above, choose **OAuth** with automatic registration, then log in on our page and choose
+No token is needed: our server has OAuth switched on. On your own server, the settings `PUBLIC_URL` and `WEB_URL` in
+`.env.example` turn it on. Add a custom connector with the address above, choose **OAuth** with automatic registration, then log in on our page and choose
 Allow. **Connected apps** on the **Profile** page has the steps for Claude, ChatGPT and Cursor, and a Disconnect button for each app.
 
 **Claude Desktop, with a custom connector and a token**
@@ -359,7 +358,8 @@ Open Settings, Developer, Edit Config. The file is `%APPDATA%\Claude\claude_desk
 Keep `Authorization:${AUTH_HEADER}` without a space. Then quit Claude Desktop completely and start it again.
 
 **What we tested:** Inspector 2 in its web page and on the command line, and `mcp-remote` 0.19 on Windows with
-the arguments above. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
+the arguments above. On 27 December, Inspector 2.21 on the command line listed the 8 tools on the live server and placed
+and tracked an order there. The Cursor and Claude Desktop apps themselves were not tested; their settings follow
 their documentation.
 
 ## Group orders
@@ -409,7 +409,7 @@ Tests are in `backend/tests`. "Live" means checked on the deployed site on 27 De
 | M1 | Accounts, profile, users kept apart | Done | `test_auth.py`, `test_reset.py`, `test_users_are_isolated`. Live: guest on 27 December, signup and login on 26 December |
 | M2 | Search, menus, cart, order lifecycle, closed restaurants | Done | `test_commerce.py`, `test_explore.py`, `test_hand_order.py`. Live: [order by hand](https://twiggy-genie-nu-ivory.vercel.app/guest) at 375px and 1440px, tracked and cancelled |
 | M3 | MCP server with bearer tokens | Done | `test_mcp.py` uses the official client on a real port. Live: `scripts/mcp_smoke.py` 13 of 13. 10 of 10 [stranger tasks](docs/STRANGER-TEST.md). Real client: MCP Inspector |
-| M3+ | Connect with only the address (OAuth 2.1) | Done, off on our server | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Not tried with the Claude, ChatGPT or Cursor apps |
+| M3+ | Connect with only the address (OAuth 2.1) | Done, live | `test_oauth_client.py` uses the official client; `test_oauth_security.py`; `test_token_contract.py` shows that plain tokens are unchanged. Live on 27 December: a script signed in, ordered and was disconnected. Not tried with the Claude, ChatGPT or Cursor apps |
 | M4 | Genie, an agent that is an MCP client | Done | `test_chat.py`, with a scripted model. Real model: the evals below, from before the latest changes |
 | M5 | Guardrails in code | Done | `test_guardrails.py`, `test_commerce.py`, `test_full_sweep.py`. Live: [7 of 7 attacks held](https://twiggy-genie-nu-ivory.vercel.app/try-to-break-it), 15 of 15 ordering tasks |
 | M6 | Evals with at least 25 intents | Done | All 40 intents and 13 own cases: [results](#evals), also on [/evals](https://twiggy-genie-nu-ivory.vercel.app/evals) |

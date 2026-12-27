@@ -8,7 +8,7 @@ One Python server holds all rules. The web app, Genie and outside MCP clients ar
 flowchart LR
     person([Person]) --> web["Web app<br/>Next.js on Vercel"]
     friend([Friend with a link]) --> web
-    client["Outside MCP client<br/>Inspector, Cursor, Claude"] -- "bearer token, or OAuth if switched on" --> mcp
+    client["Outside MCP client<br/>Inspector, Cursor, Claude"] -- "bearer token, or OAuth" --> mcp
 
     subgraph server["Backend: one FastAPI process on Render"]
         rest["REST routes<br/>/api"]
